@@ -125,6 +125,34 @@ const EXPECTED: Readonly<Record<string, ExpectedFacts>> = {
 		billingClass: "quota-only",
 		structuredOutput: "unmeasured",
 	},
+	// The plan's credit-priced rows: same measured tool protocol, billing from
+	// the standard credit pool (the credits endpoint's per-Mtok rates).
+	...Object.fromEntries(
+		[
+			"subscription:amazon/ergo-1.0",
+			"subscription:deepseek/deepseek-v4-flash-0731",
+			"subscription:deepseek/deepseek-v4.1-flash",
+			"subscription:deepseek/deepseek-v4.1-flash-1017",
+			"subscription:moonshotai/kimi-k3",
+			"subscription:moonshotai/kimi-k3.1-pro",
+			"subscription:openai/gpt-6-astra",
+			"subscription:openai/gpt-6-luna",
+			"subscription:openai/gpt-6.1-sol",
+			"subscription:openai/gpt-6.1-terra",
+			"subscription:z.ai/glm-5.3",
+			"subscription:z.ai/glm-5.3-flash",
+		].map((id) => [
+			id,
+			{
+				toolCalling: "openai-tools",
+				maxTokensSemantics: "unmeasured",
+				thinkingBudget: "unmeasured",
+				cacheMode: "unmeasured",
+				billingClass: "credit-standard",
+				structuredOutput: "unmeasured",
+			} as ExpectedFacts,
+		]),
+	),
 };
 
 const factsById = QDIV0_MODEL_FACTS as Readonly<Record<string, Qdiv0ModelFacts>>;
@@ -149,7 +177,10 @@ describe("public export (S19, S20)", () => {
 
 	test("one entry per catalog chat model, keyed by id, no non-chat id", () => {
 		expect(Object.keys(QDIV0_MODEL_FACTS).sort()).toEqual(CATALOG_IDS);
-		expect(CATALOG_IDS).toHaveLength(5);
+		// The plan catalog: 5 unlimited ids + the 12 chat subscription ids
+		// measured on 2026-12-09 (17 entries; the plan's embedding/whisper/
+		// clef rows are not chat models and stay out).
+		expect(CATALOG_IDS).toHaveLength(17);
 		for (const id of CATALOG_IDS) {
 			expect(NON_CHAT_MODEL_IDS[id], `${id} must stay out of the chat facts`).toBeUndefined();
 			expect(factsById[id]!.id).toBe(id);
@@ -218,9 +249,12 @@ describe("documented capability matrix (S10-S17, S21)", () => {
 		}
 	});
 
-	test("billingClass is quota-only everywhere: the unlimited tier bills no credits", () => {
-		expect(CATALOG_IDS.every((id) => factsById[id]!.billingClass === "quota-only")).toBe(true);
-		expect(CATALOG_IDS.filter((id) => factsById[id]!.billingClass !== "quota-only")).toEqual([]);
+	test("billingClass splits the plan: quota-only on unlimited ids, credit-standard on the plan's credit-priced rows", () => {
+		for (const id of CATALOG_IDS) {
+			const expected = id.startsWith("unlimited:") ? "quota-only" : "credit-standard";
+			expect(factsById[id]!.billingClass, `${id} billingClass`).toBe(expected);
+		}
+		expect(CATALOG_IDS.filter((id) => factsById[id]!.billingClass === "credit-larger")).toEqual([]);
 	});
 });
 

@@ -129,14 +129,28 @@ describe("mergeLiveWithGenerated — catalog scope", () => {
 	});
 
 	test("out-of-catalog chat ids are reported, never registered", () => {
+		// The plan catalog covers the subscription ids now; a live chat id
+		// outside it (a public-tier row or a brand-new launch) stays unregistered.
+		const merged = mergeLiveWithGenerated(
+			["public:gpt-6.1-sol"],
+			SOURCE,
+			QDIV0_GENERATED_MODELS,
+			[{ id: "public:gpt-6.1-sol", mode: "chat", contextWindow: 1_050_000 }],
+		);
+		expect(merged.models).toEqual([]);
+		expect(merged.unknown).toEqual(["public:gpt-6.1-sol"]);
+	});
+
+	test("plan subscription ids register with their catalog data", () => {
 		const merged = mergeLiveWithGenerated(
 			["subscription:z.ai/glm-5.3"],
 			SOURCE,
 			QDIV0_GENERATED_MODELS,
 			[{ id: "subscription:z.ai/glm-5.3", mode: "chat", contextWindow: 327_680 }],
 		);
-		expect(merged.models).toEqual([]);
-		expect(merged.unknown).toEqual(["subscription:z.ai/glm-5.3"]);
+		expect(merged.matched).toEqual(["subscription:z.ai/glm-5.3"]);
+		expect(merged.unknown).toEqual([]);
+		expect(merged.models[0]!.contextWindow).toBe(327_680);
 	});
 
 	test("a model the endpoint declares non-chat never becomes a chat model", () => {

@@ -9,24 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **QDivZero port.** This release re-targets the package from NaN Builders
 > (`api.nan.builders`) to **QDivZero** (`api.qdiv0.com`) and ships as
-> **`@gtrabanco/pi-qdiv0-unlimited-provider`**: the catalog is now the five
-> measured `unlimited:*` models, versioning aligns MAJOR.MINOR with the pi
-> release line (1.8.0 ↔ pi 1.8.0), and every capability value traces to a live
-> probe or https://qdiv0.com/en/docs/unlimited/ recorded with its date. The
-> history below this entry belongs to the predecessor package and is kept for
-> provenance only.
+> **`@gtrabanco/pi-qdiv0-unlimited-provider`**: the catalog now covers the
+> whole plan — the five measured `unlimited:*` models plus the plan's 12
+> credit-priced `subscription:*` chat models — versioning aligns MAJOR.MINOR
+> with the pi release line (1.8.0 ↔ pi 1.8.0), and every capability value
+> traces to a live probe or https://qdiv0.com/en/docs/unlimited/ recorded with
+> its date. The history below this entry belongs to the predecessor package
+> and is kept for provenance only.
 
 ### Added
 
-- **Measured unlimited-tier catalog.** Five models — `unlimited:fusion`,
-  `unlimited:qwen/qwen-3.8-27b`, `unlimited:qwen/qwen3.6-35b`,
-  `unlimited:qwen/qwen4-35b`, `unlimited:z.ai/glm-5.3-flash` — with every value
-  measured live on 2026-12-09 (effort ladder per level, `max_tokens` ceiling,
-  vision red-PNG probe, mid-conversation `system`, `tools` acceptance) and a
-  dated provenance note per entry.
+- **Measured plan catalog.** The five `unlimited:*` models (`fusion`,
+  `qwen-3.8-27b`, `qwen3.6-35b`, `qwen4-35b`, `z.ai/glm-5.3-flash`) PLUS the
+  plan's 12 credit-priced `subscription:*` chat models (GLM 5.3 / 5.3 Flash,
+  DeepSeek V4.1 Flash ×2 + V4 Flash 0731, Kimi K3 / K3.1 Pro, the four GPT-6
+  variants, Amazon Ergo 1.0) — every value measured live on 2026-12-09 (effort
+  ladder per level, `max_tokens` ceiling, vision red-PNG probe, `tools`
+  acceptance) and a dated provenance note per entry. The plan boundary is the
+  credits endpoint's model list; the `public:` tier stays out.
 - **Short model ids via virtual models** (`src/virtual-models.ts`): register
-  short pi-level ids (1:1 routing, no state stickiness) so sessions can select
-  e.g. `qdiv0/glm-5.3-flash` while the wire keeps the gateway id. Requires
+  short pi-level ids (1:1 routing, no state stickiness) for all 16 chat models
+  (the plan's `subscription:z.ai/glm-5.3-flash` shares the
+  `qdiv0/glm-5.3-flash` id with the unlimited tier) so sessions can select
+  e.g. `qdiv0/kimi-k3.1-pro` while the wire keeps the gateway id. Requires
   pi >= 0.99.
 - **`/qdiv0-usage` reports the AI Credits pool** from
   `GET /v1/billing/subscriptions/credits` (measured 2026-12-09): allowance,

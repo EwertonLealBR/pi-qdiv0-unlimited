@@ -53,9 +53,37 @@ Never guess limits. `bun run generate-models` fails on a missing field instead
 of filling it from a guess. `scripts/manual-overrides.ts` is the single source —
 there is no upstream mirror.
 
-## The measured catalog (QDivZero unlimited tier)
+## The measured catalog (QDivZero plan: unlimited + credit-priced rows)
 
-The catalog is the five `unlimited:*` chat models (2026-12-09):
+The catalog covers the whole QDivZero plan as of 2026-12-09: the five
+`unlimited:*` chat models PLUS the plan's 12 credit-priced `subscription:*`
+chat models (the plan boundary is `GET /v1/billing/subscriptions/credits`'s
+model list; the `public:*` tier is pay-as-you-go and stays out):
+
+| id | context | maxTokens | reasoning | effort ladder |
+| :--- | :--- | :--- | :--- | :--- |
+| `unlimited:fusion` | 262,144 | 262,144 | no | — (measured 0 reasoning tokens at every level) |
+| `unlimited:qwen/qwen-3.8-27b` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh |
+| `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | yes | none, low, medium, high, xhigh |
+| `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh |
+| `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | yes | none…max (full ladder, the only one accepting `minimal`/`max`) |
+| `subscription:z.ai/glm-5.3-flash` | 1,000,000 | 131,072 | yes | none…max |
+| `subscription:z.ai/glm-5.3` | 327,680 | 131,072 | yes | none…max (text-only) |
+| `subscription:deepseek/deepseek-v4.1-flash` | 262,144 (pinned; live row omits `context_length`) | 131,072 | yes | none…max (text-only) |
+| `subscription:deepseek/deepseek-v4.1-flash-1017` | 1,000,000 | 131,072 | yes | none…max |
+| `subscription:deepseek/deepseek-v4-flash-0731` | 1,000,000 | 131,072 | yes | none…max (text-only) |
+| `subscription:moonshotai/kimi-k3` | 1,000,000 | 131,072 | yes | none…max |
+| `subscription:moonshotai/kimi-k3.1-pro` | 1,113,088 | 131,072 | yes | none…max |
+| `subscription:openai/gpt-6.1-sol` | 1,050,000 | 131,072 | yes | none…max (no `minimal`: persistent 503) |
+| `subscription:openai/gpt-6.1-terra` | 1,050,000 | 131,072 | yes | none…max (no `minimal`) |
+| `subscription:openai/gpt-6-astra` | 1,050,000 | 131,072 | yes | none…max (no `minimal`) |
+| `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | yes | none…max (no `minimal`) |
+| `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | yes | none…max (availability is intermittent, 503↔200) |
+
+The plan's non-chat rows (embedding, whisper, clef-flash) stay out of the chat
+catalog. Every credit-priced row's per-Mtok credit rate lives in the credits
+endpoint (`/qdiv0-usage` renders it); catalog `cost` stays 0 because pi's
+estimate is USD.
 
 | id | context | maxTokens | reasoning | effort ladder |
 | :--- | :--- | :--- | :--- | :--- |
@@ -82,15 +110,18 @@ Facts measured against the live gateway on 2026-12-09 (see
   on every entry; `developer` role is not documented → `supportsDeveloperRole: false`.
 - Streaming carries a final usage chunk → `supportsUsageInStreaming: true`;
   `finish_reason` is emitted → `supportsFinishReason: true` (retry guard).
-- The unlimited tier bills 0 AI Credits (`GET /v1/billing/subscriptions/credits`)
-  → catalog `cost` is pinned to 0 (`QDIV0_CATALOG_COST`).
+- The five unlimited ids bill 0 AI Credits (`GET /v1/billing/subscriptions/credits`)
+  → catalog `cost` is pinned to 0 (`QDIV0_CATALOG_COST`); the plan's 12
+  `subscription:*` chat ids bill credits at the per-Mtok rates that same
+  endpoint reports (their `billingClass` fact is `credit-standard`).
 - Image endpoints answer 404 for this key → no image models, no media MCP bridge.
 - There is no `/v1/usage` consumption endpoint → `/qdiv0-usage` reports the
   credits pool, not token totals.
 
-**Catalog scope:** live ids outside the generated catalog are reported
-(`unknown`) and never registered. The `subscription:`/`public:` tiers belong to
-the credit pool and the user's `models.json`, not to this catalog.
+**Catalog scope:** live ids outside the plan catalog (the `public:`
+pay-as-you-go tier, brand-new launches) are reported (`unknown`) and never
+registered. The plan boundary is the credits endpoint's model list, not a
+guess about what "should" be included.
 
 ## Parameter discovery and probing (the procedure)
 
@@ -105,7 +136,10 @@ QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts ladder
 The 2026-12-09 battery:
 
 1. **Model list** — `GET https://api.qdiv0.com/v1/models` with the account key;
-   record each row's `id`, `context_length`, `capabilities`.
+   record each row's `id`, `context_length`, `capabilities`. The PLAN boundary
+   comes from `GET /v1/billing/subscriptions/credits`: its `models` array is
+   the membership list (`unlimited:*` + `subscription:*`); `public:*` rows are
+   pay-as-you-go, not plan models.
 2. **Effort ladder** — one `POST /v1/chat/completions` per level per model,
    `max_tokens` small, reading `usage.completion_tokens_details.reasoning_tokens`;
    record HTTP status per level. `none` must give 0; rejections (400) exclude a

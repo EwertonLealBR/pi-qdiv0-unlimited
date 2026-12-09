@@ -121,23 +121,34 @@ describe("mergeLiveWithGenerated", () => {
 		expect(model.baseUrl).toBe(SOURCE.baseUrl);
 	});
 
-	test("catalog scope: live ids outside the catalog are reported, never registered", () => {
-		// The subscription/public tiers belong to the credit pool; registering
-		// placeholders would fabricate capability claims the endpoint never made.
+	test("catalog scope: live ids outside the plan catalog are reported, never registered", () => {
+		// The plan catalog now covers the 12 chat subscription ids; only the
+		// public tier (pay-as-you-go, not part of the plan) and truly unknown
+		// ids stay unregistered — registering placeholders would fabricate
+		// capability claims the endpoint never made.
 		const merged = mergeLiveWithGenerated(
-			["subscription:z.ai/glm-5.3", "public:qwen-3.8-27b", "brand-new-model"],
+			["public:qwen-3.8-27b", "public:gpt-6.1-sol", "brand-new-model"],
 			SOURCE,
 		);
-		expect(merged.unknown).toEqual(["subscription:z.ai/glm-5.3", "public:qwen-3.8-27b", "brand-new-model"]);
+		expect(merged.unknown).toEqual(["public:qwen-3.8-27b", "public:gpt-6.1-sol", "brand-new-model"]);
 		expect(merged.matched).toEqual([]);
 		expect(merged.models).toEqual([]);
 	});
 
+	test("plan subscription ids now register with their catalog data", () => {
+		const merged = mergeLiveWithGenerated(["subscription:z.ai/glm-5.3", "subscription:openai/gpt-6-luna"], SOURCE);
+		expect(merged.matched).toEqual(["subscription:z.ai/glm-5.3", "subscription:openai/gpt-6-luna"]);
+		expect(merged.unknown).toEqual([]);
+		const glm = merged.models.find((m) => m.id === "subscription:z.ai/glm-5.3")!;
+		expect(glm.contextWindow).toBe(327_680);
+		expect(glm.reasoning).toBe(true);
+	});
+
 	test("mixed live list keeps catalog matches and reports the rest", () => {
-		const merged = mergeLiveWithGenerated(["unlimited:z.ai/glm-5.3-flash", "subscription:z.ai/glm-5.3"], SOURCE);
+		const merged = mergeLiveWithGenerated(["unlimited:z.ai/glm-5.3-flash", "public:kimi-k3"], SOURCE);
 		expect(merged.models.length).toBe(1);
 		expect(merged.matched).toEqual(["unlimited:z.ai/glm-5.3-flash"]);
-		expect(merged.unknown).toEqual(["subscription:z.ai/glm-5.3"]);
+		expect(merged.unknown).toEqual(["public:kimi-k3"]);
 	});
 
 	test("a capabilities-derived non-chat id is excluded and reported", () => {
@@ -170,6 +181,13 @@ describe("baselineModels", () => {
 		}
 	});
 
+	test("covers the plan models with their measured limits (unlimited + subscription)", () => {
+		const byIdAll = new Map(baselineModels(SOURCE).map((model) => [model.id, model]));
+		expect(byIdAll.get("subscription:z.ai/glm-5.3")).toMatchObject({ contextWindow: 327_680, maxTokens: 131_072, reasoning: true });
+		expect(byIdAll.get("subscription:moonshotai/kimi-k3.1-pro")).toMatchObject({ contextWindow: 1_113_088, maxTokens: 131_072, reasoning: true, input: ["text", "image"] });
+		expect(byIdAll.get("subscription:amazon/ergo-1.0")).toMatchObject({ contextWindow: 1_000_000, maxTokens: 131_072 });
+	});
+
 	test("covers the five unlimited models with their measured limits", () => {
 		const byId = new Map(baselineModels(SOURCE).map((model) => [model.id, model]));
 		expect(byId.get("unlimited:qwen/qwen-3.8-27b")).toMatchObject({ contextWindow: 262_144, maxTokens: 262_144, reasoning: true, input: ["text", "image"] });
@@ -197,11 +215,14 @@ describe("fetchQdiv0CompatibleModels", () => {
 				],
 			}),
 		});
-		// Catalog scope: only the catalogued id registers; the subscription row
-		// is reported, not registered.
-		expect(models.length).toBe(1);
+		// Catalog scope: catalogued ids register with their generated data; the
+		// subscription row now registers too (it IS part of the plan catalog),
+		// while an out-of-plan public row would be reported, not registered.
+		expect(models.length).toBe(2);
 		const qwen = models.find((model) => model.id === "unlimited:qwen/qwen4-35b")!;
 		expect(qwen.contextWindow).toBe(262_144);
+		const glm = models.find((model) => model.id === "subscription:z.ai/glm-5.3")!;
+		expect(glm.contextWindow).toBe(327_680);
 	});
 
 	test("the endpoint's context_length wins over the snapshot", async () => {

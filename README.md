@@ -13,9 +13,9 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 
 | Feature | What it does |
 | --- | --- |
-| **Measured catalog** | The five `unlimited:*` chat models, every value traced to a live probe (2026-12-09) or https://qdiv0.com/en/docs/unlimited/ with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
+| **Measured catalog** | The whole QDivZero plan: the five measured `unlimited:*` models plus the plan's 12 credit-priced `subscription:*` chat models, every value traced to a live probe (2026-12-09) or https://qdiv0.com/en/docs/unlimited/ with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
-| **Catalog scope** | Live ids outside the generated catalog are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The `subscription:`/`public:` tiers belong to your `models.json` and the credits endpoint. |
+| **Catalog scope** | Live ids outside the plan catalog (the `public:` pay-as-you-go tier, brand-new launches) are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The plan boundary is the credits endpoint's model list. |
 | **Short ids via virtual models** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … route 1:1 to the physical `unlimited:*` ids (pi ≥ 0.99); the wire keeps the gateway id. |
 | **AI Credits reporting** | `/qdiv0-usage` renders the pool from `GET /v1/billing/subscriptions/credits`: allowance, available, reserved, renewal period, the zero-cost unlimited rows and per-model rates. |
 | **Over-context classifier** | QDivZero answers an over-window request with HTTP 400 "GPU selection or capacity is unavailable." (measured); the classifier rewrites it into a pi-recognizable overflow so the session compacts instead of wedging. |
@@ -36,7 +36,28 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | text + image | yes | none, low, medium, high, xhigh |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | text + image | yes | none … max (the only model accepting `minimal` and `max`) |
 
-`minimal` is excluded on the Qwen models (HTTP 400, measured) and `max` is not offered there; GLM 5.3 Flash accepts the full ladder. `off` maps to `none` everywhere (measured: 0 reasoning tokens).
+`minimal` is excluded on the Qwen models (HTTP 400, measured) and `max` is not offered there; GLM 5.3 Flash accepts the full ladder. On the plan's credit-priced rows the full ladder answered HTTP 200 everywhere except `minimal` on the OpenAI family (persistent HTTP 503, 3/3). `off` maps to `none` on every reasoning model (measured: 0 reasoning tokens).
+
+### Plan credit-priced models (subscription tier, AI Credits)
+
+The plan also shares a premium list billed in AI Credits at per-model rates (`GET /v1/billing/subscriptions/credits`, 2026-12-09); those ids are catalogued and registered too — measured 2026-12-09 like the unlimited rows (probe battery per model: effort ladder, `max_tokens` 131072, red-PNG vision where the row declares `vision`):
+
+| id | context | maxTokens | input | ladder | credits (in/out per Mtok) |
+| --- | --- | --- | --- | --- | --- |
+| `subscription:z.ai/glm-5.3-flash` | 1,000,000 | 131,072 | text + image | full (none…max) | 901.6 / 2,833.6 |
+| `subscription:z.ai/glm-5.3` | 327,680 | 131,072 | text | full (none…max) | 901.6 / 2,833.6 |
+| `subscription:deepseek/deepseek-v4.1-flash` | 262,144 (pinned; the row omits `context_length`) | 131,072 | text | none…max | 27.6 / 110.4 |
+| `subscription:deepseek/deepseek-v4.1-flash-1017` | 1,000,000 | 131,072 | text + image | none…max | 27.6 / 110.4 |
+| `subscription:deepseek/deepseek-v4-flash-0731` | 1,000,000 | 131,072 | text | none…max | 41.4 / 82.8 |
+| `subscription:moonshotai/kimi-k3` | 1,000,000 | 131,072 | text + image | none…max | 1,794 / 8,970 |
+| `subscription:moonshotai/kimi-k3.1-pro` | 1,113,088 | 131,072 | text + image | none…max | 1,288 / 6,440 |
+| `subscription:openai/gpt-6.1-sol` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 920 / 4,600 |
+| `subscription:openai/gpt-6.1-terra` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 920 / 4,600 |
+| `subscription:openai/gpt-6-astra` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 4,600 / 23,000 |
+| `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 46 / 230 |
+| `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | text | none…max | 920 / 2,760 |
+
+Measured notes: the OpenAI family never emitted `reasoning_content` in the probes; `minimal` answered persistent HTTP 503 there (3/3) so it is not offered. Kimi K3.1 Pro's usage chunks omit `reasoning_tokens`. Amazon Ergo 1.0 sits behind visibly intermittent availability (HTTP 503 answered 200 on a later retry) — no level was excluded on a 503 alone. The plan's non-chat rows (embedding, whisper, clef-flash) stay out of the chat catalog. The `public:` tier is pay-as-you-go, not part of the plan, and stays unregistered.
 
 ### Short ids (virtual models)
 
@@ -47,6 +68,17 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 | `qdiv0/qwen3.6-35b` | `unlimited:qwen/qwen3.6-35b` |
 | `qdiv0/qwen4-35b` | `unlimited:qwen/qwen4-35b` |
 | `qdiv0/glm-5.3-flash` | `unlimited:z.ai/glm-5.3-flash` |
+| `qdiv0/glm-5.3` | `subscription:z.ai/glm-5.3` |
+| `qdiv0/deepseek-v4.1-flash` | `subscription:deepseek/deepseek-v4.1-flash` |
+| `qdiv0/deepseek-v4-flash-0731` | `subscription:deepseek/deepseek-v4-flash-0731` |
+| `qdiv0/deepseek-v4.1-flash-1017` | `subscription:deepseek/deepseek-v4.1-flash-1017` |
+| `qdiv0/kimi-k3` | `subscription:moonshotai/kimi-k3` |
+| `qdiv0/kimi-k3.1-pro` | `subscription:moonshotai/kimi-k3.1-pro` |
+| `qdiv0/gpt-6.1-sol` | `subscription:openai/gpt-6.1-sol` |
+| `qdiv0/gpt-6.1-terra` | `subscription:openai/gpt-6.1-terra` |
+| `qdiv0/gpt-6-astra` | `subscription:openai/gpt-6-astra` |
+| `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
+| `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
 
 ## 🔧 Commands
 

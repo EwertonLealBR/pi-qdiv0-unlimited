@@ -70,10 +70,12 @@ describe("provider attribution header", () => {
 		const merged = mergeLiveWithGenerated(liveIds, SOURCE);
 		expect(merged.matched).toContain(firstCatalogId);
 		// Catalog scope: live ids outside the generated catalog are reported in
-		// `unknown` and never registered as placeholder models.
+		// `unknown` and never registered as placeholder models. The plan's
+		// subscription ids ARE catalogued now, so they register instead.
+		expect(merged.matched).toContain("subscription:z.ai/glm-5.3");
 		expect(merged.unknown).toContain("brand-new-model");
-		expect(merged.unknown).toContain("subscription:z.ai/glm-5.3");
-		expect(merged.models.map((m) => m.id)).toEqual([firstCatalogId]);
+		expect(merged.unknown).not.toContain("subscription:z.ai/glm-5.3");
+		expect(merged.models.map((m) => m.id)).toEqual([firstCatalogId, "subscription:z.ai/glm-5.3"].sort());
 		for (const model of merged.models) {
 			expect(model.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(
 				providerAttributionHeaderValue(),

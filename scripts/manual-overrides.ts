@@ -113,6 +113,24 @@ const MEASURED_2026_12_09 =
 /** Detail notes for the generated catalog (MODEL_DETAIL_NOTES), one per catalog model. */
 export const MODEL_DETAIL_NOTES: Record<string, string> = {};
 
+/**
+ * Provenance for the plan's credit-priced models (2026-12-09 probes).
+ *
+ * The plan boundary is `GET /v1/billing/subscriptions/credits`: its `models`
+ * array is the definitive membership list (5 `unlimited:*` + 15
+ * `subscription:*` rows measured 2026-12-09), and every `subscription:*` row
+ * carries its own per-Mtok credit rates. The `public:*` tier is NOT part of
+ * the plan (pay-as-you-go on top; the docs call the plan's shared list
+ * "premium models"), so public rows stay out of this catalog.
+ */
+const PLAN_MEASURED_2026_12_09 =
+	"plan-tier model measured live against https://api.qdiv0.com/v1 with the maintainer's key on 2026-12-09; " +
+	"plan membership proven by GET /v1/billing/subscriptions/credits (the subscription's own model list, 2026-12-09)";
+
+/** Billing note for every credit-priced plan model: membership credits, standard pool. */
+const PLAN_CREDIT_COST_NOTE =
+	"bills AI Credits at the per-Mtok rates the credits endpoint reports for this id (GET /v1/billing/subscriptions/credits, 2026-12-09); catalog cost stays 0 because pi's per-token estimate is USD, not credits - the credit cost renders through /qdiv0-usage";
+
 export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 	"unlimited:qwen/qwen-3.8-27b": {
 		name: "Qwen 3.8 27B",
@@ -197,6 +215,215 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"Effort ladder MEASURED: the FULL ladder none|minimal|low|medium|high|xhigh|max answers HTTP 200 (none and minimal → 0 reasoning tokens, default → 245, xhigh/max → 227 reasoning tokens) — the only unlimited model that accepts minimal and max, so all seven levels are declared and xhigh/max carry their opt-in entries. " +
 			"input text+image MEASURED: red-PNG probe answered 'Rojo'. " +
 			"cost 0: unlimited tier, no AI Credits.",
+	},
+
+	// ── Plan credit-priced models (subscription tier) ────────────────────────
+	// Measured 2026-12-09 (see PLAN_MEASURED_2026_12_09): the plan's shared
+	// premium list rides AI Credits. Ladder probes: one call per level per
+	// model (max_tokens 32); vision = red-PNG probe; non-chat plan endpoints
+	// (embedding, whisper, clef-flash) stay out - they are not chat models.
+	// `subscription:z.ai/glm-5.3-flash` is the SAME model as the unlimited id
+	// under a different tier key, so its catalog data mirrors that entry and
+	// is excluded from the short-id virtual layer.
+
+	"subscription:z.ai/glm-5.3-flash": {
+		name: "GLM 5.3 Flash (subscription)",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_000_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
+		note:
+			"Same GLM 5.3 Flash served under the plan's credit pricing (subscription tier key; the unlimited id covers it at zero credits for Pro members). " +
+			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200 (not probed higher). " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200 (same backend as unlimited:z.ai/glm-5.3-flash, whose full-ladder probe measured none/minimal at 0 reasoning tokens and accepted xhigh/max). " +
+			"input text+image MEASURED: red-PNG probe answered 'Red'. " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:deepseek/deepseek-v4.1-flash": {
+		name: "DeepSeek V4.1 Flash",
+		reasoning: true,
+		input: ["text"],
+		contextWindow: 262_144,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced DeepSeek V4.1 Flash. " +
+			`contextWindow 262144 - the live GET /v1/models row omits context_length for this id (measured 2026-12-09), so the value is a conservative pin, not an endpoint figure; the runtime applies the endpoint's number the day the row reports one. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200; reasoning_effort 'none' produced a direct answer with no reasoning_content and 'high' produced reasoning_content (behavioural probe, completion_tokens 9 vs 53 on a longer prompt). " +
+			"input text-only: the live row carries no 'vision' capability (2026-12-09) and no image probe was run on a text-only row. " +
+			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:deepseek/deepseek-v4.1-flash-1017": {
+		name: "DeepSeek V4.1 Flash 1017",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_000_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced DeepSeek V4.1 Flash 1017 snapshot. " +
+			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' answered with reasoning_content. " +
+			"input text+image MEASURED: red-PNG probe answered 'Red'. " +
+			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:deepseek/deepseek-v4-flash-0731": {
+		name: "DeepSeek V4 Flash 0731",
+		reasoning: true,
+		input: ["text"],
+		contextWindow: 1_000_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced DeepSeek V4 Flash 0731 snapshot. " +
+			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' with reasoning_content. " +
+			"credits: in 41.4 / out 82.8 / cached 8.28 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:z.ai/glm-5.3": {
+		name: "GLM 5.3",
+		reasoning: true,
+		input: ["text"],
+		contextWindow: 327_680,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
+		note:
+			"Plan credit-priced GLM 5.3 (the large MoE, text-only). " +
+			`contextWindow 327680 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200 - like the Flash sibling, the gateway applies GLM's ladder in full, so xhigh/max carry their opt-in entries; GLM never stops reasoning entirely and 'off' maps to 'none' per the shared gateway contract (measured on the Flash sibling: none/minimal at 0 reasoning tokens). " +
+			"credits: in 901.6 / out 2833.6 / cached 165.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:moonshotai/kimi-k3": {
+		name: "Kimi K3",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_000_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced Kimi K3. " +
+			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly without reasoning_content, 'high' with reasoning_content. " +
+			"input text+image MEASURED: red-PNG probe returned HTTP 200 with image commentary (the model described the 1x1 probe's darkness). " +
+			"credits: in 1794 / out 8970 / cached 179.4 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:moonshotai/kimi-k3.1-pro": {
+		name: "Kimi K3.1 Pro",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_113_088,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced Kimi K3.1 Pro. " +
+			`contextWindow 1113088 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly without reasoning_content (completion_tokens 13), 'high' with reasoning_content (53) - the usage chunk omits reasoning_tokens for this id (rt: None measured). " +
+			"input text+image MEASURED: red-PNG probe with max_tokens 512 answered a description plus reasoning_content (the 256-token variant burned the budget on reasoning and returned empty content - set generous max_tokens for vision turns). " +
+			"credits: in 1288 / out 6440 / cached 128.8 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6.1-sol": {
+		name: "GPT-6.1 Sol",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_050_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6.1 Sol. " +
+			`contextWindow 1050000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200 while 'minimal' answered HTTP 503 three times in a row (persistent, not the intermittent availability blip - other levels answered around it), so minimal is not offered; the OpenAI family never emitted reasoning_content at any level in the probes. " +
+			"input text+image: the live row carries the 'vision' capability; the vision probe hit the intermittent 503 on every retry, so image input is declared from the ENDPOINT ROW (capabilities: vision), not from a completed probe. " +
+			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6.1-terra": {
+		name: "GPT-6.1 Terra",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_050_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6.1 Terra. " +
+			`contextWindow 1050000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
+			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
+			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6-astra": {
+		name: "GPT-6 Astra",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_050_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6 Astra. " +
+			`contextWindow 1050000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
+			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
+			"credits: in 4600 / out 23000 / cached 460 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6-luna": {
+		name: "GPT-6 Luna",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_050_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6 Luna (the cheap workhorse of the OpenAI family). " +
+			`contextWindow 1050000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
+			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
+			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
+			"credits: in 46 / out 230 / cached 4.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:amazon/ergo-1.0": {
+		name: "Amazon Ergo 1.0",
+		reasoning: true,
+		input: ["text"],
+		contextWindow: 1_000_000,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced Amazon Ergo 1.0. " +
+			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
+			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200 (through the flaky window; see below). " +
+			"Effort ladder PARTIALLY MEASURED: 'none' answered HTTP 200 with a direct answer; 'high' answered HTTP 503 on three separate probes minutes apart and HTTP 200 on a fourth try minutes later - the id sits behind visibly intermittent availability (the documented public-tier 503), so no level is EXCLUDED on a 503 alone; the ladder is declared none/low/medium/high/xhigh/max with 'off - none' as the only gateway-contract mapping. " +
+			"credits: in 920 / out 2760 / cached 27.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
 	},
 };
 

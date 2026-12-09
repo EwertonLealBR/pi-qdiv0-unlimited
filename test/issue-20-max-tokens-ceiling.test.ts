@@ -30,9 +30,22 @@ const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as c
 const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 
 describe("issue #20 pattern — the unlimited models' measured output ceiling", () => {
-	test("the catalog carries the measured ceiling, 262,144, on every model", () => {
-		for (const entry of QDIV0_GENERATED_MODELS) {
+	test("unlimited models carry the measured 262,144 ceiling", () => {
+		const unlimited = QDIV0_GENERATED_MODELS.filter((entry) => entry.id.startsWith("unlimited:"));
+		expect(unlimited.length).toBeGreaterThan(0);
+		for (const entry of unlimited) {
 			expect(entry.maxTokens, entry.id).toBe(262_144);
+		}
+	});
+
+	test("plan subscription models carry their measured 131,072 ceiling", () => {
+		// Measured 2026-12-09: max_tokens 131072 answered HTTP 200 on every
+		// probed plan subscription model; 262,144 was never probed there, so
+		// the catalog records the largest verified value per id.
+		const subscription = QDIV0_GENERATED_MODELS.filter((entry) => entry.id.startsWith("subscription:"));
+		expect(subscription.length).toBe(12);
+		for (const entry of subscription) {
+			expect(entry.maxTokens, entry.id).toBe(131_072);
 		}
 	});
 
@@ -50,21 +63,22 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 		expect(model.maxTokens).toBe(262_144);
 	});
 
-	test("baseline and toModel expose the same ceiling", () => {
+	test("baseline and toModel expose each entry's own ceiling", () => {
 		for (const entry of QDIV0_GENERATED_MODELS) {
 			const model = baselineModels(SOURCE).find((m) => m.id === entry.id);
-			expect(model!.maxTokens).toBe(262_144);
-			expect(toModel(entry, SOURCE).maxTokens).toBe(262_144);
+			expect(model!.maxTokens).toBe(entry.maxTokens);
+			expect(toModel(entry, SOURCE).maxTokens).toBe(entry.maxTokens);
 		}
 	});
 
 	test("every ceiling traces to a dated provenance note", () => {
-		for (const id of Object.keys(MANUAL_OVERRIDES)) {
-			const note = MANUAL_OVERRIDES[id]!.note;
-			// The measurement and its date; the over-context boundary that
-			// bounds the window.
+		for (const [id, override] of Object.entries(MANUAL_OVERRIDES)) {
+			const note = override.note;
+			// The measurement and its date, plus the entry's own measured
+			// ceiling (262144 on the unlimited ids, 131072 on the plan's
+			// credit-priced rows).
 			expect(note, `${id} note`).toContain("2026-12-09");
-			expect(note, `${id} note`).toContain("262144");
+			expect(note, `${id} note`).toContain(id.startsWith("unlimited:") ? "262144" : "131072");
 		}
 	});
 });

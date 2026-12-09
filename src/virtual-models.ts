@@ -10,6 +10,7 @@
  *
  * ```
  * qdiv0/glm-5.3-flash   →  unlimited:z.ai/glm-5.3-flash
+ * qdiv0/glm-5.3         →  subscription:z.ai/glm-5.3
  * qdiv0/qwen-3.8-27b    →  unlimited:qwen/qwen-3.8-27b
  * qdiv0/qwen3.6-35b     →  unlimited:qwen/qwen3.6-35b
  * qdiv0/qwen4-35b       →  unlimited:qwen/qwen4-35b
@@ -38,6 +39,17 @@ export const QDIV0_VIRTUAL_MODEL_IDS: Readonly<Record<string, string>> = {
 	"qwen4-35b": "unlimited:qwen/qwen4-35b",
 	fusion: "unlimited:fusion",
 	"glm-5.3-flash": "unlimited:z.ai/glm-5.3-flash",
+	"glm-5.3": "subscription:z.ai/glm-5.3",
+	"deepseek-v4.1-flash": "subscription:deepseek/deepseek-v4.1-flash",
+	"deepseek-v4-flash-0731": "subscription:deepseek/deepseek-v4-flash-0731",
+	"deepseek-v4.1-flash-1017": "subscription:deepseek/deepseek-v4.1-flash-1017",
+	"kimi-k3": "subscription:moonshotai/kimi-k3",
+	"kimi-k3.1-pro": "subscription:moonshotai/kimi-k3.1-pro",
+	"gpt-6.1-sol": "subscription:openai/gpt-6.1-sol",
+	"gpt-6.1-terra": "subscription:openai/gpt-6.1-terra",
+	"gpt-6-astra": "subscription:openai/gpt-6-astra",
+	"gpt-6-luna": "subscription:openai/gpt-6-luna",
+	"ergo-1.0": "subscription:amazon/ergo-1.0",
 } as const;
 
 /** The generated entry behind a physical id, or undefined when the catalog lacks it. */

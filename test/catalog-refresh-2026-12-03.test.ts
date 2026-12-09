@@ -15,14 +15,32 @@ import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/model
 const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 
 describe("QDivZero unlimited catalog (2026-12-09)", () => {
-	test("the catalog exposes exactly the five measured unlimited models", () => {
-		expect(QDIV0_GENERATED_MODELS.map((m) => m.id)).toEqual([
+	test("the catalog covers the plan: the five measured unlimited models plus the 12 credit-priced subscription ids", () => {
+		const ids = QDIV0_GENERATED_MODELS.map((m) => m.id);
+		expect(ids.filter((id) => id.startsWith("unlimited:")).sort()).toEqual([
 			"unlimited:fusion",
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
+		// The plan's premium shared list (credits endpoint, 2026-12-09): the 12
+		// chat subscription rows register too; the non-chat ones stay out.
+		expect(ids.filter((id) => id.startsWith("subscription:")).sort()).toEqual([
+			"subscription:amazon/ergo-1.0",
+			"subscription:deepseek/deepseek-v4-flash-0731",
+			"subscription:deepseek/deepseek-v4.1-flash",
+			"subscription:deepseek/deepseek-v4.1-flash-1017",
+			"subscription:moonshotai/kimi-k3",
+			"subscription:moonshotai/kimi-k3.1-pro",
+			"subscription:openai/gpt-6-astra",
+			"subscription:openai/gpt-6-luna",
+			"subscription:openai/gpt-6.1-sol",
+			"subscription:openai/gpt-6.1-terra",
+			"subscription:z.ai/glm-5.3",
+			"subscription:z.ai/glm-5.3-flash",
+		]);
+		expect(ids).toHaveLength(17);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {

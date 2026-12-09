@@ -148,10 +148,11 @@ describe("fetchModels wiring through createProvider", () => {
 		);
 		expect(published).toBe(true);
 		const models = provider.getModels() as Model<"openai-completions">[];
-		// Catalog scope: the catalogued id registers with the endpoint's
-		// context_length; the subscription-tier id is reported, not registered.
+		// Catalog scope: both ids are catalogued (the plan covers the chat
+		// subscription rows) and both register with the endpoint's
+		// context_length; an out-of-plan row would stay unregistered.
 		expect(models.find((model) => model.id === "unlimited:qwen/qwen3.6-35b")!.contextWindow).toBe(256_000);
-		expect(models.some((model) => model.id === "subscription:z.ai/glm-5.3")).toBe(false);
+		expect(models.find((model) => model.id === "subscription:z.ai/glm-5.3")!.contextWindow).toBe(327_680);
 	});
 
 	test("failed live fetch keeps the provider usable with the baseline catalog", async () => {

@@ -16,18 +16,36 @@ import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/model
 const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 
 describe("manual overrides in the generated catalog", () => {
-	test("catalog matches the unlimited tier the key serves (live /models + docs/unlimited 2026-12-09)", () => {
-		// The five `unlimited:*` chat models measured live on 2026-12-09 and
-		// documented at https://qdiv0.com/en/docs/unlimited/. The subscription
-		// and public tiers belong to the credit pool and pi's models.json, not
-		// to this catalog.
-		expect([...byId.keys()].sort()).toEqual([
+	test("catalog covers the whole plan: unlimited ids + the credit-priced subscription ids (2026-12-09)", () => {
+		// The plan is the credits endpoint's model list (measured 2026-12-09):
+		// 5 `unlimited:*` ids at 0 credits + 15 `subscription:*` rows at
+		// per-Mtok credit rates. The catalog registers the 12 chat subscription
+		// rows too (the embedding/whisper/clef rows are not chat models), so
+		// everything the plan serves appears in the selector. The `public:*`
+		// tier is NOT part of the plan and stays out.
+		const ids = [...byId.keys()].sort();
+		expect(ids.filter((id) => id.startsWith("unlimited:"))).toEqual([
 			"unlimited:fusion",
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
+		expect(ids.filter((id) => id.startsWith("subscription:"))).toEqual([
+			"subscription:amazon/ergo-1.0",
+			"subscription:deepseek/deepseek-v4-flash-0731",
+			"subscription:deepseek/deepseek-v4.1-flash",
+			"subscription:deepseek/deepseek-v4.1-flash-1017",
+			"subscription:moonshotai/kimi-k3",
+			"subscription:moonshotai/kimi-k3.1-pro",
+			"subscription:openai/gpt-6-astra",
+			"subscription:openai/gpt-6-luna",
+			"subscription:openai/gpt-6.1-sol",
+			"subscription:openai/gpt-6.1-terra",
+			"subscription:z.ai/glm-5.3",
+			"subscription:z.ai/glm-5.3-flash",
+		]);
+		expect(ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:"))).toBe(true);
 	});
 
 	const MODELS = [
