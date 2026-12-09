@@ -1,0 +1,170 @@
+/**
+ * QDivZero parameter-discovery battery — the harness behind the measured
+ * catalog (2026-12-09). It reproduces every live probe that feeds
+ * `scripts/manual-overrides.ts`, step by step, with the same prompts so a
+ * replay is comparable byte-for-byte.
+ *
+ * This file RUNS against the live gateway and must never be imported by
+ * `src/` or `test/` (the network guard would throw). Run it by hand:
+ *
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts models
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts ladder
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts maxtok
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts ceiling
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts vision
+ *   QDIV0_API_KEY=sk-... bun bench/qdiv0-parameter-discovery/probe.ts credits
+ *
+ * Steps (mirrors AGENTS.md "Parameter discovery and probing"):
+ *
+ *   models   GET /v1/models — record id, context_length, capabilities.
+ *   ladder   one chat completion per effort level per model, reading
+ *            usage.completion_tokens_details.reasoning_tokens; `none` must
+ *            give 0 and a 400 excludes the level (this is what pins
+ *            `minimal: null` on the Qwen models and `max` off their ladder).
+ *   maxtok   max_tokens 64 with reasoning_effort high: finish_reason "length"
+ *            with completion_tokens == max_tokens and empty content proves the
+ *            field bounds reasoning PLUS answer (`maxTokensField: "max_tokens"`).
+ *   ceiling  max_tokens 262144 answers 200 on every model; ~240k-token prompt
+ *            answers 200, ~280k answers HTTP 400 "GPU selection or capacity is
+ *            unavailable." — the over-context signal the classifier keys on.
+ *   vision   a 1×1 red PNG as an image_url data URL; the answer names the color.
+ *   credits  GET /v1/billing/subscriptions/credits — the pool shape behind
+ *            /qdiv0-usage (allowance, available, reserved, period, model rows).
+ *
+ * Record per call: HTTP status, prompt/completion/reasoning token counts.
+ * A measurement beats the docs; re-run the affected step when the gateway
+ * changes and update MANUAL_OVERRIDES with the new dated note.
+ */
+
+const BASE = "https://api.qdiv0.com";
+
+const MODELS = [
+	"unlimited:qwen/qwen-3.8-27b",
+	"unlimited:qwen/qwen3.6-35b",
+	"unlimited:qwen/qwen4-35b",
+	"unlimited:fusion",
+	"unlimited:z.ai/glm-5.3-flash",
+] as const;
+
+const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
+
+/** 1×1 red PNG — the vision probe payload. */
+const RED_PNG =
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
+function requireKey(): string {
+	const key = process.env.QDIV0_API_KEY;
+	if (!key) throw new Error("QDIV0_API_KEY is not set — probes spend quota");
+	return key;
+}
+
+async function chat(
+	key: string,
+	body: Record<string, unknown>,
+): Promise<{ status: number; data: Record<string, any> | null }> {
+	const res = await fetch(`${BASE}/v1/chat/completions`, {
+		method: "POST",
+		headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+	const data = (await res.json().catch(() => null)) as Record<string, any> | null;
+	return { status: res.status, data };
+}
+
+async function models(key: string): Promise<void> {
+	const res = await fetch(`${BASE}/v1/models`, { headers: { Authorization: `Bearer ${key}` } });
+	const data = (await res.json()) as { data?: Array<Record<string, any>> };
+	console.log("HTTP", res.status, "rows:", data.data?.length);
+	for (const row of data.data ?? []) {
+		if (!String(row.id).startsWith("unlimited:")) continue;
+		console.log(row.id, "context_length:", row.context_length, "capabilities:", JSON.stringify(row.capabilities));
+	}
+}
+
+async function ladder(key: string): Promise<void> {
+	for (const model of MODELS) {
+		const out: string[] = [];
+		for (const level of LEVELS) {
+			const { status, data } = await chat(key, {
+				model,
+				messages: [{ role: "user", content: "Reply with exactly: OK" }],
+				max_tokens: 512,
+				reasoning_effort: level,
+			});
+			if (status !== 200 || !data) {
+				out.push(`${level}=HTTP${status}${data?.error?.message ? `:${String(data.error.message).slice(0, 40)}` : ""}`);
+				continue;
+			}
+			const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
+			out.push(`${level}=ok(rt${reasoning})`);
+		}
+		console.log(model, "->", out.join(" "));
+	}
+}
+
+async function maxtok(key: string): Promise<void> {
+	for (const model of MODELS) {
+		const { status, data } = await chat(key, {
+			model,
+			messages: [{ role: "user", content: "di OK" }],
+			max_tokens: 64,
+			reasoning_effort: "high",
+		});
+		const choice = data?.choices?.[0];
+		console.log(
+			model,
+			"-> HTTP", status,
+			"| finish_reason:", choice?.finish_reason,
+			"| completion_tokens:", data?.usage?.completion_tokens,
+			"| content:", JSON.stringify(choice?.message?.content ?? null).slice(0, 60),
+		);
+	}
+}
+
+async function ceiling(key: string): Promise<void> {
+	for (const model of MODELS) {
+		const { status } = await chat(key, {
+			model,
+			messages: [{ role: "user", content: "di OK" }],
+			max_tokens: 262_144,
+			reasoning_effort: "none",
+		});
+		console.log(model, "max_tokens 262144 -> HTTP", status);
+	}
+}
+
+async function vision(key: string): Promise<void> {
+	for (const model of MODELS) {
+		const { status, data } = await chat(key, {
+			model,
+			messages: [
+				{
+					role: "user",
+					content: [
+						{ type: "text", text: "What color is this image? One word." },
+						{ type: "image_url", image_url: { url: `data:image/png;base64,${RED_PNG}` } },
+					],
+				},
+			],
+			max_tokens: 64,
+			reasoning_effort: "none",
+		});
+		console.log(model, "-> HTTP", status, "| answer:", JSON.stringify(data?.choices?.[0]?.message?.content ?? null).slice(0, 60));
+	}
+}
+
+async function credits(key: string): Promise<void> {
+	const res = await fetch(`${BASE}/v1/billing/subscriptions/credits`, {
+		headers: { Authorization: `Bearer ${key}` },
+	});
+	console.log("HTTP", res.status, JSON.stringify(await res.json()).slice(0, 800));
+}
+
+const STEPS: Record<string, (key: string) => Promise<void>> = { models, ladder, maxtok, ceiling, vision, credits };
+
+const step = process.argv[2];
+if (!step || !Object.hasOwn(STEPS, step)) {
+	console.error(`usage: bun bench/qdiv0-parameter-discovery/probe.ts <${Object.keys(STEPS).join("|")}>`);
+	process.exit(1);
+}
+await STEPS[step]!(requireKey());
