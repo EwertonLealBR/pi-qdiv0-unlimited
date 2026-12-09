@@ -29,8 +29,17 @@
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import type { Model } from "@earendil-works/pi-ai";
 import { getSupportedThinkingLevels } from "@earendil-works/pi-ai";
-import { QDIV0_GENERATED_MODELS, toModel, type CatalogSource, type GeneratedModelEntry } from "./fetch-models.ts";
+import {
+	QDIV0_GENERATED_MODELS,
+	toModel,
+	baselineModels,
+	type CatalogSource,
+	type GeneratedModelEntry,
+} from "./fetch-models.ts";
+import { isPiWebHost } from "./pi-web-host.ts";
+import { QDIV0_API_KEY_ENV } from "./api-key.ts";
 
 /** Virtual (short) id → physical catalog id. The physical id is what the wire carries. */
 export const QDIV0_VIRTUAL_MODEL_IDS: Readonly<Record<string, string>> = {
@@ -57,11 +66,62 @@ function catalogEntry(physicalId: string): GeneratedModelEntry | undefined {
 	return QDIV0_GENERATED_MODELS.find((entry) => entry.id === physicalId);
 }
 
+/** The short id that maps to a physical id, or undefined when none does. */
+export function aliasIdOf(physicalId: string): string | undefined {
+	for (const [shortId, mapped] of Object.entries(QDIV0_VIRTUAL_MODEL_IDS)) {
+		if (mapped === physicalId) return shortId;
+	}
+	return undefined;
+}
+
 /**
- * Register the short-id virtual models for one provider. Returns the number
- * registered (0 when pi is too old for virtual models or the catalog is empty).
+ * Short ids a PI WEB host can serve without virtual models (jmfederico/pi-web#549):
+ * each mapped physical catalog entry re-served under its short id as a plain
+ * provider model — a 1:1 alias, so the wire keeps the physical gateway id while
+ * selection shows the short form. A physical id missing from the generated
+ * catalog never yields an alias (the catalog decides what exists).
+ */
+export function qdiv0AliasModels(source: CatalogSource): Model<"openai-completions">[] {
+	const aliases: Model<"openai-completions">[] = [];
+	for (const physicalId of Object.values(QDIV0_VIRTUAL_MODEL_IDS)) {
+		const entry = catalogEntry(physicalId);
+		if (!entry) continue;
+		const aliasId = aliasIdOf(physicalId);
+		if (!aliasId) continue;
+		const physical = toModel(entry, source);
+		aliases.push({
+			...physical,
+			id: aliasId,
+			name: `${entry.name} (unlimited)`,
+		});
+	}
+	return aliases;
+}
+
+/**
+ * Register the short model ids for one provider, choosing the mechanism the
+ * host supports:
+ *
+ * - PI WEB host → nothing to register here: the daemon rejects virtual-model
+ *   registration by policy (jmfederico/pi-web#549), and the alias rows are
+ *   served by the provider factory through its `shortIdAliases` option — a
+ *   second `registerProvider` pass would replace the native provider and
+ *   discard the served-set pipeline. A one-line warning explains the state.
+ * - Any other host → pi virtual models when the build offers them; a build
+ *   without the API warns and registers nothing.
+ *
+ * Returns the number of short ids made available (0 on PI WEB; the provider
+ * factory serves the same ids there).
  */
 export function registerQdiv0VirtualModels(pi: ExtensionAPI, source: CatalogSource): number {
+	if (isPiWebHost()) {
+		console.warn(
+			"[pi-qdiv0-provider] PI WEB host: virtual models are unsupported here — short ids are served " +
+				"as provider alias models (shortIdAliases) instead.",
+		);
+		return 0;
+	}
+
 	if (typeof pi.registerVirtualModel !== "function") {
 		console.warn(
 			"[pi-qdiv0-provider] this pi build has no registerVirtualModel — short model ids are unavailable; " +

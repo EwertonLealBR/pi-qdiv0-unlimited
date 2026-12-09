@@ -77,6 +77,7 @@ function countingDeps(overrides: Partial<Required<ServedSetDeps>> = {}): {
 			attribution += 1;
 			return overrides.attributionEnabled?.() ?? true;
 		},
+		aliasIdOf: () => undefined,
 	};
 	return { deps, attributionReads: () => attribution };
 }
@@ -273,6 +274,7 @@ describe("issue #65 — mid-session flips reach the next read", () => {
 		let enabled = true;
 		const compose = createServedSetComposer(overlayMap, {
 			attributionEnabled: () => enabled,
+			aliasIdOf: () => undefined,
 		});
 		const base = [...baselineModels(SOURCE)] as Served[];
 

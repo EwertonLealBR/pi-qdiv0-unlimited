@@ -51,6 +51,7 @@ import {
 } from "./fetch-models.ts";
 import { resolveOpenAICompletionsApi } from "./pi-ai-loader.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
+import { aliasIdOf, QDIV0_VIRTUAL_MODEL_IDS } from "./virtual-models.ts";
 
 export interface OpenAICompatibleProviderConfig {
 	/** Provider id as registered in pi, e.g. "qdiv0". */
@@ -74,6 +75,14 @@ export interface Qdiv0CompatibleProviderOptions {
 	responseRaySink?: ResponseRaySink;
 	/** Sink for the HTTP attempt sidecar (issue #49); defaults to the agent-dir JSONL file. */
 	httpAttemptSink?: HttpAttemptSink;
+	/**
+	 * Serve each mapped short id (`QDIV0_VIRTUAL_MODEL_IDS`) as a plain provider
+	 * model next to its physical catalog entry — the PI WEB fallback for pi's
+	 * rejected `registerVirtualModel` (jmfederico/pi-web#549). Aliases follow
+	 * their physical twin everywhere: live-verified keys only (filterModels),
+	 * live context windows, attribution strip, stale-catalog overlay.
+	 */
+	shortIdAliases?: boolean;
 }
 
 /**
@@ -168,8 +177,9 @@ export function wrapApiForStrictSanitization(api: ProviderStreams): ProviderStre
 function withStaleCatalogOverlay(
 	provider: Provider<"openai-completions">,
 	overlayMap: OverlayMap,
+	servedSetDeps: ServedSetDeps = DEFAULT_SERVED_SET_DEPS,
 ): Provider<"openai-completions"> {
-	const compose = createServedSetComposer(overlayMap);
+	const compose = createServedSetComposer(overlayMap, servedSetDeps);
 	return {
 		...provider,
 		getModels: () => compose(provider.getModels()),
@@ -189,11 +199,43 @@ function withStaleCatalogOverlay(
 export interface ServedSetDeps {
 	/** Attribution privacy gate, evaluated fresh on every read. */
 	attributionEnabled(): boolean;
+	/** PI WEB alias rows (jmfederico/pi-web#549): enabled only for this package's providers. */
+	aliasIdOf(modelId: string): string | undefined;
 }
 
 const DEFAULT_SERVED_SET_DEPS: ServedSetDeps = {
 	attributionEnabled: providerAttributionEnabled,
+	aliasIdOf: () => undefined,
 };
+
+/**
+ * Append the PI WEB alias rows to a served set (jmfederico/pi-web#549). One
+ * alias per physical model present in the set, placed after the physical rows
+ * so the picker reads physical-first. The alias copies every served field of
+ * its twin — id, name, live-applied contextWindow, headers, cost — so both
+ * entries always agree on what the gateway will answer.
+ */
+function withAliasRows<T extends ServedModel>(
+	base: readonly T[],
+	deps: Pick<ServedSetDeps, "aliasIdOf">,
+): T[] {
+	const physicalIds = new Set<string>();
+	for (const model of base) {
+		if (deps.aliasIdOf(model.id) !== undefined) physicalIds.add(model.id);
+	}
+	if (physicalIds.size === 0) return base as T[];
+
+	const out: T[] = [...base];
+	for (const model of base) {
+		const shortId = deps.aliasIdOf(model.id);
+		if (!shortId) continue;
+		if (!physicalIds.has(model.id)) continue; // twin not served: no alias row
+		if (base.some((entry) => entry.id === shortId)) continue; // user already defines this id
+		if (out.some((entry) => entry.id === shortId)) continue;
+		out.push({ ...model, id: shortId });
+	}
+	return out;
+}
 
 /** Served entry shape: every served model carries at least these. */
 type ServedModel = { id: string; api: string; type?: string } & {
@@ -253,7 +295,14 @@ export function createServedSetComposer(
 		}
 
 		// Nothing changed: hand back the provider's own array (issue #65, C2).
-		return out ?? (base as T[]);
+		const composed = out ?? (base as T[]);
+		// Alias stage only when a real resolver is installed: absent (older deps
+		// shapes) or the default noop both mean the healthy allocation-free path.
+		const aliasIdOf = deps.aliasIdOf;
+		if (typeof aliasIdOf !== "function" || aliasIdOf === DEFAULT_SERVED_SET_DEPS.aliasIdOf) {
+			return composed;
+		}
+		return withAliasRows(composed, { aliasIdOf });
 	};
 }
 
@@ -290,6 +339,13 @@ export async function createQdiv0CompatibleProvider(
 	let liveIds: Set<string> | undefined;
 
 	const overlayMap = buildOverlayMap(source, QDIV0_GENERATED_MODELS);
+	// PI WEB fallback (jmfederico/pi-web#549): when the option is on, the served
+	// set carries each mapped short id next to its physical entry. The resolver
+	// is the shared mapping, but a custom ServedSetDeps.aliasIdOf keeps the
+	// alias rows OFF unless the factory created this provider.
+	const servedSetDeps: ServedSetDeps = options.shortIdAliases
+		? { ...DEFAULT_SERVED_SET_DEPS, aliasIdOf }
+		: DEFAULT_SERVED_SET_DEPS;
 
 	return withStaleCatalogOverlay(
 		piAi.createProvider({
@@ -311,7 +367,17 @@ export async function createQdiv0CompatibleProvider(
 			filterModels: (models) => {
 				// Snapshot: TS can't prove `liveIds` unchanged across the closure boundary.
 				const current = liveIds;
-				return current ? models.filter((model) => current.has(model.id)) : models;
+				if (!current) return models;
+				if (options.shortIdAliases) {
+					// PI WEB aliases (jmfederico/pi-web#549): an alias row survives when
+					// its physical twin is live-verified — the key decides, an alias
+					// never widens what the key can call.
+					return models.filter((model) => {
+						const physical = QDIV0_VIRTUAL_MODEL_IDS[model.id];
+						return current.has(model.id) || (physical !== undefined && current.has(physical));
+					});
+				}
+				return models.filter((model) => current.has(model.id));
 			},
 			// Composition order, outermost → innermost:
 			// - HTTP attempt tap (issue #49): injects `options.fetch` and observes
@@ -338,5 +404,6 @@ export async function createQdiv0CompatibleProvider(
 			),
 		}),
 		overlayMap,
+		servedSetDeps,
 	);
 }

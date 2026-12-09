@@ -34,6 +34,7 @@ import { registerQdiv0DebugCommand } from "./debug-command.ts";
 import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 import { registerQdiv0VirtualModels } from "./virtual-models.ts";
+import { isPiWebHost } from "./pi-web-host.ts";
 import { PROVIDERS } from "./providers.ts";
 import { QDIV0_API_KEY_ENV } from "./api-key.ts";
 
@@ -49,7 +50,12 @@ async function registerProviderCompat(
 ): Promise<void> {
 	let native: Provider<"openai-completions"> | undefined;
 	try {
-		native = await createQdiv0CompatibleProvider(config);
+		// PI WEB rejects virtual-model registration (jmfederico/pi-web#549), so
+		// there the provider itself serves the short ids as plain alias models.
+		// The legacy config fallback below keeps the physical ids only: pi-ai's
+		// config-built catalog has no alias layer, and a PI WEB host that lands
+		// here still has every physical id.
+		native = await createQdiv0CompatibleProvider(config, { shortIdAliases: isPiWebHost() });
 		pi.registerProvider(native);
 		return;
 	} catch (error) {
@@ -135,7 +141,7 @@ export {
 /** Exposed for advanced consumers that want the typed provider factory directly. */
 export { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 export { PROVIDERS, QDIV0_PROVIDER } from "./providers.ts";
-export { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels } from "./virtual-models.ts";
+export { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels, qdiv0AliasModels, aliasIdOf } from "./virtual-models.ts";
 export {
 	resolveParanoidHeaders,
 	resolvePlatformToolConfig,

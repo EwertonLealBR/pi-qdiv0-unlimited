@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.8.1] - 2026-12-09
+
+### Added
+
+- **PI WEB fallback for short ids** (upstream: [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
+  PI WEB's daemon rejects every `pi.registerVirtualModel` call by policy — the methods are shadowed with throwing
+  stubs on the shared model runtime, and the throw is not observable inside the extension factory because pi queues
+  factory-time registrations. The extension now dispatches on the documented `PI_WEB_SESSION=1` host marker:
+  - On PI WEB the provider is created with the new `shortIdAliases` factory option: every mapped short id
+    (`qdiv0/fusion`, …) is served as a plain provider model appended after its physical entry, a 1:1 alias that
+    follows its twin everywhere — live-verified keys only (`filterModels` keeps an alias exactly when its physical
+    id is live-verified), live context windows, attribution strip, stale-catalog overlay. No second provider
+    registration happens, so the native provider and its full served-set pipeline survive intact.
+  - On every other host nothing changes: the same virtual models as before.
+  `mergeLiveWithGenerated` accepts an optional `aliases` parameter (short id → physical id) so catalog-scoped
+  merges can carry alias rows; the dynamic `route()` semantics (retry/failure switching) remain a virtual-model
+  capability and are intentionally absent from the alias fallback.
+
 ## [1.8.0] - 2026-12-09
 
 > **QDivZero port.** This release re-targets the package from NaN Builders

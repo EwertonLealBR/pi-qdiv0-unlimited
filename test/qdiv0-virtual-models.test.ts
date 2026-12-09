@@ -4,11 +4,28 @@
  * pi host: the fake ExtensionAPI records what was registered, and the
  * recorded `route` is exercised against a stub model registry.
  */
-import { describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels } from "../src/virtual-models.ts";
 import { QDIV0_GENERATED_MODELS, type CatalogSource } from "../src/fetch-models.ts";
 
 const SOURCE: CatalogSource = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" };
+
+/**
+ * This suite pins the non-PI-WEB dispatch path (pi virtual models). The
+ * `PI_WEB_SESSION` host marker is the dispatch switch, so the suite pins it
+ * explicitly — before the fallback it only assumed a bare pi host implicitly.
+ */
+let savedPiWebSession: string | undefined;
+
+beforeEach(() => {
+	savedPiWebSession = process.env.PI_WEB_SESSION;
+	delete process.env.PI_WEB_SESSION;
+});
+
+afterEach(() => {
+	if (savedPiWebSession === undefined) delete process.env.PI_WEB_SESSION;
+	else process.env.PI_WEB_SESSION = savedPiWebSession;
+});
 
 interface RecordedVirtual {
 	provider: string;

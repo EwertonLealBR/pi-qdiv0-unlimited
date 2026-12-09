@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.8.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.8.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
@@ -80,6 +80,8 @@ Measured notes: the OpenAI family never emitted `reasoning_content` in the probe
 | `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
 | `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
 
+**PI WEB fallback.** PI WEB rejects virtual-model registration by policy ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); there the same short ids are served as plain provider alias models — each 1:1 to its physical entry, appended after the physical rows, filtered and refreshed exactly like their twins. `registerQdiv0VirtualModels` picks the mechanism from the `PI_WEB_SESSION` host marker.
+
 ## 🔧 Commands
 
 | command | what it does |
@@ -124,7 +126,7 @@ Provenance discipline: every value lives in `scripts/manual-overrides.ts` with a
 
 - `src/provider-factory.ts` — the shared pi-ai provider factory. Wrapper chain (outermost → innermost): HTTP attempt tap → cache-anomaly capture → over-context classification → platform features → strict sanitizer.
 - `src/fetch-models.ts` — live `/models` parse (`context_length`, `capabilities`), catalog-scoped merge, read-time stale-catalog overlay (issue #19 pattern).
-- `src/virtual-models.ts` — short-id registration through pi virtual models.
+- `src/virtual-models.ts` — short-id registration through pi virtual models; on a PI WEB host it defers to the provider's alias rows (`PI_WEB_SESSION` marker, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + paranoid headers.
 - `src/usage.ts` — the credits endpoint client and `/qdiv0-usage`.
 - `src/context-overflow-classifier.ts` — the over-capacity 400 → pi overflow rewrite.

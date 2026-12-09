@@ -350,12 +350,19 @@ export interface MergedCatalog {
  * are registered; a live chat id outside the catalog is reported in `unknown`
  * and a non-chat id in `nonChat` (the row's own capabilities classify it —
  * `NON_CHAT_MODEL_IDS` is the manual backstop).
+ *
+ * `aliases` carries the PI WEB fallback pairs (short id → physical id). Every
+ * pair whose physical id is live-verified is appended to the registered set,
+ * preserving the catalog-scoping rule: the key's live list still decides what
+ * exists. Pairs whose physical id the key cannot see are dropped — an alias
+ * never widens what the key can call.
  */
 export function mergeLiveWithGenerated(
 	liveIds: readonly string[],
 	source: CatalogSource,
 	generated: readonly GeneratedModelEntry[] = QDIV0_GENERATED_MODELS,
 	liveCaps: readonly LiveModelCapabilities[] = [],
+	aliases: readonly (readonly [string, string])[] = [],
 ): MergedCatalog {
 	const byId = new Map(generated.map((entry) => [entry.id, entry]));
 	const capsById = new Map(liveCaps.map((caps) => [caps.id, caps]));
@@ -384,6 +391,19 @@ export function mergeLiveWithGenerated(
 			// endpoint never made (every public/subscription row that carries
 			// `vision` would be served as text-only).
 			unknown.push(id);
+		}
+	}
+
+	if (aliases.length > 0) {
+		const servedIds = new Set(models.map((model) => model.id));
+		for (const [shortId, physicalId] of aliases) {
+			if (servedIds.has(shortId) || !servedIds.has(physicalId)) continue;
+			const entry = byId.get(physicalId);
+			if (!entry) continue; // never serve a capability claim the catalog does not carry
+			models.push(
+				withLiveCaps({ ...toModel(entry, source), id: shortId, name: `${entry.name} (unlimited)` }, entry, capsById.get(physicalId)),
+			);
+			matched.push(shortId);
 		}
 	}
 

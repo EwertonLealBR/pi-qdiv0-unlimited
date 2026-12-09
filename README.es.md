@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.8.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.8.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
@@ -80,6 +80,8 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 | `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
 | `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
 
+**Fallback PI WEB.** PI WEB rechaza el registro de modelos virtuales por política ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); allí los mismos ids cortos se sirven como modelos alias del proveedor — cada uno 1:1 con su entrada física, añadidos tras las filas físicas, y filtrados/actualizados exactamente como sus gemelos. `registerQdiv0VirtualModels` elige el mecanismo leyendo el marcador de host `PI_WEB_SESSION`.
+
 ## 🔧 Commands
 
 | comando | qué hace |
@@ -124,7 +126,7 @@ Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con 
 
 - `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → captura cache-anomaly → clasificación de sobre-contexto → platform features → sanitizador estricto.
 - `src/fetch-models.ts` — parse del `/models` en vivo (`context_length`, `capabilities`), merge con ámbito de catálogo y overlay de catálogo obsoleto en tiempo de lectura (patrón issue #19).
-- `src/virtual-models.ts` — registro de ids cortos mediante modelos virtuales de pi.
+- `src/virtual-models.ts` — registro de ids cortos mediante modelos virtuales de pi; en un host PI WEB delega en las filas alias del proveedor (marcador `PI_WEB_SESSION`, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + headers paranoicos.
 - `src/usage.ts` — el cliente del endpoint de créditos y `/qdiv0-usage`.
 - `src/context-overflow-classifier.ts` — el rewrite 400 de sobre-capacidad → overflow de pi.
