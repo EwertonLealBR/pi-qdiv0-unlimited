@@ -1,12 +1,12 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.2-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
 > English: [README.md](./README.md) — mirror of this file with the same structure.
 
-- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.8.0).
+- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.9.0).
 - **Auth:** `QDIV0_API_KEY` o `/login qdiv0` (la credencial almacenada de pi gana).
 
 ## ✨ Features

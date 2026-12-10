@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.2] - 2026-12-10
+
+### Changed
+
+- **pi SDK baseline 1.8.0 → 1.9.0** (mirrors [pi-nan-provider #84](https://github.com/gtrabanco/pi-nan-provider/issues/84)/[#86](https://github.com/gtrabanco/pi-nan-provider/pull/86)): `devDependencies` 1.9.0, package version aligned to the pi 1.9 minor line (**1.9.2**), peer range unchanged (`^1.4.0` — nothing here needs 1.9.0). **No `src/` change and no `scripts/` change**: the tarball diff of the two releases (measured 2026-12-10) shows pi-ai's `utils/overflow.js`, `utils/transcript.js`, `api/openai-completions.js` (+lazy), `api/typesafe-system-one.lazy.js`, `api/simple-options.js`, `index.js`, `models.js` and `providers/data/deepseek.json` byte-identical — the System One decider path (v1.9.0's decision router) is untouched — and pi-coding-agent's `core/provider-composer.js` and `core/extensions/loader.js` byte-identical (issue #8 loader contract intact). What moved: `utils/retry.js` gains three Google AI Ultra allowance patterns (QDivZero's deterministic 400 stays non-retryable, the gateway drops stay retryable — pinned), `rank`/`label` become optional `BaseModel` fields (cosmetic; deliberately not adopted — no secondary catalog entry to demote), and the 1.9.0 codemode/`/model` host changes don't touch extension providers. `test/pi-ai-1-9-0-contract.test.ts` pins the new baseline RED-first; only the two version pins of the 1.8.0 suite became floor checks.
+
 ## [1.9.1] - 2026-12-10
 
 ### Fixed

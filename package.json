@@ -1,7 +1,7 @@
 {
 	"name": "@gtrabanco/pi-qdiv0-unlimited-provider",
-	"version": "1.9.1",
-	"description": "QDivZero (api.qdiv0.com) unlimited-tier model provider for pi — measured live catalog of the 5 unlimited models, short ids via virtual models, AI Credits reporting, paranoid mode and platform tools",
+	"version": "1.9.2",
+	"description": "QDivZero (api.qdiv0.com) unlimited-tier model provider for pi \u2014 measured live catalog of the 5 unlimited models, short ids via virtual models, AI Credits reporting, paranoid mode and platform tools",
 	"keywords": [
 		"pi",
 		"pi-package",
@@ -44,8 +44,8 @@
 		"@earendil-works/pi-coding-agent": "^1.4.0"
 	},
 	"devDependencies": {
-		"@earendil-works/pi-ai": "1.8.0",
-		"@earendil-works/pi-coding-agent": "1.8.0",
+		"@earendil-works/pi-ai": "1.9.0",
+		"@earendil-works/pi-coding-agent": "1.9.0",
 		"@types/bun": "1.4",
 		"typescript": "7"
 	},

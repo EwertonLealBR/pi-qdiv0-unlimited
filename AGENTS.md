@@ -189,7 +189,7 @@ The `factory is shared` test in `test/provider-factory.test.ts` guards this.
 
 Every PR that changes code MUST bump `package.json` version in the same PR.
 The package version **aligns its MAJOR.MINOR with the pi release line the
-release is verified against** (pi 1.8.0 → package `1.8.0`). The npm
+release is verified against** (pi 1.9.0 → package `1.9.x`). The npm
 `peerDependencies` range stays independent (`^1.4.0`).
 
 - **PATCH**: bug fixes, docs, catalog regeneration with identical values.

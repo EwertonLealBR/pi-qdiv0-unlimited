@@ -132,13 +132,19 @@ function failedAssistant(message: string): Parameters<typeof isRetryableAssistan
 	} as unknown as Parameters<typeof isRetryableAssistantError>[0];
 }
 
-describe("pi-ai 1.8.0 contract — the pinned runtime is the verified baseline", () => {
-	test("PI_AI_VERSION is 1.8.0", () => {
-		expect(PI_AI_VERSION).toBe("1.8.0");
+describe("pi-ai 1.8.0 contract — the pinned runtime is at or above the 1.9.0 baseline", () => {
+	// Only these two version pins became floor checks on the pi 1.9.0
+	// baseline bump (D-SDK19-03): every QDivZero-facing pin below stays
+	// as-authored and green on both 1.8.0 and 1.9.0. The exact-1.9.0 pins
+	// live in test/pi-ai-1-9-0-contract.test.ts.
+	test("PI_AI_VERSION is at least 1.9.0", () => {
+		const parts = PI_AI_VERSION.split(".").map(Number);
+		const [major = 0, minor = 0] = parts;
+		expect(major > 1 || (major === 1 && minor >= 9), `PI_AI_VERSION ${PI_AI_VERSION} < 1.9.0`).toBe(true);
 	});
 
-	test("pi-coding-agent VERSION is 1.8.0", () => {
-		expect(PI_CODING_AGENT_VERSION.startsWith("1.8.0")).toBe(true);
+	test("pi-coding-agent VERSION is on the pi 1.9 minor line", () => {
+		expect(PI_CODING_AGENT_VERSION.startsWith("1.9.")).toBe(true);
 	});
 });
 
