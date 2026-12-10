@@ -128,7 +128,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
 		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
-		"classifyTimeoutMs": 2000
+		"classifyTimeoutMs": 15000
 	}
 }
 ```
@@ -143,7 +143,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 | `router.decider.model` | any classifier id | override the decider model. |
 | `router.routing.complex` | default `glm-5.3-flash` | the physical model for complex work (full `provider/id` or plain id resolved on qdiv0). |
 | `router.routing.standard` | default `gpt-6-luna` | the physical model for standard work. |
-| `router.classifyTimeoutMs` | default `2000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
+| `router.classifyTimeoutMs` | default `15000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
 
 Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are shadowed there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 

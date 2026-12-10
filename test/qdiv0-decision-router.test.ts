@@ -263,3 +263,51 @@ describe("registerQdiv0AutoRouter host dispatch", () => {
 		}
 	});
 });
+
+// ── Runtime discovery: find() can return the SHORT-ID VIRTUAL model ─────────
+// On a bare pi host the short ids register as virtual models (api pi-virtual)
+// under the same provider id. resolvePhaseModels must never return one of
+// those as a routing target: pi's ModelRuntime.getPhysicalModel rejects them
+// ("routed to qdiv0/glm-5.3-flash, which is not a physical model" — measured
+// live 2026-12-10). A virtual alias resolves to its physical catalog entry.
+describe("resolvePhaseModels virtual-alias runtime contract", () => {
+	test("a virtual alias found by find() resolves to its physical model, never the pi-virtual entry", () => {
+		const physical = fakeModel("unlimited:z.ai/glm-5.3-flash", "qdiv0");
+		const virtualAlias = { id: "glm-5.3-flash", provider: "qdiv0", api: "pi-virtual" } as never;
+		const catalog = new Map([
+			["qdiv0\0glm-5.3-flash", virtualAlias],
+			["qdiv0\0unlimited:z.ai/glm-5.3-flash", physical],
+			["qdiv0\0gpt-6-luna", fakeModel("subscription:openai/gpt-6-luna", "qdiv0")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const phases = resolvePhaseModels(
+			{ ...DEFAULT_ROUTER_CONFIG, complexModel: "glm-5.3-flash", standardModel: "gpt-6-luna" } as never,
+			find as never,
+		);
+		expect(phases.complex.api).not.toBe("pi-virtual");
+		expect(phases.complex.id).toBe("unlimited:z.ai/glm-5.3-flash");
+		expect(phases.standard.id).toBe("subscription:openai/gpt-6-luna");
+	});
+});
+
+// ── The classify receiver: a method reference loses `this` ──────────────────
+// classifyComplexity invokes `classify(...)` as a bare function call. Passing
+// `registry.classify` (a method reference) therefore runs it with `this ===
+// undefined` — measured live 2026-12-10: "Cannot read properties of undefined
+// (reading 'runtime')" — and every decision silently fell back to the complex
+// model. The router must bind the registry before handing it over.
+describe("classifyComplexity receiver contract", () => {
+	test("classify is called as a method of its registry, not as a detached function", async () => {
+		const calls: Array<{ thisDefined: boolean }> = [];
+		const registry = {
+			runtime: { marker: true },
+			classify: function (this: { runtime?: unknown }, _m: unknown, _c: unknown, _o?: unknown) {
+				calls.push({ thisDefined: this?.runtime !== undefined });
+				return { stopReason: "stop", answers: { complexity: { type: "choice", choice: "standard", probabilities: { complex: 0.1, standard: 0.9 } } } };
+			},
+		};
+		const phase = await classifyComplexity(registry.classify.bind(registry) as never, classifierModel("qdiv0"), "fix a typo", 1000);
+		expect(phase).toBe("standard");
+		expect(calls[0]?.thisDefined).toBe(true);
+	});
+});

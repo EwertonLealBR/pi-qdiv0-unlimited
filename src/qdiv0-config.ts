@@ -94,7 +94,12 @@ export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
 	deciderModel: undefined,
 	complexModel: "glm-5.3-flash",
 	standardModel: "gpt-6-luna",
-	classifyTimeoutMs: 2_000,
+	// Measured 2026-12-10 against the live /v1/systemone: the complexity
+	// choice answered in 1.7 s–21 s (bool questions stay ~1.5 s). The old
+	// 2000 ms default timed out on every real decision, so the router fell
+	// back to the complex model on every session; 15000 ms covers the
+	// observed range while keeping the fallback bounded.
+	classifyTimeoutMs: 15_000,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

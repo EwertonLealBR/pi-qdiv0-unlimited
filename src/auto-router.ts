@@ -150,9 +150,12 @@ export function registerQdiv0AutoRouter(
 				}
 			} else {
 				// The registry's classify dispatches on model.api to the serving
-				// provider; the request's own signal aborts with the turn.
+				// provider; the request's own signal aborts with the turn. Bound
+				// to the registry: a detached method reference runs with `this`
+				// undefined and every decision dies on the first property read
+				// (measured live 2026-12-10).
 				phase = await classifyComplexity(
-					registry.classify as never,
+					registry.classify.bind(registry) as never,
 					decider.model as never,
 					lastUserText(request.messages as never),
 					config.classifyTimeoutMs,

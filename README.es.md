@@ -128,7 +128,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
 		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
-		"classifyTimeoutMs": 2000
+		"classifyTimeoutMs": 15000
 	}
 }
 ```
@@ -143,7 +143,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 | `router.decider.model` | cualquier id de clasificador | sustituye el modelo decisor. |
 | `router.routing.complex` | por defecto `glm-5.3-flash` | el modelo físico para trabajo complejo (`provider/id` completo o id plano resuelto en qdiv0). |
 | `router.routing.standard` | por defecto `gpt-6-luna` | el modelo físico para trabajo estándar. |
-| `router.classifyTimeoutMs` | por defecto `2000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
+| `router.classifyTimeoutMs` | por defecto `15000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
 
 Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están shadoweados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 
