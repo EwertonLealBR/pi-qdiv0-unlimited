@@ -12,7 +12,7 @@
  *     "policy": "default" | "always" | "never",
  *     "decider": { "provider": "qdiv0" | "auto", "model": "<model id>" },
  *     "routing": { "complex": "<model id>", "standard": "<model id>" },
- *     "classifyTimeoutMs": 2000
+ *     "classifyTimeoutMs": 20000
  *   }
  * }
  * ```
@@ -37,7 +37,7 @@
  *   35B-A3B for `standard`. A credit-priced id here is owner-authorized
  *   spend; an id the key cannot use fails loudly instead of downgrading.
  * - `router.classifyTimeoutMs` — classify deadline before the silent
- *   fallback applies (default 2000).
+ *   fallback applies (default 20000).
  *
  * Missing file, unparsable JSON, or unknown values fall back to the defaults
  * with a one-line warning — the router must never fail startup.
