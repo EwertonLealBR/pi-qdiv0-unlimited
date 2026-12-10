@@ -56,3 +56,9 @@ Chronological, append-only journal of working sessions on this repository.
 - **Summary:** Corrected GPT-6 Astra context window from 1,050,000 to 384,000 tokens, a value manually confirmed by the maintainer (2026-12-10 report; the endpoint's context_length overstates the window). Regenerated the catalog via `bun run generate-models`, updated README tables and badge to 1.9.0. Gates green (669 pass, typecheck clean), pushed to main.
 - **Decisions:** The endpoint `GET /v1/models` reports the same inflated context_length (1,050,000) for all OpenAI-family models (sol, terra, astra, luna). No credits were spent probing — the endpoint does not expose additional context fields beyond context_length and capabilities. Only astra was corrected because the maintainer provided a source for 384,000. Other credit-consuming models (kimi-k3, kimi-k3.1-pro, glm-5.3, glm-5.3-flash, deepseek v4.1 flash, terra, sol, luna, ergo) still carry the endpoint's values as their provenance, per the repo rule against fabricating catalog values.
 - **Next:** Await maintainer confirmation of real context windows for kimi-k3, kimi-k3.1-pro, glm-5.3, glm-5.3-flash, deepseek-v4.1-flash, terra, sol, luna, ergo — then apply as MANUAL_OVERRIDES with provenance notes. Alternatively, authorize controlled probing against the gateway (`bun bench/qdiv0-parameter-discovery/probe.ts ceiling`) to measure each model's actual ceiling. Until then the catalog faithfully reflects the endpoint.
+
+## 2026-12-10T21:50:51Z — main — manual
+- **Commits:** 0
+- **Files:** —
+- **Summary:** Read-only log-session invocation for compaction recovery session 01a25b61. No new commits or file changes. Compaction summary already persisted to Engram. All prior work (idle guard fix, decision router) already logged.
+
