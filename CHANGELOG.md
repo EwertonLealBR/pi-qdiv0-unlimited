@@ -7,26 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [1.9.0] - 2026-12-10
 
-### Changed
-
-- **pi SDK baseline 1.8.0 → 1.9.0** (mirrors [pi-nan-provider #84](https://github.com/gtrabanco/pi-nan-provider/issues/84)/[#86](https://github.com/gtrabanco/pi-nan-provider/pull/86)): `devDependencies` 1.9.0, package version **1.9.0** aligned to the pi 1.9 minor line; the previously committed 1.9.0/1.9.1 work (decision router, idle guard) was never published to npm, so this single 1.9.0 release carries all of it, peer range unchanged (`^1.4.0` — nothing here needs 1.9.0). **No `src/` change and no `scripts/` change**: the tarball diff of the two releases (measured 2026-12-10) shows pi-ai's `utils/overflow.js`, `utils/transcript.js`, `api/openai-completions.js` (+lazy), `api/typesafe-system-one.lazy.js`, `api/simple-options.js`, `index.js`, `models.js` and `providers/data/deepseek.json` byte-identical — the System One decider path (v1.9.0's decision router) is untouched — and pi-coding-agent's `core/provider-composer.js` and `core/extensions/loader.js` byte-identical (issue #8 loader contract intact). What moved: `utils/retry.js` gains three Google AI Ultra allowance patterns (QDivZero's deterministic 400 stays non-retryable, the gateway drops stay retryable — pinned), `rank`/`label` become optional `BaseModel` fields (cosmetic; deliberately not adopted — no secondary catalog entry to demote), and the 1.9.0 codemode/`/model` host changes don't touch extension providers. `test/pi-ai-1-9-0-contract.test.ts` pins the new baseline RED-first; only the two version pins of the 1.8.0 suite became floor checks.
-
-## [1.9.1] - 2026-12-10
-
 ### Added
 
 - **Request-size guard** — the deterministic-503 wedge fix (owner-diagnosed 2026-12-10). Measured against the live gateway: oversized `/chat/completions` payloads get a deterministic HTTP 503 ("503 · Service unavailable | Valendra" HTML page) — 5.25 MB → 503 in ~5 s, 1.5–4.5 MB → 200 — and pi-ai's `retryProviderRequest` retries every 5xx, so one oversized paste wedged the session on `isStreaming: true` for hours (owner settings: agent 200 × provider 50 × 5 s base delay; sidecar attempts `payload_bytes` 6,080,189, two 503s, no third attempt and no terminal record). The new `withRequestSizeGuard` wrapper measures the fully serialized request payload — after the strict sanitizer and the platform-feature extensions, i.e. the exact wire bytes — and throws `RequestSizeLimitError` before the OpenAI client is constructed: zero fetch calls, zero retries (the hook runs inside pi-ai's try, before `retryProviderRequest`, with the SDK at `maxRetries: 0`). The message wording is verified against pi-ai 1.9.0's `RETRYABLE_PROVIDER_ERROR_PATTERN` and every `isContextOverflow` pattern — no status codes, no "timed out", no compaction-retry — so pi surfaces it as a terminal error instead of spinning or compacting. When one user text message dominates the oversize (≥ half the limit), it is spilled verbatim to `<workspace>/.qdiv0/spill/<label>-<sha256-10>.log` (dir from the factory's `spillDir`, gitignored) before the throw and the error names the path and the pointer text; the hashed file name carries no 3+ digit run, so the path can never read as a retryable status. `QDIV0_MAX_REQUEST_BYTES` (default 4500000) configures the threshold, `0`-valued or invalid env values fall back to the default, and the sidecar row gains `error_type: "request_size_limit"` plus the new `size_limit` error class in `/qdiv0-debug`'s `errors.jsonl`.
-
-### Fixed
-
-- **Router classification deadline 20 000 ms** — the 2026-12-10 live battery measured real complexity verdicts up to 21 s; the 15 000 ms default (v1.9.0) lost to the p95 and sent real sessions to the silent complex-model fallback. 20 000 ms covers the measured range; the fallback stays for anything beyond it.
-
-- **Streaming idle guard** — the wedged-session fix. The measured hang (sessions `01a25b61-730d`, `01a25b3f-07d9`, 2026-12-09; the sole `qdiv0-http-attempts.jsonl` record with a 503 and no response record) was a gateway 200 whose SSE body never emitted a byte: pi-ai's openai-completions api has no per-chunk inactivity bound, so the turn waited forever and pi-web had to be restarted. The guard rides the same `StreamOptions.fetch` tap as the HTTP attempt recording and wraps every response body: a timer resets on each chunk and, when no byte arrives within the idle window, aborts with a "timed out" transport error pi-ai retries. Non-stream bodies (error pages) pass through unguarded, the caller's abort signal is honoured, and `QDIV0_STREAM_IDLE_TIMEOUT_MS` (default 90 000 ms; `0` disables) configures the window.
-
-## [1.9.0] - 2026-12-10
-
-### Added
-
 - **Decision router `qdiv0/auto`** — a virtual model that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution ≈ 0.07 credits per 150 ms decision, measured 2026-12-09) and routes between two physical chat models. **Credit-free by default** (owner order 2026-12-10): the unset routing defaults resolve the strongest AVAILABLE `unlimited:*` chat model at route time — GLM 5.3 Flash for complex work on Pro, the strongest Qwen on Basic — and Qwen4 35B-A3B for standard work; a credit-priced target only runs when the owner pins it in `pi-qdiv0-config.json` (resolved strictly, loud failure when the key cannot use it). The phase is pi router state: it survives compaction and follow-up turns cost nothing. Every failure mode (missing decider, timeout, unparsable answer, unconfigured provider) falls back to the complex model without blocking the turn.
 - **File-based router config** — `pi-qdiv0-config.json` (workspace → filesystem root → `~/.pi/agent/`, first file wins): `router.policy` (`default`/`always`/`never`), `router.decider` (`provider: auto|qdiv0`, `model`), `router.routing` (`complex`/`standard`), `router.classifyTimeoutMs`. Unknown fields and wrong types fall back per-field; missing/unparsable files fall back to defaults with a one-line warning.
 - **nan/qdiv0 decider coexistence** — `provider: "auto"` (the default) probes the precedence list `nan` → `qdiv0` for a registered, credentialed System One classifier: if `pi-nan-provider` ships its own decider, it keeps serving it; this package only contributes its own when nobody else has one. A config pin always wins.
@@ -36,8 +19,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **pi SDK baseline 1.8.0 → 1.9.0** (mirrors [pi-nan-provider #84](https://github.com/gtrabanco/pi-nan-provider/issues/84)/[#86](https://github.com/gtrabanco/pi-nan-provider/pull/86)): `devDependencies` 1.9.0, package version **1.9.0** aligned to the pi 1.9 minor line; the previously committed 1.9.0/1.9.1 work (decision router, idle guard) was never published to npm, so this single 1.9.0 release carries all of it, peer range unchanged (`^1.4.0` — nothing here needs 1.9.0). **No `src/` change and no `scripts/` change**: the tarball diff of the two releases (measured 2026-12-10) shows pi-ai's `utils/overflow.js`, `utils/transcript.js`, `api/openai-completions.js` (+lazy), `api/typesafe-system-one.lazy.js`, `api/simple-options.js`, `index.js`, `models.js` and `providers/data/deepseek.json` byte-identical — the System One decider path (v1.9.0's decision router) is untouched — and pi-coding-agent's `core/provider-composer.js` and `core/extensions/loader.js` byte-identical (issue #8 loader contract intact). What moved: `utils/retry.js` gains three Google AI Ultra allowance patterns (QDivZero's deterministic 400 stays non-retryable, the gateway drops stay retryable — pinned), `rank`/`label` become optional `BaseModel` fields (cosmetic; deliberately not adopted — no secondary catalog entry to demote), and the 1.9.0 codemode/`/model` host changes don't touch extension providers. `test/pi-ai-1-9-0-contract.test.ts` pins the new baseline RED-first; only the two version pins of the 1.8.0 suite became floor checks.
 - **PI WEB host**: `registerQdiv0AutoRouter` no-ops like the short-id layer — PI WEB deliberately shadows `registerVirtualModel` ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)), so a router registered there would throw at bind time.
-- README EN/ES: decision-router section (configuration vocabulary), classifier row in the Models table, decision-router feature row.
+- README EN/ES: decision-router section (configuration vocabulary), classifier row in the Models table, decision-router feature row, request-size guard feature row and `QDIV0_MAX_REQUEST_BYTES` env row.
+
+### Fixed
+
+- **Router classification deadline 20 000 ms** — the 2026-12-10 live battery measured real complexity verdicts up to 21 s; the 15 000 ms default (v1.9.0) lost to the p95 and sent real sessions to the silent complex-model fallback. 20 000 ms covers the measured range; the fallback stays for anything beyond it.
+
+- **Streaming idle guard** — the wedged-session fix. The measured hang (sessions `01a25b61-730d`, `01a25b3f-07d9`, 2026-12-09; the sole `qdiv0-http-attempts.jsonl` record with a 503 and no response record) was a gateway 200 whose SSE body never emitted a byte: pi-ai's openai-completions api has no per-chunk inactivity bound, so the turn waited forever and pi-web had to be restarted. The guard rides the same `StreamOptions.fetch` tap as the HTTP attempt recording and wraps every response body: a timer resets on each chunk and, when no byte arrives within the idle window, aborts with a "timed out" transport error pi-ai retries. Non-stream bodies (error pages) pass through unguarded, the caller's abort signal is honoured, and `QDIV0_STREAM_IDLE_TIMEOUT_MS` (default 90 000 ms; `0` disables) configures the window.
 
 ## [1.8.1] - 2026-12-09
 
@@ -110,7 +100,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   gateway (measured).
 - `/nan-debug`'s token-window fetch: there is no `/v1/usage` endpoint; the
   debug report keeps its local-session machinery.
-
 
 ---
 
@@ -1630,7 +1619,6 @@ Minor realigns with the pi release line (pi 1.2.0). Closes issue #23.
   stale hoisted `@earendil-works/pi-ai@0.85.1`. The true fix resolves with the host process entrypoint as the resolver's parent so the derived root is
   the instance the host loaded (verified on pi-web 1.202609.0 / pi 0.87.0 / Bun: `qwen3.6` and `gemma4` respond `stop=stop`, no crash). New exported
   seams `hostAnchorUrl()` and `resolvePiAiSpecifier()` keep the anchor testable; guarded by `test/issue-8-pi-ai-instance.test.ts`.
-
 
 ## [0.6.10] — 2026-09-21
 
