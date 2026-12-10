@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
@@ -23,6 +23,7 @@ Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.d
 | **Sanitizador estricto de payload** | Cada body de `/chat/completions` se reconcilia antes de salir de pi — ids de tool-call vacíos, resultados huérfanos y el rename `max_completion_tokens` → `max_tokens`, con gate por modelo. |
 | **Platform tools y modo paranoico** | Web search / vector-DB y headers `x-paranoid` con gate de entorno, ambos OFF por defecto (ver abajo). |
 | **Sidecars de evidencia** | Taps de intentos HTTP, sidecars de response-ray y cache-anomaly con compactación acotada, que alimentan `/qdiv0-debug`. |
+| **Guard de inactividad en streaming** | Un 200 del gateway que se abre y no emite ni un byte (la causa medida de las sesiones colgadas) se aborta tras una ventana de inactividad con un "timed out" reintentable en vez de colgar el turno para siempre — `QDIV0_STREAM_IDLE_TIMEOUT_MS` lo configura. |
 | **Header de atribución** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` en cada petición, eliminado por `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -108,6 +109,7 @@ Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier medi
 | `QDIV0_API_KEY` | API key cuando `/login qdiv0` no ha almacenado ninguna. |
 | `QDIV0_NO_ATTRIBUTION=1` | elimina el header `X-Pi-Provider`. |
 | `QDIV0_PARANOID=mask\|redacted` | envía `x-paranoid: true` + `x-paranoid-mode` en cada petición. |
+| `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | ventana de inactividad del streaming (por defecto 90000; `0` desactiva el guard). Una respuesta que se abre y se queda en silencio este tiempo se aborta con un timeout reintentable. |
 | `QDIV0_WEB_SEARCH=1` | añade la platform tool `{ type: "web_search" }` del gateway. |
 | `QDIV0_VECTOR_DB=<slug>` | añade la tool de recuperación de la base de datos vectorial indicada. |
 | `QDIV0_VECTOR_TOP_K=<n>` | profundidad de recuperación opcional. |
@@ -129,7 +131,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 	"router": {
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
-		"classifyTimeoutMs": 15000
+		"classifyTimeoutMs": 20000
 	}
 }
 ```
@@ -144,7 +146,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 | `router.decider.model` | cualquier id de clasificador | sustituye el modelo decisor. |
 | `router.routing.complex` | sin valor por defecto | el modelo físico para trabajo complejo. Sin valor resuelve la escalera sin créditos: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, el primero que la clave pueda usar. Un id explícito (incluido uno con coste — gasto autorizado por el propietario) se resuelve estricto y falla ruidosamente si la clave no puede usarlo. |
 | `router.routing.standard` | sin valor por defecto | el modelo físico para trabajo estándar. Sin valor resuelve: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
-| `router.classifyTimeoutMs` | por defecto `15000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
+| `router.classifyTimeoutMs` | por defecto `20000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
 
 Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están shadoweados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 

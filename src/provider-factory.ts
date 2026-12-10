@@ -40,6 +40,7 @@ import { isObject } from "./value-utils.ts";
 import { createCacheAnomalyFileSink, withCacheAnomalyCapture, type CacheAnomalySink } from "./cache-anomaly.ts";
 import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays.ts";
 import { createHttpAttemptFileSink, withHttpAttemptCapture, type HttpAttemptSink } from "./http-attempts.ts";
+import { withStreamIdleGuard } from "./stream-idle-guard.ts";
 import { withQdiv0PlatformFeatures } from "./platform-features.ts";
 import {
 	baselineClassifierModels,
@@ -399,6 +400,10 @@ export async function createQdiv0CompatibleProvider(
 			// Composition order, outermost → innermost:
 			// - HTTP attempt tap (issue #49): injects `options.fetch` and observes
 			//   every attempt, including retries and errors that never reach onResponse.
+			// - Streaming idle guard (issue #78): wraps the body of every response so
+			//   a gateway 200 that never emits a byte cannot wedge the turn; it sits
+			//   INSIDE the attempt tap so evidence still records the raw attempts, and
+			//   the idle abort arrives at pi-ai with retryable transport wording.
 			// - Cache-anomaly evidence capture (issue #35): id/created/ray observation
 			//   and the response-ray sidecar.
 			// - Context-overflow classifier: rewrites QDivZero's over-capacity 400
@@ -410,12 +415,16 @@ export async function createQdiv0CompatibleProvider(
 			//   payload first, then the gateway-extension tool types are appended.
 			// - Strict sanitizer (innermost): schema conformance of the wire payload.
 			api: withHttpAttemptCapture(
-				withCacheAnomalyCapture(
-					withContextOverflowClassification(withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory()))),
-					{
-						sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
-						raySink: options.responseRaySink ?? createResponseRayFileSink(),
-					},
+				withStreamIdleGuard(
+					withCacheAnomalyCapture(
+						withContextOverflowClassification(
+							withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+						),
+						{
+							sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
+							raySink: options.responseRaySink ?? createResponseRayFileSink(),
+						},
+					),
 				),
 				{ sink: options.httpAttemptSink ?? createHttpAttemptFileSink() },
 			),

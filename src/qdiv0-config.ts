@@ -103,11 +103,12 @@ export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
 	complexModel: undefined,
 	standardModel: undefined,
 	// Measured 2026-12-10 against the live /v1/systemone: the complexity
-	// choice answered in 1.7 s–21 s (bool questions stay ~1.5 s). The old
-	// 2000 ms default timed out on every real decision, so the router fell
-	// back to the complex model on every session; 15000 ms covers the
-	// observed range while keeping the fallback bounded.
-	classifyTimeoutMs: 15_000,
+	// choice answered in 1.7 s–21 s across the day (bool ~1.5 s). The
+	// original 2000 ms default timed out on every real decision; 15000 still
+	// lost to the observed p95 (21 s), sending real sessions to the silent
+	// fallback. 20000 ms covers the measured range; the fallback stays for
+	// anything beyond it.
+	classifyTimeoutMs: 20_000,
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

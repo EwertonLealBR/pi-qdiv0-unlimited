@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.1] - 2026-12-10
+
+### Fixed
+
+- **Router classification deadline 20 000 ms** — the 2026-12-10 live battery measured real complexity verdicts up to 21 s; the 15 000 ms default (v1.9.0) lost to the p95 and sent real sessions to the silent complex-model fallback. 20 000 ms covers the measured range; the fallback stays for anything beyond it.
+
+- **Streaming idle guard** — the wedged-session fix. The measured hang (sessions `01a25b61-730d`, `01a25b3f-07d9`, 2026-12-09; the sole `qdiv0-http-attempts.jsonl` record with a 503 and no response record) was a gateway 200 whose SSE body never emitted a byte: pi-ai's openai-completions api has no per-chunk inactivity bound, so the turn waited forever and pi-web had to be restarted. The guard rides the same `StreamOptions.fetch` tap as the HTTP attempt recording and wraps every response body: a timer resets on each chunk and, when no byte arrives within the idle window, aborts with a "timed out" transport error pi-ai retries. Non-stream bodies (error pages) pass through unguarded, the caller's abort signal is honoured, and `QDIV0_STREAM_IDLE_TIMEOUT_MS` (default 90 000 ms; `0` disables) configures the window.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added

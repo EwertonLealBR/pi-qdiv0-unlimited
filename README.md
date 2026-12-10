@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
@@ -23,6 +23,7 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 | **Strict payload sanitizer** | Every `/chat/completions` body is reconciled before it leaves pi — empty tool-call ids, orphan results and the `max_completion_tokens` → `max_tokens` rename, gated per model. |
 | **Platform tools & paranoid mode** | Env-gated web search / vector-DB tools and `x-paranoid` headers, both OFF by default (see below). |
 | **Evidence sidecars** | HTTP attempt taps, response-ray and cache-anomaly sidecars with bounded compaction, feeding `/qdiv0-debug`. |
+| **Streaming idle guard** | A gateway 200 that opens and never emits a byte (the measured wedged-session cause) is aborted after an idle window with a retryable "timed out" error instead of hanging the turn forever — `QDIV0_STREAM_IDLE_TIMEOUT_MS` configures it. |
 | **Attribution header** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` on every request, removed by `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -108,6 +109,7 @@ This is the decision router's decider. It is served under the classifier type th
 | `QDIV0_API_KEY` | API key when `/login qdiv0` has not stored one. |
 | `QDIV0_NO_ATTRIBUTION=1` | strips the `X-Pi-Provider` header. |
 | `QDIV0_PARANOID=mask\|redacted` | sends `x-paranoid: true` + `x-paranoid-mode` on every request. |
+| `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | streaming idle window (default 90000; `0` disables the guard). A response that opens and stays silent this long is aborted with a retryable timeout error. |
 | `QDIV0_WEB_SEARCH=1` | appends the gateway's `{ type: "web_search" }` platform tool. |
 | `QDIV0_VECTOR_DB=<slug>` | appends the vector-database retrieval tool for that database. |
 | `QDIV0_VECTOR_TOP_K=<n>` | optional retrieval depth. |
@@ -129,7 +131,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 	"router": {
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
-		"classifyTimeoutMs": 15000
+		"classifyTimeoutMs": 20000
 	}
 }
 ```
@@ -144,7 +146,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 | `router.decider.model` | any classifier id | override the decider model. |
 | `router.routing.complex` | unset by default | the physical model for complex work. Unset resolves the credit-free ladder: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, first one the key can use. An explicit id (including a credit-priced one — owner-authorized spend) is resolved strictly and fails loudly when the key cannot use it. |
 | `router.routing.standard` | unset by default | the physical model for standard work. Unset resolves: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
-| `router.classifyTimeoutMs` | default `15000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
+| `router.classifyTimeoutMs` | default `20000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
 
 Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are shadowed there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 
