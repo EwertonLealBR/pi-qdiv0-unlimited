@@ -57,6 +57,15 @@ Chronological, append-only journal of working sessions on this repository.
 - **Decisions:** The endpoint `GET /v1/models` reports the same inflated context_length (1,050,000) for all OpenAI-family models (sol, terra, astra, luna). No credits were spent probing — the endpoint does not expose additional context fields beyond context_length and capabilities. Only astra was corrected because the maintainer provided a source for 384,000. Other credit-consuming models (kimi-k3, kimi-k3.1-pro, glm-5.3, glm-5.3-flash, deepseek v4.1 flash, terra, sol, luna, ergo) still carry the endpoint's values as their provenance, per the repo rule against fabricating catalog values.
 - **Next:** Await maintainer confirmation of real context windows for kimi-k3, kimi-k3.1-pro, glm-5.3, glm-5.3-flash, deepseek-v4.1-flash, terra, sol, luna, ergo — then apply as MANUAL_OVERRIDES with provenance notes. Alternatively, authorize controlled probing against the gateway (`bun bench/qdiv0-parameter-discovery/probe.ts ceiling`) to measure each model's actual ceiling. Until then the catalog faithfully reflects the endpoint.
 
+## 2026-12-10T23:38Z — main — manual
+- **Commits:** 2 (`69df3a7` — align version to pi 1.9.1; `5a843f9` — drop version badge, add referral links)
+- **Files:** package.json, README.md, README.es.md
+- **Summary:** Updated pi-qdiv0-provider for pi 1.9.1: patch-bumped package.json to 1.9.1 (aligns with pi release line per repo policy), removed version badge from both READMEs, and added the maintainer's referral token to all QDivZero platform URLs in README.md and README.es.md (intro, catalog table, and docs link). All tests green (669/669, typecheck clean).
+- **Decisions:** Patch bump to 1.9.1 because MAJOR.MINOR must follow the pi release line. Version badge removed per request (not changelog-worthy). Referral links applied to all QDivZero platform links in both READMEs (same mirror structure maintained).
+- **Next:** Push to remote if desired. Optional: re-run live probe for `unlimited:qwen/qwen4-35b` after pi 1.9.1's system-prompt fix (requires owner permission to spend gateway quota).
+
+---
+
 ## 2026-12-10T21:50:51Z — main — manual
 - **Commits:** 0
 - **Files:** —
