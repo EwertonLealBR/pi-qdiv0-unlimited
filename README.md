@@ -56,7 +56,7 @@ The plan also shares a premium list billed in AI Credits at per-model rates (`GE
 | `subscription:moonshotai/kimi-k3.1-pro` | 1,113,088 | 131,072 | text + image | none…max | 1,288 / 6,440 |
 | `subscription:openai/gpt-6.1-sol` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 920 / 4,600 |
 | `subscription:openai/gpt-6.1-terra` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 920 / 4,600 |
-| `subscription:openai/gpt-6-astra` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 4,600 / 23,000 |
+| `subscription:openai/gpt-6-astra` | 384,000 | 131,072 | text + image | none…max (no `minimal`) | 4,600 / 23,000 |
 | `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 46 / 230 |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | text | none…max | 920 / 2,760 |
 
