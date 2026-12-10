@@ -31,7 +31,7 @@
  * it that rebuild would undo the endpoint's numbers on the next read.
  */
 
-import type { Model } from "@earendil-works/pi-ai";
+import type { ClassifierModel, Model } from "@earendil-works/pi-ai";
 import type { ThinkingLevelMap, OpenAICompletionsCompat } from "@earendil-works/pi-ai";
 import { withProviderAttribution } from "./attribution.ts";
 import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
@@ -49,6 +49,14 @@ export interface GeneratedModelEntry {
 	id: string;
 	name: string;
 	reasoning: boolean;
+	/**
+	 * Catalog model type: `"chat"` (the default, omitted on chat entries) or
+	 * `"classifier"` (a System One decision model — POST {baseUrl}/systemone,
+	 * never chat/completions; served through pi's classifier type). The chat
+	 * invariants (openai-completions api, chat baseline registration) do not
+	 * apply to classifier entries; only the decider carries this.
+	 */
+	type?: "chat" | "classifier";
 	input: ("text" | "image")[];
 	cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
 	contextWindow: number;
@@ -76,6 +84,12 @@ export interface GeneratedModelEntry {
 
 /** pi-ai streaming API used for every QDivZero-compatible provider. */
 export const QDIV0_COMPAT_API = "openai-completions" as const;
+
+/** pi-ai classifier API the generated decider entries serve (System One protocol). */
+export const QDIV0_CLASSIFIER_API = "typesafe-system-one" as const;
+
+/** Clef's image form in the shared transport: data URLs, at most four. */
+export const QDIV0_DECIDER_IMAGE_INPUT = "images" as const;
 
 /** Timeout for the live /models fetch; matches the pi-synthetic-provider precedent (~3s). */
 export const DEFAULT_MODELS_TIMEOUT_MS = 3_000;
@@ -162,8 +176,35 @@ export function baselineModels(source: CatalogSource): Model<"openai-completions
 	// pre-change chain applied `applyLiveCapabilities` on every read. With no
 	// caps in force this is a no-op (same objects).
 	return QDIV0_GENERATED_MODELS.filter(
-		(entry) => !NON_CHAT_MODEL_IDS[entry.id],
+		(entry) => !NON_CHAT_MODEL_IDS[entry.id] && entry.type !== "classifier",
 	).map((entry) => markCatalogBuilt(applyLiveCapabilities(toModel(entry, source))));
+}
+
+/**
+ * The generated CLASSIFIER catalog as pi-ai ClassifierModels for the given
+ * provider (the System One decider). A classifier entry answers typed
+ * questions over POST {baseUrl}/systemone — never chat/completions — so it is
+ * built with the `typesafe-system-one` api and the classifier type, and it is
+ * excluded from every chat surface (`baselineModels`, `toModel`). The compat
+ * carries `imageInput: "images"` (Clef's data-URL form) so pi-ai's shared
+ * System One transport sends images the way QDivZero's clef-flash expects.
+ */
+export function baselineClassifierModels(source: CatalogSource): ClassifierModel<"typesafe-system-one">[] {
+	return QDIV0_GENERATED_MODELS.filter((entry) => entry.type === "classifier").map((entry) => {
+		const model: ClassifierModel<"typesafe-system-one"> = {
+			id: entry.id,
+			name: entry.name,
+			api: QDIV0_CLASSIFIER_API,
+			type: "classifier",
+			provider: source.providerId,
+			baseUrl: source.baseUrl,
+			input: [...entry.input],
+			cost: { ...entry.cost },
+			contextWindow: entry.contextWindow,
+			compat: { imageInput: QDIV0_DECIDER_IMAGE_INPUT, sendImageOptInHeader: false },
+		};
+		return markCatalogBuilt(withProviderAttribution(model));
+	});
 }
 
 export interface LiveModelListOptions {

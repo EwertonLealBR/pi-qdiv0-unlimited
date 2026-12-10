@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.8.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
@@ -14,6 +14,7 @@ Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.d
 | Feature | Qué hace |
 | --- | --- |
 | **Catálogo medido** | Todo el plan de QDivZero: los cinco modelos `unlimited:*` medidos más los 12 modelos chat `subscription:*` con coste en créditos del plan, cada valor trazado a un probe en vivo (2026-12-09) o a https://qdiv0.com/en/docs/unlimited/ con su fecha — `scripts/manual-overrides.ts` es la fuente única y `bun run generate-models` falla ante cualquier campo ausente. |
+| **Enrutador de decisiones** | `qdiv0/auto`: una clasificación System One por sesión (el decisor medido, ~0,07 créditos/decisión) reparte el trabajo complejo a GLM 5.3 Flash y el estándar a GPT‑6 Luna; política configurable por fichero con `pi-qdiv0-config.json` (ver abajo). |
 | **Refresco de capacidades en vivo** | Las filas de `GET /v1/models` llevan `context_length` y un array `capabilities`; el `context_length` del endpoint siempre gana sobre el snapshot en tiempo de lectura, y las filas sin `completion` (embedding, rerank, audio, decision) se clasifican no-chat y nunca se registran. |
 | **Ámbito del catálogo** | Los ids en vivo fuera del catálogo del plan (el tier `public:` pay-as-you-go, lanzamientos nuevos) se informan, nunca se registran — un modelo placeholder fabricaría capacidades que el endpoint nunca declaró. El límite del plan es la lista de modelos del endpoint de créditos. |
 | **Ids cortos vía modelos virtuales** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … enrutan 1:1 a los ids físicos `unlimited:*` (pi ≥ 0.99); el wire conserva el id del gateway. |
@@ -57,7 +58,15 @@ El plan también comparte una lista premium facturada en AI Credits a tarifas po
 | `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | texto + imagen | none…max (sin `minimal`) | 46 / 230 |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | texto | none…max | 920 / 2,760 |
 
-Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes; `minimal` respondió HTTP 503 persistente allí (3/3) así que no se ofrece. Los chunks de usage de Kimi K3.1 Pro omiten `reasoning_tokens`. Amazon Ergo 1.0 está tras una disponibilidad visiblemente intermitente (HTTP 503 que respondió 200 en un reintento posterior) — ningún nivel se excluyó por un 503 a secas. Las filas no-chat del plan (embedding, whisper, clef-flash) se quedan fuera del catálogo chat. El tier `public:` es pay-as-you-go, no forma parte del plan, y no se registra.
+Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes; `minimal` respondió HTTP 503 persistente allí (3/3) así que no se ofrece. Los chunks de usage de Kimi K3.1 Pro omiten `reasoning_tokens`. Amazon Ergo 1.0 está tras una disponibilidad visiblemente intermitente (HTTP 503 que respondió 200 en un reintento posterior) — ningún nivel se excluyó por un 503 a secas. Las filas no-chat del plan (embedding, whisper) se quedan fuera del catálogo. El tier `public:` es pay-as-you-go, no forma parte del plan, y no se registra.
+
+### Modelo de decisión (classifier, nunca en `/model`)
+
+| id | contexto | input | api | facturación |
+| --- | --- | --- | --- | --- |
+| `subscription:cloudflare/clef-flash` | 16,384 | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`, medido 2026-12-09) | por tiempo de ejecución (`execution_priced: true`, 0/0 por Mtok; el plan dimensiona ~225,000 decisiones/mes ≈ 0,07 créditos por decisión de 150 ms) |
+
+Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversa, nunca es seleccionable en `/model`, y los scripts de codemode lo alcanzan con `models.getAvailableOfType("classifier")`.
 
 ### Short ids (modelos virtuales)
 
@@ -108,6 +117,35 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 ### Platform tools y modo paranoico
 
 Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayload` *dentro* del sanitizador estricto, para que las entradas de tool-type del gateway sobrevivan la reconciliación del payload; los headers paranoicos viajan en `StreamOptions.headers`. Ningún valor se envía si su gate no está activo.
+
+### Enrutador de decisiones (`qdiv0/auto`)
+
+`pi-qdiv0-config.json` (se busca desde el workspace hasta la raíz del sistema y luego en `~/.pi/agent/`; gana el primer fichero) configura el modelo virtual `qdiv0/auto` — un enrutador que clasifica el prompt inicial UNA vez por sesión con el decisor System One del plan (`subscription:cloudflare/clef-flash`, facturado por ejecución, ~0,07 créditos por decisión de 150 ms) y reparte el trabajo complejo a un modelo potente y el estándar a uno barato:
+
+```json
+{
+	"router": {
+		"policy": "default",
+		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
+		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
+		"classifyTimeoutMs": 2000
+	}
+}
+```
+
+| campo | valores | significado |
+| --- | --- | --- |
+| `router.policy` | `default` (por defecto) | clasifica una vez por rama de sesión; la fase es estado del router, sobrevive a la compactación y los turnos siguientes no cuestan nada. |
+| | `always` | clasifica en cada petición enrutada (modo gasto deliberado). |
+| | `never` | nunca clasifica; cada petición va al modelo `complex`. |
+| `router.decider.provider` | `auto` (por defecto) | precedencia por disponibilidad: el primer proveedor de `nan` → `qdiv0` que registre el clasificador Y tenga credenciales — si `pi-nan-provider` sirve su propio decisor System One, sigue sirviéndolo. |
+| | `qdiv0` | fija el decisor al provider de este paquete. |
+| `router.decider.model` | cualquier id de clasificador | sustituye el modelo decisor. |
+| `router.routing.complex` | por defecto `glm-5.3-flash` | el modelo físico para trabajo complejo (`provider/id` completo o id plano resuelto en qdiv0). |
+| `router.routing.standard` | por defecto `gpt-6-luna` | el modelo físico para trabajo estándar. |
+| `router.classifyTimeoutMs` | por defecto `2000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
+
+Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están shadoweados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 
 ## 🔍 Parameter discovery and probing
 

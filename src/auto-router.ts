@@ -1,0 +1,176 @@
+/**
+ * `qdiv0/auto` — the decision router virtual model.
+ *
+ * A virtual model that routes every turn to a physical chat model chosen by
+ * ONE `clef-flash` decision: is the opening prompt complex or standard work?
+ * Defaults: complex → `unlimited:z.ai/glm-5.3-flash` (0 credits, strong),
+ * standard → `subscription:openai/gpt-6-luna` (the plan's cheap workhorse).
+ *
+ * Policy (see src/qdiv0-config.ts):
+ * - `default` — classify ONCE per session branch, only when the router has
+ *   no state yet. The phase rides pi's router state, so it survives
+ *   compaction and `/tree`, and follow-up turns cost nothing extra. This is
+ *   the zero-config behaviour.
+ * - `always` — classify on every routed request (deliberate spend mode).
+ * - `never` — no classification; every request goes to the `complex` model.
+ *
+ * Failure modes are silent by design: a missing decider, a timeout
+ * (`classifyTimeoutMs`, default 2000), an unparsable answer, or an
+ * unavailable physical model all fall back to the complex model without
+ * blocking the turn. The router must never be the reason a session wedges.
+ *
+ * The decider is resolved per routing call (cheap registry lookups), with
+ * the nan/qdiv0 coexistence precedence from src/decision-router.ts: a
+ * config-pinned decider wins, else the first provider in the precedence
+ * list that serves `clef-flash` — so if `pi-nan-provider` ships its own
+ * System One classifier first, the router uses it; only when nobody else
+ * has one does this package contribute its own.
+ */
+
+import type { ExtensionAPI, ExtensionContext, ModelRoute, ModelRouteRequest } from "@earendil-works/pi-coding-agent";
+import type { Model } from "@earendil-works/pi-ai";
+import {
+	DECIDER_API,
+	DECIDER_MODEL_ID,
+	classifyComplexity,
+	lastUserText,
+	resolveDecider,
+	resolvePhaseModels,
+	shouldClassify,
+	type RoutePhase,
+	type RouterState,
+} from "./decision-router.ts";
+import { resolveRouterConfig, loadQdiv0Config, QDIV0_CONFIG_FILE, type ResolvedRouterConfig } from "./qdiv0-config.ts";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { isPiWebHost } from "./pi-web-host.ts";
+
+/** Provider id the virtual model is listed under (matches the physical catalog). */
+export const ROUTER_PROVIDER_ID = "qdiv0";
+/** Virtual model id: selectable as `qdiv0/auto`. */
+export const ROUTER_MODEL_ID = "auto";
+
+/** Model ids the router offers for selection, as physical catalog ids. */
+export const ROUTER_COMPLEX_DEFAULT = "unlimited:z.ai/glm-5.3-flash";
+export const ROUTER_STANDARD_DEFAULT = "subscription:openai/gpt-6-luna";
+
+/** The limits shown before the first response (the widest pair in the catalog). */
+const ROUTER_CONTEXT_WINDOW = 1_113_088;
+const ROUTER_MAX_TOKENS = 131_072;
+
+interface RoutableContext {
+	modelRegistry: {
+		findOfType(type: "classifier", provider: string, id: string): unknown;
+		find(provider: string, id: string): unknown;
+		classify(model: unknown, context: unknown, options?: unknown): Promise<unknown>;
+		getProviderAuthStatus(provider: string): { configured?: boolean } | undefined;
+	};
+}
+
+/**
+ * Resolve the decider for this request through the shared resolver: the
+ * config-pinned provider, else the first provider in precedence that has the
+ * classifier model registered AND a configured auth status. The bound
+ * implementation is the registry's own `classify` (pi dispatches on
+ * `model.api` to the serving provider). Returns undefined when nothing
+ * qualifies — the caller falls back without spending a credit.
+ */
+function resolveDeciderFor(config: ResolvedRouterConfig, ctx: RoutableContext) {
+	return resolveDecider(ctx.modelRegistry as never, config, config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"]);
+}
+
+export interface AutoRouterDeps {
+	/** Workspace root for the config search; defaults to process.cwd(). */
+	workspaceRoot?: string;
+	/** pi agent dir for the config search fallback; defaults to getAgentDir(). */
+	agentDir?: string;
+	/** Config loader seam for tests. */
+	loadConfig?: typeof loadQdiv0Config;
+}
+
+/**
+ * Register the `qdiv0/auto` virtual model. No-ops on pi builds without
+ * virtual models (the short-id registration already warned once for that).
+ * Returns the resolved config so the caller can report it.
+ */
+export function registerQdiv0AutoRouter(
+	pi: ExtensionAPI,
+	deps: AutoRouterDeps = {},
+): ResolvedRouterConfig | undefined {
+	// PI WEB deliberately shadows registerVirtualModel (jmfederico/pi-web#549):
+	// a registration here would throw at bind time. The short-id layer warns
+	// and serves aliases instead; the router simply does not exist there.
+	if (isPiWebHost()) return undefined;
+	if (typeof pi.registerVirtualModel !== "function") return undefined;
+
+	const workspaceRoot = deps.workspaceRoot ?? process.cwd();
+	const agentDir = deps.agentDir ?? getAgentDir();
+	const loaded = (deps.loadConfig ?? loadQdiv0Config)(workspaceRoot, agentDir);
+	if (loaded.warning) console.warn(loaded.warning);
+	const config = resolveRouterConfig(loaded.config);
+
+	try {
+		pi.unregisterVirtualModel(ROUTER_PROVIDER_ID, ROUTER_MODEL_ID);
+	} catch {
+		// Not previously registered — the common case.
+	}
+
+	pi.registerVirtualModel({
+		provider: ROUTER_PROVIDER_ID,
+		id: ROUTER_MODEL_ID,
+		name: "Auto (QDivZero decision router)",
+		// Both phase models are reasoning models with `off`; the ladder shown
+		// is the intersection the user can reason about.
+		thinkingLevels: ["off", "low", "medium", "high", "xhigh"],
+		contextWindow: ROUTER_CONTEXT_WINDOW,
+		maxTokens: ROUTER_MAX_TOKENS,
+		input: ["text", "image"],
+		async route(request: ModelRouteRequest<RouterState>, ctx: ExtensionContext): Promise<ModelRoute<RouterState>> {
+			const registry = ctx.modelRegistry as unknown as RoutableContext["modelRegistry"];
+			const phases = resolvePhaseModels(config, (providerId, modelId) => registry.find(providerId, modelId) as Model<"openai-completions"> | undefined);
+			const existing = request.state;
+
+			// Requests outside the agent loop (compaction summaries, extension
+			// calls) never classify and carry no state — they go to the complex
+			// model like the jev-router pattern does with its cheap model.
+			if (request.reason === "direct" || !shouldClassify(config.policy, existing !== undefined)) {
+				// No classification: keep an existing phase, or fall back to the
+				// complex model for stateless requests (`never` policy and
+				// `direct` requests both land here).
+				const model = existing ? (existing.phase === "complex" ? phases.complex : phases.standard) : phases.complex;
+				return { model, thinkingLevel: request.thinkingLevel, ...(existing ? {} : { state: undefined }) };
+			}
+
+			let phase: RoutePhase | undefined;
+			const decider = resolveDeciderFor(config, ctx as unknown as RoutableContext);
+			if (!decider) {
+				if (config.deciderProvider === "qdiv0") {
+					console.warn(
+						`[pi-qdiv0-provider] router.decider pinned to qdiv0 but ${config.deciderModel ?? DECIDER_MODEL_ID} is not registered/configured; routing to the complex model`,
+					);
+				}
+			} else {
+				// The registry's classify dispatches on model.api to the serving
+				// provider; the request's own signal aborts with the turn.
+				phase = await classifyComplexity(
+					registry.classify as never,
+					decider.model as never,
+					lastUserText(request.messages as never),
+					config.classifyTimeoutMs,
+					request.signal,
+				);
+			}
+
+			// Fallback: no decider, a timeout, or an unparsable answer routes to
+			// the complex model and stores that phase, so the session pays for
+			// the classification at most once even when it failed.
+			const chosen = phase ?? "complex";
+			const model = chosen === "complex" ? phases.complex : phases.standard;
+			return { model, thinkingLevel: request.thinkingLevel, state: { phase: chosen, model: model.id } };
+		},
+	});
+
+	return config;
+}
+
+/** Exposed for tests and docs: the config file this package reads. */
+export { QDIV0_CONFIG_FILE };

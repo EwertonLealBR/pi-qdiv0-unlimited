@@ -72,6 +72,10 @@ const REQUIRED_MODEL_IDS = [
 	"unlimited:qwen/qwen4-35b",
 	"unlimited:fusion",
 	"unlimited:z.ai/glm-5.3-flash",
+	// The decision router's decider (api typesafe-system-one): a classifier
+	// catalog row, not a chat model — the qdiv0/auto router resolves it from
+	// the provider's own catalog.
+	"subscription:cloudflare/clef-flash",
 ] as const;
 
 /**
@@ -173,10 +177,12 @@ function buildEntry(modelId: string, override: ManualModelOverride): GeneratedMo
 	}
 
 	const detail = MODEL_DETAIL_NOTES[modelId];
+	const isClassifier = override.type === "classifier";
 	return {
 		id: modelId,
 		name: override.name!,
 		reasoning: override.reasoning!,
+		...(isClassifier ? { type: "classifier" as const } : {}),
 		input: [...(override.input ?? ["text"])],
 		cost: override.cost ?? { ...QDIV0_CATALOG_COST },
 		contextWindow: override.contextWindow!,

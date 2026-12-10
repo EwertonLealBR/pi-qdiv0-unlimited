@@ -25,9 +25,11 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
 		// The plan's premium shared list (credits endpoint, 2026-12-09): the 12
-		// chat subscription rows register too; the non-chat ones stay out.
+		// chat subscription rows register too, plus the System One decider (a
+		// classifier row, never in /model — the decision router resolves it).
 		expect(ids.filter((id) => id.startsWith("subscription:")).sort()).toEqual([
 			"subscription:amazon/ergo-1.0",
+			"subscription:cloudflare/clef-flash",
 			"subscription:deepseek/deepseek-v4-flash-0731",
 			"subscription:deepseek/deepseek-v4.1-flash",
 			"subscription:deepseek/deepseek-v4.1-flash-1017",
@@ -40,7 +42,7 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 		]);
-		expect(ids).toHaveLength(17);
+		expect(ids).toHaveLength(18);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {

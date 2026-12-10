@@ -34,6 +34,7 @@ import { registerQdiv0DebugCommand } from "./debug-command.ts";
 import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 import { registerQdiv0VirtualModels } from "./virtual-models.ts";
+import { registerQdiv0AutoRouter } from "./auto-router.ts";
 import { isPiWebHost } from "./pi-web-host.ts";
 import { PROVIDERS } from "./providers.ts";
 import { QDIV0_API_KEY_ENV } from "./api-key.ts";
@@ -103,6 +104,12 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 		// Short-id virtual models route 1:1 to the physical catalog entries.
 		registerQdiv0VirtualModels(pi, { providerId: config.id, baseUrl: config.baseUrl });
 	}
+	// The decision router (`qdiv0/auto`): classifies the opening prompt once
+	// per session branch (policy `default`) and routes complex/standard work.
+	// Behaviour is file-configurable — pi-qdiv0-config.json, see
+	// src/qdiv0-config.ts for the vocabulary and the search order. A PI WEB
+	// host no-ops inside (registerVirtualModel is shadowed there).
+	registerQdiv0AutoRouter(pi);
 	if (typeof pi.registerCommand === "function") {
 		registerQdiv0UsageCommand(pi);
 		registerQdiv0DebugCommand(pi);

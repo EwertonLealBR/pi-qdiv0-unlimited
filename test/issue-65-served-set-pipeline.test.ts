@@ -352,7 +352,9 @@ describe("issue #65 — the real provider wiring is identity-stable", () => {
 		const allFirst = provider.getAllModels?.() ?? [];
 		const allSecond = provider.getAllModels?.() ?? [];
 		expect(allSecond).toBe(allFirst);
-		expect(allFirst.length).toBe(chatFirst.length);
+		// getAllModels also serves the classifier decider: one extra entry.
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(allFirst.length).toBe(chatEntries.length + 1);
 	});
 });
 

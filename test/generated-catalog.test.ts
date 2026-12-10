@@ -33,6 +33,7 @@ describe("manual overrides in the generated catalog", () => {
 		]);
 		expect(ids.filter((id) => id.startsWith("subscription:"))).toEqual([
 			"subscription:amazon/ergo-1.0",
+			"subscription:cloudflare/clef-flash",
 			"subscription:deepseek/deepseek-v4-flash-0731",
 			"subscription:deepseek/deepseek-v4.1-flash",
 			"subscription:deepseek/deepseek-v4.1-flash-1017",
@@ -46,6 +47,9 @@ describe("manual overrides in the generated catalog", () => {
 			"subscription:z.ai/glm-5.3-flash",
 		]);
 		expect(ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:"))).toBe(true);
+		// The decider is the one classifier entry: it never appears in /model,
+		// the decision router resolves it from the provider catalog instead.
+		expect(byId.get("subscription:cloudflare/clef-flash")?.type).toBe("classifier");
 	});
 
 	const MODELS = [

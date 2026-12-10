@@ -42,7 +42,7 @@
  */
 
 import * as piAi from "@earendil-works/pi-ai";
-import type { ProviderStreams } from "@earendil-works/pi-ai";
+import type { ProviderClassifier, ProviderStreams } from "@earendil-works/pi-ai";
 import { createRequire } from "node:module";
 import { pathToFileURL } from "node:url";
 
@@ -54,6 +54,12 @@ export const OPENAI_COMPLETIONS_FACTORY_EXPORT = "openAICompletionsApi";
 
 /** Package-relative path of the lazy openai-completions entrypoint. */
 export const OPENAI_COMPLETIONS_LAZY_ENTRY = "api/openai-completions.lazy.js";
+
+/** Export name of the typesafe-system-one lazy factory on the lazy entrypoint. */
+export const TYPESAFE_SYSTEM_ONE_FACTORY_EXPORT = "typesafeSystemOneApi";
+
+/** Package-relative path of the lazy typesafe-system-one entrypoint. */
+export const TYPESAFE_SYSTEM_ONE_LAZY_ENTRY = "api/typesafe-system-one.lazy.js";
 
 /** Package-relative path of pi-ai's compat entrypoint (secondary candidate). */
 export const PI_AI_COMPAT_ENTRY = "compat.js";
@@ -103,6 +109,16 @@ export function openAICompletionsApiFrom(namespace: unknown): OpenAICompletionsA
 	if (namespace === null || typeof namespace !== "object") return undefined;
 	const candidate = (namespace as ModuleNamespace)[OPENAI_COMPLETIONS_FACTORY_EXPORT];
 	return typeof candidate === "function" ? (candidate as OpenAICompletionsApiFactory) : undefined;
+}
+
+/** pi-ai's lazy classifier API factory shape. */
+export type TypesafeSystemOneApiFactory = () => ProviderClassifier;
+
+/** Extract the typesafe-system-one classifier factory from a module namespace, if present. */
+export function typesafeSystemOneApiFrom(namespace: unknown): TypesafeSystemOneApiFactory | undefined {
+	if (namespace === null || typeof namespace !== "object") return undefined;
+	const candidate = (namespace as ModuleNamespace)[TYPESAFE_SYSTEM_ONE_FACTORY_EXPORT];
+	return typeof candidate === "function" ? (candidate as TypesafeSystemOneApiFactory) : undefined;
 }
 
 /**
@@ -289,4 +305,47 @@ export async function resolveOpenAICompletionsApi(
 	}
 
 	throw loudError(rootUrl, attemptedUrls, lastError);
+}
+
+/**
+ * Resolve the typesafe-system-one CLASSIFIER factory from the same host pi-ai
+ * instance (issue #8 pattern). Unlike `openAICompletionsApi`, the compat root
+ * does NOT re-export it, so this always walks the file-URL path from the
+ * host-resolved package root. The factory is optional at runtime — a provider
+ * without classifier support simply has no decider — so the failure mode is a
+ * returned `undefined`, not a throw: the router falls back and warns.
+ */
+export async function resolveTypesafeSystemOneApi(
+	host?: PiAiLoaderHost,
+): Promise<TypesafeSystemOneApiFactory | undefined> {
+	const activeHost = host ?? defaultPiAiLoaderHost;
+
+	// 1. Compat root (some builds may re-export it): prefer the plain path.
+	const fromRoot = typesafeSystemOneApiFrom(activeHost.namespace);
+	if (fromRoot) return fromRoot;
+
+	// 2. Host-resolved package root → the dedicated lazy entrypoint, then the
+	//    shared candidates (the classifier export only ever lives on its own
+	//    lazy file, but walking the known candidates costs nothing and keeps
+	//    one code path with the streaming resolver).
+	if (typeof activeHost.resolveSpecifier !== "function") return undefined;
+	let rootUrl: string | undefined;
+	try {
+		rootUrl = activeHost.resolveSpecifier(PI_AI_PACKAGE_SPECIFIER);
+	} catch {
+		return undefined;
+	}
+	if (!rootUrl) return undefined;
+	const { rootDir, candidates } = candidateUrlsFor(rootUrl);
+	const classifierCandidates = [new URL(TYPESAFE_SYSTEM_ONE_LAZY_ENTRY, rootDir).href, ...candidates];
+	for (const candidate of classifierCandidates) {
+		if (!candidate.startsWith(rootDir.href)) continue;
+		try {
+			const factory = typesafeSystemOneApiFrom(await activeHost.importModule(candidate));
+			if (factory) return factory;
+		} catch {
+			// The candidate import failed; keep walking.
+		}
+	}
+	return undefined;
 }

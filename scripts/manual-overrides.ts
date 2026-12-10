@@ -42,6 +42,14 @@ export interface ManualModelOverride {
 	name?: string;
 	/** Whether the model reasons (pi shows thinking levels). */
 	reasoning?: boolean;
+	/**
+	 * Catalog model type. `"chat"` (the default, omitted) is an ordinary chat
+	 * model; `"classifier"` is a System One decision model — it answers typed
+	 * questions over POST {baseUrl}/systemone, never chat/completions, and pi
+	 * serves it through the classifier type instead of /model. Only the
+	 * measured decider carries it.
+	 */
+	type?: "chat" | "classifier";
 	/** pi-representable input modalities. */
 	input?: ("text" | "image")[];
 	/** Per-token cost (USD/Mtok). QDivZero bills AI Credits from a pool, never per-token USD, and the unlimited tier costs 0 credits — so 0 on every catalog model (measured, see the credits probe in each note). */
@@ -408,6 +416,23 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
 			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
 			"credits: in 46 / out 230 / cached 4.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:cloudflare/clef-flash": {
+		name: "CLEF Flash (decision)",
+		reasoning: false,
+		input: ["text", "image"],
+		contextWindow: 16_384,
+		maxTokens: 16_384,
+		type: "classifier",
+		note:
+			"The plan's System One decision model — the classifier qdiv0/auto routes through. " +
+			`contextWindow 16384 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), ${PLAN_MEASURED_2026_12_09}. ` +
+			"maxTokens 16384 mirrors the context window: no max-token ceiling was probed for a decision model (chat max_tokens semantics do not apply — the protocol is POST /v1/systemone, not chat/completions). " +
+			"Endpoint MEASURED 2026-12-09: POST https://api.qdiv0.com/v1/systemone with the native System One protocol answered 200 — model id in the payload, bool questions as type noul, answers carrying probabilities, usage with input/output tokens (150 input, 0 output on the probe); an empty body answers 400 'invalid decision request', i.e. the endpoint exists and validates. " +
+			"Image input: pi-ai's shared System One transport maps Clef to imageInput 'images' (data URLs, at most four; PNG/JPEG/WebP), declared here as the input modalities. No image probe was run against qdiv0's clef (the row declares vision; images stay opt-in through the router, which sends none). " +
+			"credits: GET /v1/billing/subscriptions/credits (2026-12-09) prices it input 0 / output 0 per Mtok with execution_priced true — CLEF bills per execution time, not per token; the docs size the plan at ~225,000 decisions per month for the 15,000-credit pool (~0.067 credits per 150 ms decision). " +
+			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " + PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:amazon/ergo-1.0": {

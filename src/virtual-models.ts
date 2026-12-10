@@ -85,7 +85,9 @@ export function qdiv0AliasModels(source: CatalogSource): Model<"openai-completio
 	const aliases: Model<"openai-completions">[] = [];
 	for (const physicalId of Object.values(QDIV0_VIRTUAL_MODEL_IDS)) {
 		const entry = catalogEntry(physicalId);
-		if (!entry) continue;
+		// Classifier entries (the decider) are not chat models and never get a
+		// selection alias: the router resolves the physical id itself.
+		if (!entry || entry.type === "classifier") continue;
 		const aliasId = aliasIdOf(physicalId);
 		if (!aliasId) continue;
 		const physical = toModel(entry, source);

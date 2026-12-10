@@ -27,7 +27,10 @@
 
 import * as piAi from "@earendil-works/pi-ai";
 import type {
+	ClassifierModel,
+	Model,
 	Provider,
+	ProviderClassifier,
 	ProviderStreams,
 	RefreshModelsContext,
 } from "@earendil-works/pi-ai";
@@ -39,6 +42,7 @@ import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays
 import { createHttpAttemptFileSink, withHttpAttemptCapture, type HttpAttemptSink } from "./http-attempts.ts";
 import { withQdiv0PlatformFeatures } from "./platform-features.ts";
 import {
+	baselineClassifierModels,
 	baselineModels,
 	DEFAULT_MODELS_TIMEOUT_MS,
 	resolveCatalog,
@@ -49,7 +53,7 @@ import {
 	QDIV0_GENERATED_MODELS,
 	NON_CHAT_MODEL_IDS,
 } from "./fetch-models.ts";
-import { resolveOpenAICompletionsApi } from "./pi-ai-loader.ts";
+import { resolveOpenAICompletionsApi, resolveTypesafeSystemOneApi } from "./pi-ai-loader.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
 import { aliasIdOf, QDIV0_VIRTUAL_MODEL_IDS } from "./virtual-models.ts";
 
@@ -347,13 +351,26 @@ export async function createQdiv0CompatibleProvider(
 		? { ...DEFAULT_SERVED_SET_DEPS, aliasIdOf }
 		: DEFAULT_SERVED_SET_DEPS;
 
+	// The classifier catalog (the System One decider) rides the same provider:
+	// pi serves classifier entries through `getAllModels()`/`findOfType`, and
+	// `Models.classify()` dispatches on `model.api` to the implementation below.
+	// The lazy factory is resolved once at factory time; a pi-ai instance
+	// without it (or a resolution failure) leaves `classifiers` unset — the
+	// decider stays listed but the router falls back, never a startup failure.
+	const classifierModels = baselineClassifierModels(source);
+	let classifierFactory: ProviderClassifier | undefined;
+	if (classifierModels.length > 0) {
+		const factory = await resolveTypesafeSystemOneApi();
+		if (factory) classifierFactory = factory() as ProviderClassifier;
+	}
+
 	return withStaleCatalogOverlay(
 		piAi.createProvider({
 			id: config.id,
 			name: config.name,
 			baseUrl: config.baseUrl,
 			auth: { apiKey: piAi.envApiKeyAuth(`${config.name} API key`, config.envVars) },
-			models: [...baselineModels(source)],
+			models: classifierModels.length > 0 ? [...baselineModels(source), ...classifierModels] : [...baselineModels(source)],
 			fetchModels: async (context: RefreshModelsContext) => {
 				const credential = context.credential;
 				const resolved = await resolveCatalog(source, {
@@ -402,6 +419,7 @@ export async function createQdiv0CompatibleProvider(
 				),
 				{ sink: options.httpAttemptSink ?? createHttpAttemptFileSink() },
 			),
+			...(classifierFactory ? { classifiers: { "typesafe-system-one": classifierFactory } } : {}),
 		}),
 		overlayMap,
 		servedSetDeps,

@@ -173,11 +173,15 @@ describe("finish-reason compat (retryable truncation)", () => {
 describe("baselineModels", () => {
 	test("returns the full generated catalog as pi-ai models", () => {
 		const models = baselineModels(SOURCE);
-		expect(models.length).toBe(QDIV0_GENERATED_MODELS.length);
+		// The chat baseline carries every CHAT entry; the classifier decider is
+		// served through baselineClassifierModels, never as a chat model.
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(models.length).toBe(chatEntries.length);
 		for (const model of models) {
 			expect(model.api).toBe("openai-completions");
 			expect(model.provider).toBe("qdiv0");
 			expect(model.baseUrl).toBe(SOURCE.baseUrl);
+			expect(model.id).not.toBe("subscription:cloudflare/clef-flash");
 		}
 	});
 
@@ -239,20 +243,24 @@ describe("fetchQdiv0CompatibleModels", () => {
 			timeoutMs: 25,
 			fetchImpl: hangingFetch(),
 		});
-		expect(models.length).toBe(QDIV0_GENERATED_MODELS.length);
+		// Chat entries only: the classifier decider is not a chat model.
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(models.length).toBe(chatEntries.length);
 	});
 
 	test("auth error (401) falls back to the generated catalog", async () => {
 		const models = await fetchQdiv0CompatibleModels(SOURCE, {
 			fetchImpl: jsonFetch({ error: { message: "Authentication Error" } }, 401),
 		});
-		expect(models.length).toBe(QDIV0_GENERATED_MODELS.length);
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(models.length).toBe(chatEntries.length);
 	});
 
 	test("empty live catalog falls back to the generated catalog", async () => {
 		const models = await fetchQdiv0CompatibleModels(SOURCE, {
 			fetchImpl: jsonFetch({ data: [] }),
 		});
-		expect(models.length).toBe(QDIV0_GENERATED_MODELS.length);
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(models.length).toBe(chatEntries.length);
 	});
 });

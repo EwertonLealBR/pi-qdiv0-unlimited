@@ -28,7 +28,10 @@ describe("createQdiv0CompatibleProvider (registration shape)", () => {
 		expect(provider.id).toBe("qdiv0");
 		expect(provider.name).toBe("QDivZero");
 		expect(provider.baseUrl).toBe("https://api.qdiv0.com/v1");
-		expect(provider.getModels().length).toBe(QDIV0_GENERATED_MODELS.length);
+		// getModels() serves the CHAT catalog; the classifier decider rides
+		// getAllModels() for findOfType("classifier", ...).
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(provider.getModels().length).toBe(chatEntries.length);
 		for (const model of provider.getModels()) {
 			expect(model.api).toBe("openai-completions");
 			expect(model.provider).toBe("qdiv0");
@@ -166,7 +169,8 @@ describe("fetchModels wiring through createProvider", () => {
 				},
 			}),
 		);
-		expect(provider.getModels().length).toBe(QDIV0_GENERATED_MODELS.length);
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(provider.getModels().length).toBe(chatEntries.length);
 	});
 
 	test("refresh without network access does not call the endpoint", async () => {

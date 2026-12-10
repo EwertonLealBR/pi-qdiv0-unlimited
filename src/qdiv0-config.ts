@@ -1,0 +1,207 @@
+/**
+ * `pi-qdiv0-config.json` — the file-based configuration for this package's
+ * policy surfaces (the decision router). Searched from the session workspace
+ * up to the filesystem root, then in pi's agent dir (`~/.pi/agent/`); the
+ * FIRST file found wins, so a project can override a global setup.
+ *
+ * Vocabulary (every field optional; unknown fields are ignored):
+ *
+ * ```json
+ * {
+ *   "router": {
+ *     "policy": "default" | "always" | "never",
+ *     "decider": { "provider": "qdiv0" | "auto", "model": "<model id>" },
+ *     "routing": { "complex": "<model id>", "standard": "<model id>" },
+ *     "classifyTimeoutMs": 2000
+ *   }
+ * }
+ * ```
+ *
+ * - `router.policy`
+ *   - `"default"` (the default of the default): classify ONCE per session —
+ *     only when the router has no state yet — and cache the phase on the
+ *     session branch. The measured cheap pattern (~0.07 credits/decision).
+ *   - `"always"`: classify on every routed request. Deliberate spend mode.
+ *   - `"never"`: the router never classifies; it routes by the fallback rule.
+ * - `router.decider` — which classifier answers the complexity question.
+ *   `provider: "auto"` (default) resolves the System One provider by
+ *   availability precedence: the user's configured decider first, then any
+ *   other configured provider that serves `clef-flash`, then this package's
+ *   own `subscription:cloudflare/clef-flash`. `provider: "qdiv0"` pins it.
+ *   `model` overrides the classifier id.
+ * - `router.routing.complex` / `routing.standard` — the physical chat models
+ *   the router switches between (full `provider/id` or plain id resolved on
+ *   the qdiv0 provider). Defaults: `glm-5.3-flash` (complex) and
+ *   `gpt-6-luna` (standard, the plan's cheap credit-priced workhorse).
+ * - `router.classifyTimeoutMs` — classify deadline before the silent
+ *   fallback applies (default 2000).
+ *
+ * Missing file, unparsable JSON, or unknown values fall back to the defaults
+ * with a one-line warning — the router must never fail startup.
+ */
+
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, isAbsolute, join, resolve } from "node:path";
+
+/** The config file name, resolved from the workspace upward. */
+export const QDIV0_CONFIG_FILE = "pi-qdiv0-config.json";
+
+/** Router classification policy. */
+export type RouterPolicy = "default" | "always" | "never";
+
+/** Which provider answers the classifier question. */
+export type DeciderProvider = "qdiv0" | "auto";
+
+export interface DeciderConfig {
+	provider?: DeciderProvider;
+	/** Classifier model id override (e.g. another System One provider's decision model). */
+	model?: string;
+}
+
+export interface RoutingConfig {
+	/** Model for complex work. Default: `glm-5.3-flash` (0 credits, strong). */
+	complex?: string;
+	/** Model for standard work. Default: `gpt-6-luna` (the plan's cheap workhorse). */
+	standard?: string;
+}
+
+export interface RouterConfig {
+	policy?: RouterPolicy;
+	decider?: DeciderConfig;
+	routing?: RoutingConfig;
+	classifyTimeoutMs?: number;
+}
+
+export interface Qdiv0Config {
+	router?: RouterConfig;
+}
+
+export interface ResolvedRouterConfig {
+	policy: RouterPolicy;
+	deciderProvider: DeciderProvider;
+	deciderModel: string | undefined;
+	complexModel: string;
+	standardModel: string;
+	classifyTimeoutMs: number;
+}
+
+const ROUTER_POLICY_VALUES: readonly RouterPolicy[] = ["default", "always", "never"];
+const DECIDER_PROVIDER_VALUES: readonly DeciderProvider[] = ["qdiv0", "auto"];
+
+export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
+	policy: "default",
+	deciderProvider: "auto",
+	deciderModel: undefined,
+	complexModel: "glm-5.3-flash",
+	standardModel: "gpt-6-luna",
+	classifyTimeoutMs: 2_000,
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Parse one file's contents into a `Qdiv0Config`, ignoring unknown fields and
+ * wrong-typed values (each falls back to its default). Returns undefined when
+ * the JSON is unparsable.
+ */
+export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
+	let parsed: unknown;
+	try {
+		parsed = JSON.parse(text);
+	} catch {
+		return undefined;
+	}
+	if (!isRecord(parsed)) return undefined;
+	const config: Qdiv0Config = {};
+	const router = parsed.router;
+	if (isRecord(router)) {
+		const resolved: RouterConfig = {};
+		if (typeof router.policy === "string" && (ROUTER_POLICY_VALUES as readonly string[]).includes(router.policy)) {
+			resolved.policy = router.policy as RouterPolicy;
+		}
+		if (isRecord(router.decider)) {
+			const decider: DeciderConfig = {};
+			if (
+				typeof router.decider.provider === "string" &&
+				(DECIDER_PROVIDER_VALUES as readonly string[]).includes(router.decider.provider)
+			) {
+				decider.provider = router.decider.provider as DeciderProvider;
+			}
+			if (typeof router.decider.model === "string" && router.decider.model.trim().length > 0) {
+				decider.model = router.decider.model.trim();
+			}
+			if (decider.provider !== undefined || decider.model !== undefined) resolved.decider = decider;
+		}
+		if (isRecord(router.routing)) {
+			const routing: RoutingConfig = {};
+			if (typeof router.routing.complex === "string" && router.routing.complex.trim().length > 0) {
+				routing.complex = router.routing.complex.trim();
+			}
+			if (typeof router.routing.standard === "string" && router.routing.standard.trim().length > 0) {
+				routing.standard = router.routing.standard.trim();
+			}
+			if (routing.complex !== undefined || routing.standard !== undefined) resolved.routing = routing;
+		}
+		if (typeof router.classifyTimeoutMs === "number" && Number.isFinite(router.classifyTimeoutMs) && router.classifyTimeoutMs > 0) {
+			resolved.classifyTimeoutMs = router.classifyTimeoutMs;
+		}
+		if (Object.keys(resolved).length > 0) config.router = resolved;
+	}
+	return config;
+}
+
+/** Merge a parsed config over the defaults; only present, valid fields apply. */
+export function resolveRouterConfig(config: Qdiv0Config | undefined): ResolvedRouterConfig {
+	const router = config?.router;
+	if (!router) return { ...DEFAULT_ROUTER_CONFIG };
+	return {
+		policy: router.policy ?? DEFAULT_ROUTER_CONFIG.policy,
+		deciderProvider: router.decider?.provider ?? DEFAULT_ROUTER_CONFIG.deciderProvider,
+		deciderModel: router.decider?.model,
+		complexModel: router.routing?.complex ?? DEFAULT_ROUTER_CONFIG.complexModel,
+		standardModel: router.routing?.standard ?? DEFAULT_ROUTER_CONFIG.standardModel,
+		classifyTimeoutMs: router.classifyTimeoutMs ?? DEFAULT_ROUTER_CONFIG.classifyTimeoutMs,
+	};
+}
+
+/**
+ * Candidate paths in resolution order: every ancestor of the workspace root
+ * (workspace first, then upward to the filesystem root), then pi's agent dir.
+ * The first existing file wins.
+ */
+export function configSearchPaths(workspaceRoot: string, agentDir: string | undefined): string[] {
+	const paths: string[] = [];
+	let current = resolve(workspaceRoot);
+	// Walk up to the filesystem root, workspace first.
+	for (;;) {
+		paths.push(join(current, QDIV0_CONFIG_FILE));
+		const parent = dirname(current);
+		if (parent === current) break;
+		current = parent;
+	}
+	if (agentDir && isAbsolute(agentDir)) paths.push(join(agentDir, QDIV0_CONFIG_FILE));
+	return paths;
+}
+
+/**
+ * Read the first `pi-qdiv0-config.json` on the search path. Missing file →
+ * undefined (defaults). Unparsable JSON → undefined plus a warning (the
+ * router never blocks startup over its own config).
+ */
+export function loadQdiv0Config(workspaceRoot: string, agentDir?: string): { config: Qdiv0Config | undefined; path?: string; warning?: string } {
+	for (const candidate of configSearchPaths(workspaceRoot, agentDir)) {
+		if (!existsSync(candidate)) continue;
+		try {
+			return { config: parseQdiv0Config(readFileSync(candidate, "utf8")), path: candidate };
+		} catch (error) {
+			return {
+				config: undefined,
+				path: candidate,
+				warning: `[pi-qdiv0-provider] ${QDIV0_CONFIG_FILE} at ${candidate} could not be read (${error instanceof Error ? error.message : String(error)}); using defaults`,
+			};
+		}
+	}
+	return { config: undefined };
+}

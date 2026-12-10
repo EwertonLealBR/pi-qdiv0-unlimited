@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.9.0] - 2026-12-10
+
+### Added
+
+- **Decision router `qdiv0/auto`** — a virtual model that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution ≈ 0.07 credits per 150 ms decision, measured 2026-12-09) and routes complex work to `unlimited:z.ai/glm-5.3-flash` (0 credits) and standard work to `subscription:openai/gpt-6-luna` (the plan's cheap workhorse). The phase is pi router state: it survives compaction and follow-up turns cost nothing. Every failure mode (missing decider, timeout, unparsable answer, unconfigured provider) falls back to the complex model without blocking the turn.
+- **File-based router config** — `pi-qdiv0-config.json` (workspace → filesystem root → `~/.pi/agent/`, first file wins): `router.policy` (`default`/`always`/`never`), `router.decider` (`provider: auto|qdiv0`, `model`), `router.routing` (`complex`/`standard`), `router.classifyTimeoutMs`. Unknown fields and wrong types fall back per-field; missing/unparsable files fall back to defaults with a one-line warning.
+- **nan/qdiv0 decider coexistence** — `provider: "auto"` (the default) probes the precedence list `nan` → `qdiv0` for a registered, credentialed System One classifier: if `pi-nan-provider` ships its own decider, it keeps serving it; this package only contributes its own when nobody else has one. A config pin always wins.
+- **Classifier catalog row** — the decider is generated like every catalog model (`type: "classifier"`, api `typesafe-system-one`, context window 16384 from the live row; POST `https://api.qdiv0.com/v1/systemone` measured 2026-12-09 with bool→`noul`, probabilities and usage tokens). The shared factory serves pi-ai's lazy System One classifier implementation and `baselineClassifierModels` builds the pi-ai `ClassifierModel`; classifier entries never appear in the chat catalog, the short-id layer or `/model`.
+- **Registry contract** — the decider resolver reads provider auth through `getProviderAuthStatus(provider).configured` (`hasConfiguredAuth` takes a Model, not a provider id); classification rides the registry's own `classify` (pi dispatches on `model.api`) and the router's deadline is combined with the request's own abort signal.
+
+### Changed
+
+- **PI WEB host**: `registerQdiv0AutoRouter` no-ops like the short-id layer — PI WEB deliberately shadows `registerVirtualModel` ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)), so a router registered there would throw at bind time.
+- README EN/ES: decision-router section (configuration vocabulary), classifier row in the Models table, decision-router feature row.
+
 ## [1.8.1] - 2026-12-09
 
 ### Added

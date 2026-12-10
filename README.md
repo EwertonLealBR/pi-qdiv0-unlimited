@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.8.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
@@ -14,6 +14,7 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 | Feature | What it does |
 | --- | --- |
 | **Measured catalog** | The whole QDivZero plan: the five measured `unlimited:*` models plus the plan's 12 credit-priced `subscription:*` chat models, every value traced to a live probe (2026-12-09) or https://qdiv0.com/en/docs/unlimited/ with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
+| **Decision router** | `qdiv0/auto`: one System One classification per session (the measured decider, ~0.07 credits/decision) routes complex work to GLM 5.3 Flash and standard work to GPT‑6 Luna; file-configurable policy via `pi-qdiv0-config.json` (see below). |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
 | **Catalog scope** | Live ids outside the plan catalog (the `public:` pay-as-you-go tier, brand-new launches) are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The plan boundary is the credits endpoint's model list. |
 | **Short ids via virtual models** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … route 1:1 to the physical `unlimited:*` ids (pi ≥ 0.99); the wire keeps the gateway id. |
@@ -57,7 +58,15 @@ The plan also shares a premium list billed in AI Credits at per-model rates (`GE
 | `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | text + image | none…max (no `minimal`) | 46 / 230 |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | text | none…max | 920 / 2,760 |
 
-Measured notes: the OpenAI family never emitted `reasoning_content` in the probes; `minimal` answered persistent HTTP 503 there (3/3) so it is not offered. Kimi K3.1 Pro's usage chunks omit `reasoning_tokens`. Amazon Ergo 1.0 sits behind visibly intermittent availability (HTTP 503 answered 200 on a later retry) — no level was excluded on a 503 alone. The plan's non-chat rows (embedding, whisper, clef-flash) stay out of the chat catalog. The `public:` tier is pay-as-you-go, not part of the plan, and stays unregistered.
+Measured notes: the OpenAI family never emitted `reasoning_content` in the probes; `minimal` answered persistent HTTP 503 there (3/3) so it is not offered. Kimi K3.1 Pro's usage chunks omit `reasoning_tokens`. Amazon Ergo 1.0 sits behind visibly intermittent availability (HTTP 503 answered 200 on a later retry) — no level was excluded on a 503 alone. The plan's non-chat rows (embedding, whisper) stay out of the catalog. The `public:` tier is pay-as-you-go, not part of the plan, and stays unregistered.
+
+### Decision model (classifier, never in `/model`)
+
+| id | context | input | api | billed |
+| --- | --- | --- | --- | --- |
+| `subscription:cloudflare/clef-flash` | 16,384 | text + image | `typesafe-system-one` (POST `/v1/systemone`, measured 2026-12-09) | per execution time (`execution_priced: true`, 0/0 per Mtok; the plan sizes ~225,000 decisions/month ≈ 0.07 credits per 150 ms decision) |
+
+This is the decision router's decider. It is served under the classifier type through the provider's pi-ai `classify` implementation — it does not chat, is never selectable in `/model`, and codemode scripts reach it via `models.getAvailableOfType("classifier")`.
 
 ### Short ids (virtual models)
 
@@ -108,6 +117,35 @@ Measured notes: the OpenAI family never emitted `reasoning_content` in the probe
 ### Platform tools and paranoid mode
 
 Both are OFF by default. Platform tools are appended in an `onPayload` hook *inside* the strict sanitizer, so the gateway's tool-type entries survive payload reconciliation; paranoid headers ride `StreamOptions.headers`. Neither value is sent unless its gate is set.
+
+### Decision router (`qdiv0/auto`)
+
+`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution, ~0.07 credits per 150 ms decision) and routes complex work to a strong model and standard work to a cheap one:
+
+```json
+{
+	"router": {
+		"policy": "default",
+		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
+		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
+		"classifyTimeoutMs": 2000
+	}
+}
+```
+
+| field | values | meaning |
+| --- | --- | --- |
+| `router.policy` | `default` (default) | classify once per session branch; the phase is router state, so it survives compaction and follow-up turns cost nothing. |
+| | `always` | classify on every routed request (deliberate spend mode). |
+| | `never` | never classify; every request goes to the `complex` model. |
+| `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `nan` → `qdiv0` that registers the classifier AND has credentials — if `pi-nan-provider` ships its own System One decider, it keeps serving it. |
+| | `qdiv0` | pin the decider to this package's provider. |
+| `router.decider.model` | any classifier id | override the decider model. |
+| `router.routing.complex` | default `glm-5.3-flash` | the physical model for complex work (full `provider/id` or plain id resolved on qdiv0). |
+| `router.routing.standard` | default `gpt-6-luna` | the physical model for standard work. |
+| `router.classifyTimeoutMs` | default `2000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
+
+Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are shadowed there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
 
 ## 🔍 Parameter discovery and probing
 

@@ -396,4 +396,30 @@ export const MODEL_FACTS: ModelFactsDeclarations = {
 			structuredOutput: "none",
 		},
 	},
+	// The decision router's decider: a System One classifier, not a chat model.
+	// The chat-protocol cells carry no claim (there is no chat call to measure)
+	// except toolCalling, whose measured evidence (OpenAI tools array) is an
+	// endpoint-wide fact about chat/completions — a classifier never sends one,
+	// so it stays `unmeasured` with no source. Billing is the measured
+	// execution_priced row of the credits endpoint.
+	"subscription:cloudflare/clef-flash": {
+		toolCalling: "unmeasured",
+		maxTokensSemantics: "unmeasured",
+		thinkingBudget: "unmeasured",
+		coldCeilingTokens: "unmeasured",
+		cacheMode: "unmeasured",
+		billingClass: "credit-standard",
+		parallelToolCalls: "unmeasured",
+		structuredOutput: "unmeasured",
+		sources: {
+			toolCalling: "none",
+			maxTokensSemantics: "none",
+			thinkingBudget: "none",
+			coldCeilingTokens: "none",
+			cacheMode: "none",
+			billingClass: "catalog-cost",
+			parallelToolCalls: "none",
+			structuredOutput: "none",
+		},
+	},
 };

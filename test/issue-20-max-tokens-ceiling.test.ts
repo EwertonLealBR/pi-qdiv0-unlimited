@@ -43,8 +43,11 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 		// probed plan subscription model; 262,144 was never probed there, so
 		// the catalog records the largest verified value per id.
 		const subscription = QDIV0_GENERATED_MODELS.filter((entry) => entry.id.startsWith("subscription:"));
-		expect(subscription.length).toBe(12);
+		// 12 chat subscription ids + the classifier decider (a System One row
+		// with no chat max_tokens semantics; its own note records the shape).
+		expect(subscription.length).toBe(13);
 		for (const entry of subscription) {
+			if (entry.type === "classifier") continue;
 			expect(entry.maxTokens, entry.id).toBe(131_072);
 		}
 	});
@@ -65,6 +68,7 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 
 	test("baseline and toModel expose each entry's own ceiling", () => {
 		for (const entry of QDIV0_GENERATED_MODELS) {
+			if (entry.type === "classifier") continue; // no chat ceiling to expose
 			const model = baselineModels(SOURCE).find((m) => m.id === entry.id);
 			expect(model!.maxTokens).toBe(entry.maxTokens);
 			expect(toModel(entry, SOURCE).maxTokens).toBe(entry.maxTokens);
@@ -78,7 +82,13 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 			// ceiling (262144 on the unlimited ids, 131072 on the plan's
 			// credit-priced rows).
 			expect(note, `${id} note`).toContain("2026-12-09");
-			expect(note, `${id} note`).toContain(id.startsWith("unlimited:") ? "262144" : "131072");
+			if (id === "subscription:cloudflare/clef-flash") {
+				// The decider's ceiling is its context window (16384, the live
+				// row's context_length); chat max_tokens semantics do not apply.
+				expect(note, `${id} note`).toContain("16384");
+			} else {
+				expect(note, `${id} note`).toContain(id.startsWith("unlimited:") ? "262144" : "131072");
+			}
 		}
 	});
 });

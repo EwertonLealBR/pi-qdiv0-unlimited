@@ -53,12 +53,16 @@ describe("tier detection (filterModels driven by live /models)", () => {
 			refreshContext({ credential: { type: "api_key", key: "sk-live" } }),
 		);
 		const available = provider.filterModels!(provider.getModels(), { type: "api_key", key: "sk-live" });
-		expect(available.length).toBe(QDIV0_GENERATED_MODELS.length);
+		// Chat rows only: the classifier decider rides getAllModels, not the
+		// chat catalog this tier test covers.
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(available.length).toBe(chatEntries.length);
 	});
 
 	test("a fresh provider with no live data filters nothing", async () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 		const available = provider.filterModels!(baselineModels(SOURCE), undefined);
-		expect(available.length).toBe(QDIV0_GENERATED_MODELS.length);
+		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");
+		expect(available.length).toBe(chatEntries.length);
 	});
 });

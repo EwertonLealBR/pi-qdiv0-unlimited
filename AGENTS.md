@@ -55,10 +55,11 @@ there is no upstream mirror.
 
 ## The measured catalog (QDivZero plan: unlimited + credit-priced rows)
 
-The catalog covers the whole QDivZero plan as of 2026-12-09: the five
-`unlimited:*` chat models PLUS the plan's 12 credit-priced `subscription:*`
-chat models (the plan boundary is `GET /v1/billing/subscriptions/credits`'s
-model list; the `public:*` tier is pay-as-you-go and stays out):
+The catalog covers the whole QDivZero plan as of 2026-12-09 (18 entries): the
+five `unlimited:*` chat models PLUS the plan's 12 credit-priced
+`subscription:*` chat models PLUS the plan's System One decider (the plan
+boundary is `GET /v1/billing/subscriptions/credits`'s model list; the
+`public:*` tier is pay-as-you-go and stays out):
 
 | id | context | maxTokens | reasoning | effort ladder |
 | :--- | :--- | :--- | :--- | :--- |
@@ -79,9 +80,11 @@ model list; the `public:*` tier is pay-as-you-go and stays out):
 | `subscription:openai/gpt-6-astra` | 1,050,000 | 131,072 | yes | none…max (no `minimal`) |
 | `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | yes | none…max (no `minimal`) |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | yes | none…max (availability is intermittent, 503↔200) |
+| `subscription:cloudflare/clef-flash` | 16,384 | 16,384 | no | — (classifier, api `typesafe-system-one`: POST `/v1/systemone`, measured 200 with bool→`noul`, probabilities and usage tokens; never in `/model`) |
 
-The plan's non-chat rows (embedding, whisper, clef-flash) stay out of the chat
-catalog. Every credit-priced row's per-Mtok credit rate lives in the credits
+The plan's non-chat rows (embedding, whisper) stay out of the catalog; the
+clef-flash row IS catalogued as a classifier (the decision router's decider).
+Every credit-priced row's per-Mtok credit rate lives in the credits
 endpoint (`/qdiv0-usage` renders it); catalog `cost` stays 0 because pi's
 estimate is USD.
 
@@ -113,7 +116,15 @@ Facts measured against the live gateway on 2026-12-09 (see
 - The five unlimited ids bill 0 AI Credits (`GET /v1/billing/subscriptions/credits`)
   → catalog `cost` is pinned to 0 (`QDIV0_CATALOG_COST`); the plan's 12
   `subscription:*` chat ids bill credits at the per-Mtok rates that same
-  endpoint reports (their `billingClass` fact is `credit-standard`).
+  endpoint reports (their `billingClass` fact is `credit-standard`); the
+  clef-flash row is `execution_priced: true` (billed per execution time,
+  ~0.067 credits per 150 ms decision — 15,000 / 225,000, measured 2026-12-09).
+- The decider rides the classifier type: `baselineClassifierModels` builds
+  pi-ai `ClassifierModel`s (api `typesafe-system-one`, compat
+  `imageInput: "images"`), the factory wires pi-ai's lazy classifier
+  implementation, and the router resolves it with
+  `getProviderAuthStatus(provider).configured` — never
+  `hasConfiguredAuth(providerId)`, which expects a Model.
 - Image endpoints answer 404 for this key → no image models, no media MCP bridge.
 - There is no `/v1/usage` consumption endpoint → `/qdiv0-usage` reports the
   credits pool, not token totals.
