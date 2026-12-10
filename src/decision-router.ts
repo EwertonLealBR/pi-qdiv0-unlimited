@@ -196,6 +196,35 @@ export async function classifyComplexity(
  * `standard` to `subscription:openai/gpt-6-luna` (the config layer accepts
  * the short ids).
  */
+/**
+ * The credit-free default ladders, strongest first (owner order 2026-12-10:
+ * the router never spends AI Credits by default; a credit-priced target is
+ * opt-in through explicit config). Every id is an `unlimited:*` chat model —
+ * 0 credits under fair use on both plan tiers:
+ * - `complex` takes the strongest model the key can actually use: GLM 5.3
+ *   Flash on Pro (the live /models row only exists for Pro members), the
+ *   strongest Qwen on Basic.
+ * - `standard` prefers Qwen4 35B-A3B (the owner's named workhorse) and
+ *   degrades through the remaining unlimited Qwen models.
+ */
+export const COMPLEX_DEFAULT_LADDER: readonly string[] = [
+	"unlimited:z.ai/glm-5.3-flash",
+	"unlimited:qwen/qwen4-35b",
+	"unlimited:qwen/qwen3.6-35b",
+	"unlimited:qwen/qwen-3.8-27b",
+	"unlimited:fusion",
+];
+
+export const STANDARD_DEFAULT_LADDER: readonly string[] = [
+	"unlimited:qwen/qwen4-35b",
+	"unlimited:qwen/qwen3.6-35b",
+	"unlimited:qwen/qwen-3.8-27b",
+	"unlimited:fusion",
+];
+
+/** A default phase model: undefined means "resolve the unlimited ladder". */
+export type PhaseModelSetting = string | undefined;
+
 export function resolvePhaseModels(config: ResolvedRouterConfig, find: (providerId: string, id: string) => Model<"openai-completions"> | undefined): { complex: Model<"openai-completions">; standard: Model<"openai-completions"> } {
 	// A routing target must be a PHYSICAL model: pi's ModelRuntime.getPhysicalModel
 	// rejects `pi-virtual` entries ("routed to ..., which is not a physical model",
@@ -215,7 +244,7 @@ export function resolvePhaseModels(config: ResolvedRouterConfig, find: (provider
 		const modelId = parts.length > 1 ? parts.slice(1).join("/") : physicalId;
 		return find(providerId, modelId) ?? find("qdiv0", physicalId);
 	};
-	const resolve = (id: string): Model<"openai-completions"> => {
+	const resolveById = (id: string): Model<"openai-completions"> | undefined => {
 		// Full provider/id form first, then the plain id on qdiv0.
 		const slash = id.includes("/");
 		if (slash) {
@@ -223,11 +252,32 @@ export function resolvePhaseModels(config: ResolvedRouterConfig, find: (provider
 			const model = resolvePhysical(find(providerId!, rest.join("/")));
 			if (model) return model;
 		}
-		const onQdiv0 = resolvePhysical(find("qdiv0", id));
-		if (onQdiv0) return onQdiv0;
-		throw new Error(`[pi-qdiv0-provider] router routing target "${id}" is not in any catalog`);
+		return resolvePhysical(find("qdiv0", id));
 	};
-	return { complex: resolve(config.complexModel), standard: resolve(config.standardModel) };
+	const resolveExplicit = (id: string): Model<"openai-completions"> => {
+		const model = resolveById(id);
+		if (!model) throw new Error(`[pi-qdiv0-provider] router routing target "${id}" is not in any catalog`);
+		return model;
+	};
+	// The default ladder walks the credit-free unlimited ids in strength order
+	// and takes the first one the registry serves — the live /models filter has
+	// already removed what the key cannot use, so this is tier-aware without
+	// the router knowing tiers. Missing ids continue down the ladder; only an
+	// empty ladder result throws.
+	const resolveDefault = (ladder: readonly string[]): Model<"openai-completions"> => {
+		for (const id of ladder) {
+			const model = resolveById(id);
+			if (model) return model;
+		}
+		throw new Error(
+			"[pi-qdiv0-provider] router default routing found no available unlimited model — the qdiv0 catalog is empty for this key; " +
+				"check the API key/membership or pin explicit router.routing targets in pi-qdiv0-config.json",
+		);
+	};
+	return {
+		complex: config.complexModel ? resolveExplicit(config.complexModel) : resolveDefault(COMPLEX_DEFAULT_LADDER),
+		standard: config.standardModel ? resolveExplicit(config.standardModel) : resolveDefault(STANDARD_DEFAULT_LADDER),
+	};
 }
 
 /**

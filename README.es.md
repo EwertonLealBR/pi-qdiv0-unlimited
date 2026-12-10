@@ -120,14 +120,15 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 
 ### Enrutador de decisiones (`qdiv0/auto`)
 
-`pi-qdiv0-config.json` (se busca desde el workspace hasta la raíz del sistema y luego en `~/.pi/agent/`; gana el primer fichero) configura el modelo virtual `qdiv0/auto` — un enrutador que clasifica el prompt inicial UNA vez por sesión con el decisor System One del plan (`subscription:cloudflare/clef-flash`, facturado por ejecución, ~0,07 créditos por decisión de 150 ms) y reparte el trabajo complejo a un modelo potente y el estándar a uno barato:
+`pi-qdiv0-config.json` (se busca desde el workspace hasta la raíz del sistema y luego en `~/.pi/agent/`; gana el primer fichero) configura el modelo virtual `qdiv0/auto` — un enrutador que clasifica el prompt inicial UNA vez por sesión con el decisor System One del plan (`subscription:cloudflare/clef-flash`, facturado por ejecución, ~0,07 créditos por decisión de 150 ms) y reparte el trabajo complejo a un modelo potente y el estándar a uno barato.
+
+**Sin coste en créditos por defecto** (orden del propietario 2026-12-10): el router no gasta AI Credits salvo que el propietario fije un objetivo con coste. Los defaults sin configurar resuelven en tiempo de ruta el modelo `unlimited:*` más potente DISPONIBLE — la lista live de `/models` decide, así que una clave Pro obtiene GLM 5.3 Flash para trabajo complejo y una Basic el Qwen más fuerte — y el estándar prefiere Qwen4 35B-A3B. El decisor sigue siendo `clef-flash`, el caso normal: su coste es tiempo de ejecución (~0,07 créditos por decisión), no tokens de modelo.
 
 ```json
 {
 	"router": {
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
-		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
 		"classifyTimeoutMs": 15000
 	}
 }
@@ -141,8 +142,8 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 | `router.decider.provider` | `auto` (por defecto) | precedencia por disponibilidad: el primer proveedor de `nan` → `qdiv0` que registre el clasificador Y tenga credenciales — si `pi-nan-provider` sirve su propio decisor System One, sigue sirviéndolo. |
 | | `qdiv0` | fija el decisor al provider de este paquete. |
 | `router.decider.model` | cualquier id de clasificador | sustituye el modelo decisor. |
-| `router.routing.complex` | por defecto `glm-5.3-flash` | el modelo físico para trabajo complejo (`provider/id` completo o id plano resuelto en qdiv0). |
-| `router.routing.standard` | por defecto `gpt-6-luna` | el modelo físico para trabajo estándar. |
+| `router.routing.complex` | sin valor por defecto | el modelo físico para trabajo complejo. Sin valor resuelve la escalera sin créditos: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, el primero que la clave pueda usar. Un id explícito (incluido uno con coste — gasto autorizado por el propietario) se resuelve estricto y falla ruidosamente si la clave no puede usarlo. |
+| `router.routing.standard` | sin valor por defecto | el modelo físico para trabajo estándar. Sin valor resuelve: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
 | `router.classifyTimeoutMs` | por defecto `15000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
 
 Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están shadoweados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).

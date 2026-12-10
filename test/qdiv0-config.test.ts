@@ -70,8 +70,12 @@ describe("resolveRouterConfig", () => {
 			policy: "default",
 			deciderProvider: "auto",
 			deciderModel: undefined,
-			complexModel: "glm-5.3-flash",
-			standardModel: "gpt-6-luna",
+			// undefined = resolve the credit-free unlimited ladder at route time
+			// (owner order 2026-12-10: the router never spends AI Credits by
+			// default; a credit-priced target is opt-in through explicit
+			// router.routing config).
+			complexModel: undefined,
+			standardModel: undefined,
 			// Measured 2026-12-10 against the live /v1/systemone: the complexity
 			// choice answered in 1.7 s–21 s (bool questions stay ~1.5 s). The
 			// old 2000 ms default timed out on every real decision — the router
@@ -91,7 +95,8 @@ describe("resolveRouterConfig", () => {
 		const resolved = resolveRouterConfig({ router: { policy: "never", routing: { standard: "qwen3.6-35b" } } });
 		expect(resolved.policy).toBe("never");
 		expect(resolved.standardModel).toBe("qwen3.6-35b");
-		expect(resolved.complexModel).toBe("glm-5.3-flash");
+		// Unset fields keep the ladder resolution (undefined), not a stale default id.
+		expect(resolved.complexModel).toBeUndefined();
 		expect(resolved.deciderProvider).toBe("auto");
 	});
 });

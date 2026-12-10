@@ -311,3 +311,74 @@ describe("classifyComplexity receiver contract", () => {
 		expect(calls[0]?.thisDefined).toBe(true);
 	});
 });
+
+// ── Credit-free routing defaults (owner order 2026-12-10) ───────────────────
+// The router must never spend AI Credits by default: both phase defaults are
+// unlimited-tier models (0 credits under fair use), and a credit-priced
+// routing target is opt-in through pi-qdiv0-config.json. Tier awareness rides
+// the provider's own availability: the live /models list carries
+// unlimited:z.ai/glm-5.3-flash only for Pro members, so the default resolver
+// picks the strongest unlimited chat model the registry actually serves.
+describe("credit-free routing defaults", () => {
+	const unlimited = (id: string) => fakeModel(id, "qdiv0");
+
+	test("the config defaults leave the phase models to the unlimited ladder — no credit spend by default", () => {
+		// undefined means "resolve the strongest AVAILABLE unlimited model";
+		// a credit-priced target is only ever reachable through explicit
+		// pi-qdiv0-config.json routing entries (owner-authorized spend).
+		expect(DEFAULT_ROUTER_CONFIG.complexModel).toBeUndefined();
+		expect(DEFAULT_ROUTER_CONFIG.standardModel).toBeUndefined();
+	});
+
+	test("with a Pro key the defaults are glm-5.3-flash (complex) and qwen4-35b (standard)", () => {
+		const catalog = new Map([
+			["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")],
+			["qdiv0\0unlimited:qwen/qwen4-35b", unlimited("unlimited:qwen/qwen4-35b")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const phases = resolvePhaseModels(DEFAULT_ROUTER_CONFIG as never, find as never);
+		expect(phases.complex.id).toBe("unlimited:z.ai/glm-5.3-flash");
+		expect(phases.standard.id).toBe("unlimited:qwen/qwen4-35b");
+	});
+
+	test("with a Basic key (no glm-5.3-flash) the ladder degrades to the strongest unlimited model", () => {
+		const catalog = new Map([
+			["qdiv0\0unlimited:qwen/qwen4-35b", unlimited("unlimited:qwen/qwen4-35b")],
+			["qdiv0\0unlimited:qwen/qwen3.6-35b", unlimited("unlimited:qwen/qwen3.6-35b")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const phases = resolvePhaseModels(DEFAULT_ROUTER_CONFIG as never, find as never);
+		expect(phases.complex.id).toBe("unlimited:qwen/qwen4-35b");
+		expect(phases.standard.id).toBe("unlimited:qwen/qwen4-35b");
+	});
+
+	test("the ladder never leaves the unlimited tier, even with only one model left", () => {
+		const catalog = new Map([
+			["qdiv0\0unlimited:qwen/qwen-3.8-27b", unlimited("unlimited:qwen/qwen-3.8-27b")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const phases = resolvePhaseModels(DEFAULT_ROUTER_CONFIG as never, find as never);
+		expect(phases.complex.id).toBe("unlimited:qwen/qwen-3.8-27b");
+		expect(phases.standard.id).toBe("unlimited:qwen/qwen-3.8-27b");
+	});
+
+	test("an explicit credit-priced routing target still resolves when the owner configures it (opt-in spend)", () => {
+		const catalog = new Map([
+			["qdiv0\0subscription:openai/gpt-6-luna", unlimited("subscription:openai/gpt-6-luna")],
+			["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const config = { ...DEFAULT_ROUTER_CONFIG, standardModel: "subscription:openai/gpt-6-luna" };
+		const phases = resolvePhaseModels(config as never, find as never);
+		expect(phases.standard.id).toBe("subscription:openai/gpt-6-luna");
+	});
+
+	test("an explicit target that the key cannot use throws loudly — a silent downgrade would hide a config mistake", () => {
+		const catalog = new Map([
+			["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")],
+		]);
+		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
+		const config = { ...DEFAULT_ROUTER_CONFIG, standardModel: "subscription:openai/gpt-6-luna" };
+		expect(() => resolvePhaseModels(config as never, find as never)).toThrow(/not in any catalog/);
+	});
+});

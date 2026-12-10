@@ -120,14 +120,15 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 
 ### Decision router (`qdiv0/auto`)
 
-`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution, ~0.07 credits per 150 ms decision) and routes complex work to a strong model and standard work to a cheap one:
+`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution, ~0.07 credits per 150 ms decision) and routes complex work to a strong model and standard work to a cheap one.
+
+**Credit-free by default** (owner order 2026-12-10): the router never spends AI Credits unless the owner pins a credit-priced target. The unset routing defaults resolve the strongest AVAILABLE `unlimited:*` chat model at route time — the live `/models` list decides, so a Pro key gets GLM 5.3 Flash for complex work and a Basic key gets the strongest Qwen — and standard work prefers Qwen4 35B-A3B. The decider itself stays `clef-flash`, the normal case: its cost is execution time (~0.07 credits per decision), not model tokens.
 
 ```json
 {
 	"router": {
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
-		"routing": { "complex": "glm-5.3-flash", "standard": "gpt-6-luna" },
 		"classifyTimeoutMs": 15000
 	}
 }
@@ -141,8 +142,8 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 | `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `nan` → `qdiv0` that registers the classifier AND has credentials — if `pi-nan-provider` ships its own System One decider, it keeps serving it. |
 | | `qdiv0` | pin the decider to this package's provider. |
 | `router.decider.model` | any classifier id | override the decider model. |
-| `router.routing.complex` | default `glm-5.3-flash` | the physical model for complex work (full `provider/id` or plain id resolved on qdiv0). |
-| `router.routing.standard` | default `gpt-6-luna` | the physical model for standard work. |
+| `router.routing.complex` | unset by default | the physical model for complex work. Unset resolves the credit-free ladder: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, first one the key can use. An explicit id (including a credit-priced one — owner-authorized spend) is resolved strictly and fails loudly when the key cannot use it. |
+| `router.routing.standard` | unset by default | the physical model for standard work. Unset resolves: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
 | `router.classifyTimeoutMs` | default `15000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
 
 Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are shadowed there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).

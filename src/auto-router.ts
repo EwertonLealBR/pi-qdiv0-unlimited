@@ -3,8 +3,11 @@
  *
  * A virtual model that routes every turn to a physical chat model chosen by
  * ONE `clef-flash` decision: is the opening prompt complex or standard work?
- * Defaults: complex → `unlimited:z.ai/glm-5.3-flash` (0 credits, strong),
- * standard → `subscription:openai/gpt-6-luna` (the plan's cheap workhorse).
+ * Credit-free by default (owner order 2026-12-10): the routing defaults
+ * resolve the strongest AVAILABLE `unlimited:*` chat model at route time —
+ * `glm-5.3-flash` for complex work on Pro, the strongest Qwen on Basic — and
+ * Qwen4 35B-A3B for standard work. A credit-priced target only ever runs
+ * when the owner pins it in `pi-qdiv0-config.json`.
  *
  * Policy (see src/qdiv0-config.ts):
  * - `default` — classify ONCE per session branch, only when the router has
@@ -15,9 +18,10 @@
  * - `never` — no classification; every request goes to the `complex` model.
  *
  * Failure modes are silent by design: a missing decider, a timeout
- * (`classifyTimeoutMs`, default 2000), an unparsable answer, or an
- * unavailable physical model all fall back to the complex model without
- * blocking the turn. The router must never be the reason a session wedges.
+ * (`classifyTimeoutMs`, default 15000 — the measured live choice latency), an
+ * unparsable answer, or an unavailable physical model all fall back to the
+ * complex model without blocking the turn. The router must never be the
+ * reason a session wedges.
  *
  * The decider is resolved per routing call (cheap registry lookups), with
  * the nan/qdiv0 coexistence precedence from src/decision-router.ts: a
@@ -30,8 +34,10 @@
 import type { ExtensionAPI, ExtensionContext, ModelRoute, ModelRouteRequest } from "@earendil-works/pi-coding-agent";
 import type { Model } from "@earendil-works/pi-ai";
 import {
+	COMPLEX_DEFAULT_LADDER,
 	DECIDER_API,
 	DECIDER_MODEL_ID,
+	STANDARD_DEFAULT_LADDER,
 	classifyComplexity,
 	lastUserText,
 	resolveDecider,
@@ -49,9 +55,8 @@ export const ROUTER_PROVIDER_ID = "qdiv0";
 /** Virtual model id: selectable as `qdiv0/auto`. */
 export const ROUTER_MODEL_ID = "auto";
 
-/** Model ids the router offers for selection, as physical catalog ids. */
-export const ROUTER_COMPLEX_DEFAULT = "unlimited:z.ai/glm-5.3-flash";
-export const ROUTER_STANDARD_DEFAULT = "subscription:openai/gpt-6-luna";
+/** Credit-free default ladders (strongest first); see src/decision-router.ts. */
+export { COMPLEX_DEFAULT_LADDER, STANDARD_DEFAULT_LADDER };
 
 /** The limits shown before the first response (the widest pair in the catalog). */
 const ROUTER_CONTEXT_WINDOW = 1_113_088;

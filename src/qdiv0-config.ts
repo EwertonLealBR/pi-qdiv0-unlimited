@@ -31,8 +31,11 @@
  *   `model` overrides the classifier id.
  * - `router.routing.complex` / `routing.standard` — the physical chat models
  *   the router switches between (full `provider/id` or plain id resolved on
- *   the qdiv0 provider). Defaults: `glm-5.3-flash` (complex) and
- *   `gpt-6-luna` (standard, the plan's cheap credit-priced workhorse).
+ *   the qdiv0 provider). UNSET by default: the defaults resolve the
+ *   credit-free `unlimited:*` ladder at route time — strongest available for
+ *   `complex` (GLM 5.3 Flash on Pro, the strongest Qwen on Basic) and Qwen4
+ *   35B-A3B for `standard`. A credit-priced id here is owner-authorized
+ *   spend; an id the key cannot use fails loudly instead of downgrading.
  * - `router.classifyTimeoutMs` — classify deadline before the silent
  *   fallback applies (default 2000).
  *
@@ -80,8 +83,10 @@ export interface ResolvedRouterConfig {
 	policy: RouterPolicy;
 	deciderProvider: DeciderProvider;
 	deciderModel: string | undefined;
-	complexModel: string;
-	standardModel: string;
+	/** Explicit complex-phase target; undefined resolves the credit-free unlimited ladder. */
+	complexModel: string | undefined;
+	/** Explicit standard-phase target; undefined resolves the credit-free unlimited ladder. */
+	standardModel: string | undefined;
 	classifyTimeoutMs: number;
 }
 
@@ -92,8 +97,11 @@ export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
 	policy: "default",
 	deciderProvider: "auto",
 	deciderModel: undefined,
-	complexModel: "glm-5.3-flash",
-	standardModel: "gpt-6-luna",
+	// undefined = resolve the credit-free unlimited ladder at route time
+	// (owner order 2026-12-10: the router never spends AI Credits by default;
+	// a credit-priced target is opt-in through explicit routing config).
+	complexModel: undefined,
+	standardModel: undefined,
 	// Measured 2026-12-10 against the live /v1/systemone: the complexity
 	// choice answered in 1.7 s–21 s (bool questions stay ~1.5 s). The old
 	// 2000 ms default timed out on every real decision, so the router fell
