@@ -147,6 +147,16 @@ export {
 
 /** Exposed for advanced consumers that want the typed provider factory directly. */
 export { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
+export {
+	DEFAULT_QDIV0_MAX_REQUEST_BYTES,
+	QDIV0_MAX_REQUEST_BYTES_ENV,
+	REQUEST_SIZE_LIMIT_ERROR_TYPE,
+	RequestSizeLimitError,
+	requestSizeLimitErrorMessage,
+	resolveMaxRequestBytes,
+	spillOversizeUserMessage,
+	withRequestSizeGuard,
+} from "./request-size-guard.ts";
 export { PROVIDERS, QDIV0_PROVIDER } from "./providers.ts";
 export { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels, qdiv0AliasModels, aliasIdOf } from "./virtual-models.ts";
 export {

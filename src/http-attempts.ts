@@ -44,6 +44,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
+import { isRequestSizeLimitMessage } from "./request-size-guard.ts";
 import { isObject } from "./value-utils.ts";
 import type { AssistantMessage, ProviderStreams } from "@earendil-works/pi-ai";
 
@@ -565,6 +566,12 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 							cache_read_tokens: numberOrZero(message?.usage.cacheRead),
 						}
 					: null;
+				// A request-size-limit turn never opened a fetch, so no stream error
+				// chunk ever carried `error.type`; the terminal message is the only
+				// signal (issue #79). Every other terminal shape keeps the chunk-
+				// captured fields untouched.
+				const terminalErrorType =
+					state.streamErrorType ?? (message?.stopReason === "error" && isRequestSizeLimitMessage(message.errorMessage) ? "request_size_limit" : null);
 				const entry: HttpResponseRecord = {
 					kind: "response",
 					request_id: requestId,
@@ -578,7 +585,7 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 					request: state.request,
 					usage,
 					finish_reason: state.finishReason,
-					error_type: state.streamErrorType,
+					error_type: terminalErrorType,
 					error_code: state.streamErrorCode,
 				};
 				try {

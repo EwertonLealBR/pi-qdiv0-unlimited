@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
@@ -24,6 +24,7 @@ Provider de QDivZero ([api.qdiv0.com](https://qdiv0.com)) para [pi](https://pi.d
 | **Platform tools y modo paranoico** | Web search / vector-DB y headers `x-paranoid` con gate de entorno, ambos OFF por defecto (ver abajo). |
 | **Sidecars de evidencia** | Taps de intentos HTTP, sidecars de response-ray y cache-anomaly con compactación acotada, que alimentan `/qdiv0-debug`. |
 | **Guard de inactividad en streaming** | Un 200 del gateway que se abre y no emite ni un byte (la causa medida de las sesiones colgadas) se aborta tras una ventana de inactividad con un "timed out" reintentable en vez de colgar el turno para siempre — `QDIV0_STREAM_IDLE_TIMEOUT_MS` lo configura. |
+| **Guard de tamaño de petición** | El gateway responde a payloads sobredimensionados con una página 503 determinista que pi-ai reintenta para siempre (la segunda causa medida de sesiones colgadas). La petición serializada se mide tras sanitizar; lo que supere `QDIV0_MAX_REQUEST_BYTES` (4.5 MB por defecto) falla al instante con un error terminal, no reintentable — cero reintentos, cero I/O de red — y un mensaje de usuario sobredimensionado se vuelca íntegro a `.qdiv0/spill/` para no perder contenido. |
 | **Header de atribución** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` en cada petición, eliminado por `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -110,6 +111,7 @@ Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier medi
 | `QDIV0_NO_ATTRIBUTION=1` | elimina el header `X-Pi-Provider`. |
 | `QDIV0_PARANOID=mask\|redacted` | envía `x-paranoid: true` + `x-paranoid-mode` en cada petición. |
 | `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | ventana de inactividad del streaming (por defecto 90000; `0` desactiva el guard). Una respuesta que se abre y se queda en silencio este tiempo se aborta con un timeout reintentable. |
+| `QDIV0_MAX_REQUEST_BYTES=<bytes>` | umbral de tamaño de petición (por defecto 4500000). Una petición serializada que lo supere falla al instante con un error terminal, no reintentable, antes de cualquier I/O de red; un mensaje de usuario sobredimensionado se vuelca a `<workspace>/.qdiv0/spill/` y se nombra en el error. |
 | `QDIV0_WEB_SEARCH=1` | añade la platform tool `{ type: "web_search" }` del gateway. |
 | `QDIV0_VECTOR_DB=<slug>` | añade la tool de recuperación de la base de datos vectorial indicada. |
 | `QDIV0_VECTOR_TOP_K=<n>` | profundidad de recuperación opcional. |

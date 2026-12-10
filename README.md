@@ -1,6 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.0-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
+[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
 
 QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
@@ -24,6 +24,7 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 | **Platform tools & paranoid mode** | Env-gated web search / vector-DB tools and `x-paranoid` headers, both OFF by default (see below). |
 | **Evidence sidecars** | HTTP attempt taps, response-ray and cache-anomaly sidecars with bounded compaction, feeding `/qdiv0-debug`. |
 | **Streaming idle guard** | A gateway 200 that opens and never emits a byte (the measured wedged-session cause) is aborted after an idle window with a retryable "timed out" error instead of hanging the turn forever — `QDIV0_STREAM_IDLE_TIMEOUT_MS` configures it. |
+| **Request-size guard** | QDivZero answers oversized payloads with a deterministic 503 HTML page that pi-ai retries forever (the second measured wedged-session cause). The serialized request is measured after sanitizing; anything over `QDIV0_MAX_REQUEST_BYTES` (default 4.5 MB) fails fast with a terminal, non-retryable error — zero retries, zero network I/O — and an oversized user message is spilled verbatim to `.qdiv0/spill/` so no content is lost. |
 | **Attribution header** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` on every request, removed by `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -110,6 +111,7 @@ This is the decision router's decider. It is served under the classifier type th
 | `QDIV0_NO_ATTRIBUTION=1` | strips the `X-Pi-Provider` header. |
 | `QDIV0_PARANOID=mask\|redacted` | sends `x-paranoid: true` + `x-paranoid-mode` on every request. |
 | `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | streaming idle window (default 90000; `0` disables the guard). A response that opens and stays silent this long is aborted with a retryable timeout error. |
+| `QDIV0_MAX_REQUEST_BYTES=<bytes>` | request-size threshold (default 4500000). A serialized request over it fails fast with a terminal, non-retryable error before any network I/O; an oversized user message is spilled to `<workspace>/.qdiv0/spill/` and named in the error. |
 | `QDIV0_WEB_SEARCH=1` | appends the gateway's `{ type: "web_search" }` platform tool. |
 | `QDIV0_VECTOR_DB=<slug>` | appends the vector-database retrieval tool for that database. |
 | `QDIV0_VECTOR_TOP_K=<n>` | optional retrieval depth. |

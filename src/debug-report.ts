@@ -462,10 +462,14 @@ function parseTimeToken(token: string, fallbackDate: Date, _isStart: boolean): D
 
 // ── Error classification ──────────────────────────────────────────────────
 
-export type DebugErrorClass = "overflow" | "rate_limited" | "invalid_request" | "transport" | "other";
+export type DebugErrorClass = "overflow" | "rate_limited" | "size_limit" | "invalid_request" | "transport" | "other";
 
 const ERROR_PATTERNS: ReadonlyArray<readonly [DebugErrorClass, RegExp]> = [
 	["overflow", /context (?:overflow|window|length)|prompt is too long|maximum context|too many tokens|exceeds? (?:the )?(?:model'?s )?context|origin_response_timeout|\b524\b/i],
+	// Issue #79: this package's own request-size guard wording (checked before
+	// the transport class — the message intentionally carries no transport or
+	// status wording, but "limit" alone would read as rate limiting).
+	["size_limit", /exceeds QDivZero gateway limit/i],
 	["rate_limited", /rate.?limit|too many requests|\b429\b/i],
 	["invalid_request", /invalid request|check your request parameters|\b400\b/i],
 	["transport", /timed? ?out|timeout|aborted|abort|network|fetch failed|econn|etimedout|socket|stream ended|ended without|reasoning-only stream (?:guard|repeated)/i],
@@ -995,6 +999,7 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 	const errorCounts: Record<DebugErrorClass, number> = {
 		overflow: 0,
 		rate_limited: 0,
+		size_limit: 0,
 		invalid_request: 0,
 		transport: 0,
 		other: 0,

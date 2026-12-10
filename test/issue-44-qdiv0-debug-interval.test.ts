@@ -220,9 +220,11 @@ describe("issue #44 — frozen failures: error_summary metadata (B2)", () => {
 		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
 		const metadata = report.metadata as Record<string, unknown>;
 
+		// Issue #79 adjustment (recorded): the class set gains "size_limit" —
+		// the request-size guard's own error class. Fixture data has none.
 		expect(metadata.error_summary).toEqual({
 			total: 1,
-			byClass: { overflow: 0, rate_limited: 0, invalid_request: 0, transport: 1, other: 0 },
+			byClass: { overflow: 0, rate_limited: 0, size_limit: 0, invalid_request: 0, transport: 1, other: 0 },
 		});
 		const rendered = renderDebugReport(report);
 		expect(rendered.files["metadata.json"]).toContain('"error_summary"');
@@ -233,9 +235,11 @@ describe("issue #44 — frozen failures: error_summary metadata (B2)", () => {
 		const report = await buildDebugReport({ agentDir, now: NOW, interval: "2026-11-11" });
 		const metadata = report.metadata as Record<string, any>;
 		expect(metadata.error_summary?.total).toBe(0);
+		// Issue #79 adjustment (recorded): the class set gains "size_limit".
 		expect(metadata.error_summary?.byClass).toEqual({
 			overflow: 0,
 			rate_limited: 0,
+			size_limit: 0,
 			invalid_request: 0,
 			transport: 0,
 			other: 0,

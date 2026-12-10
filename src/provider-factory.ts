@@ -41,6 +41,7 @@ import { createCacheAnomalyFileSink, withCacheAnomalyCapture, type CacheAnomalyS
 import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays.ts";
 import { createHttpAttemptFileSink, withHttpAttemptCapture, type HttpAttemptSink } from "./http-attempts.ts";
 import { withStreamIdleGuard } from "./stream-idle-guard.ts";
+import { withRequestSizeGuard } from "./request-size-guard.ts";
 import { withQdiv0PlatformFeatures } from "./platform-features.ts";
 import {
 	baselineClassifierModels,
@@ -88,6 +89,8 @@ export interface Qdiv0CompatibleProviderOptions {
 	 * live context windows, attribution strip, stale-catalog overlay.
 	 */
 	shortIdAliases?: boolean;
+	/** Directory for issue #79 oversize spill files; defaults to `<workspace>/.qdiv0/spill`. */
+	spillDir?: string;
 }
 
 /**
@@ -404,6 +407,12 @@ export async function createQdiv0CompatibleProvider(
 			//   a gateway 200 that never emits a byte cannot wedge the turn; it sits
 			//   INSIDE the attempt tap so evidence still records the raw attempts, and
 			//   the idle abort arrives at pi-ai with retryable transport wording.
+			// - Request-size guard (issue #79): measures the FINAL serialized payload
+			//   (after sanitizer + platform extensions — the wire bytes) and fails
+			//   fast with a terminal, non-retryable RequestSizeLimitError when the
+			//   request exceeds the gateway's payload limit. It sits OUTSIDE the
+			//   platform features so the measurement covers their tool extensions,
+			//   and inside the attempt tap so a size-limit turn is attributable.
 			// - Cache-anomaly evidence capture (issue #35): id/created/ray observation
 			//   and the response-ray sidecar.
 			// - Context-overflow classifier: rewrites QDivZero's over-capacity 400
@@ -416,14 +425,17 @@ export async function createQdiv0CompatibleProvider(
 			// - Strict sanitizer (innermost): schema conformance of the wire payload.
 			api: withHttpAttemptCapture(
 				withStreamIdleGuard(
-					withCacheAnomalyCapture(
-						withContextOverflowClassification(
-							withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+					withRequestSizeGuard(
+						withCacheAnomalyCapture(
+							withContextOverflowClassification(
+								withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+							),
+							{
+								sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
+								raySink: options.responseRaySink ?? createResponseRayFileSink(),
+							},
 						),
-						{
-							sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
-							raySink: options.responseRaySink ?? createResponseRayFileSink(),
-						},
+						{ spillDir: options.spillDir },
 					),
 				),
 				{ sink: options.httpAttemptSink ?? createHttpAttemptFileSink() },

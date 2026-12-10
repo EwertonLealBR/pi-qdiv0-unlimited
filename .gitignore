@@ -46,3 +46,7 @@ docs/*
 # session artifacts under `.pi/` are not (issue #70).
 .pi/*
 !.pi/skills/
+
+# QDivZero provider spill files (issue #79): oversize user messages spilled
+# before the terminal request-size error. Local-only, like the sidecars.
+.qdiv0/
