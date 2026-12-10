@@ -1,8 +1,6 @@
 # @gtrabanco/pi-qdiv0-unlimited-provider
 
-[![Version](https://img.shields.io/badge/version-1.9.1-blue)](https://github.com/gtrabanco/pi-qdiv0-provider/releases)
-
-QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
+QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
 > Español: [README.es.md](./README.es.md) — mirror of this file with the same structure.
 
@@ -13,7 +11,7 @@ QDivZero ([api.qdiv0.com](https://qdiv0.com)) provider for [pi](https://pi.dev):
 
 | Feature | What it does |
 | --- | --- |
-| **Measured catalog** | The whole QDivZero plan: the five measured `unlimited:*` models plus the plan's 12 credit-priced `subscription:*` chat models, every value traced to a live probe (2026-12-09) or https://qdiv0.com/en/docs/unlimited/ with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
+| **Measured catalog** | The whole QDivZero plan: the five measured `unlimited:*` models plus the plan's 12 credit-priced `subscription:*` chat models, every value traced to a live probe (2026-12-09) or https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
 | **Decision router** | `qdiv0/auto`: one System One classification per session (the measured decider, ~0.07 credits/decision) routes complex work to GLM 5.3 Flash and standard work to GPT‑6 Luna; file-configurable policy via `pi-qdiv0-config.json` (see below). |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
 | **Catalog scope** | Live ids outside the plan catalog (the `public:` pay-as-you-go tier, brand-new launches) are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The plan boundary is the credits endpoint's model list. |
@@ -185,5 +183,5 @@ export QDIV0_API_KEY=sk-...   # or run /login qdiv0 inside pi
 ## 🔗 Related
 
 - [README.es.md](./README.es.md) — espejo en español de este README.
-- [QDivZero unlimited docs](https://qdiv0.com/en/docs/unlimited/) — the tier this catalog measures.
+- [QDivZero unlimited docs](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk) — the tier this catalog measures.
 - [pi custom providers](https://pi.dev) — the extension host this package targets.
