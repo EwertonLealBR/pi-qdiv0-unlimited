@@ -71,3 +71,16 @@ Chronological, append-only journal of working sessions on this repository.
 - **Files:** —
 - **Summary:** Read-only log-session invocation for compaction recovery session 01a25b61. No new commits or file changes. Compaction summary already persisted to Engram. All prior work (idle guard fix, decision router) already logged.
 
+## 2026-12-11T14:40Z — main — manual
+- **Commits:** 0
+- **Files:** —
+- **Summary:** Investigated upstream path for the pi virtual-model closure bug that blocks virtual models in PI WEB (jmfederico/pi-web#549). Verified jmfederico's closing reasoning against earendil-works/pi source (commit 7b3466d / npm 1.9.1): confirmed every claim — `loader.ts` closes over the registering `ExtensionRuntime.createContext()`, `model-runtime.ts` `resolveModel()` passes only the request, and unbound bootstrap uses the `notInitialized` stub. Opened a comment on upstream issue #12770 documenting the same root cause in multi-session hosts (with a 👀 reaction on the issue body). Investigated upstream contribution policy (CONTRIBUTING.md auto-close gate, lgtm required before PR) and mapped the implementation path (runtime-provided context from resolveModel or a declared-stateless contract), noting that voidrot's owner-stack fix is independent but doesn't remove the closure.
+- **Decisions:** No PR — the repo's policy requires maintainer lgtm on an issue before opening one. Current user has no lgtm/lgtmi on the repo yet (four prior issues auto-closed/not_planned, two comments received maintainer replies but no approval keywords). Route: wait for #12770 triage review (maintainers check daily), comment "I want to implement this" if the issue is reopened, then proceed. Implementation target: modify the `registerVirtualModel` wrapper in `loader.ts` to not bind `runtime.createContext()`, and provide a runtime-level context from `ModelRuntime.resolveModel()` where the registry/auth snapshot are already available.
+- **Next:** Wait for maintainer review of the #12770 comment; do not open a PR until lgtm is received on an issue. If #12770 is reopened and the user wants to proceed, prepare a fork PR from the gtrabanco account following AGENTS.md erasable-TS rules (no enum/namespace, top-level imports only, tagged unions with `kind`).
+
+→ Next: the upstream triage cycle — wait for maintainer reply on pi#12770 before any implementation work
+  · If reopened and user wants to proceed → fork + PR from gtrabanco account
+  · If blocked → consider standalone issue on earendil-works/pi with the full fix proposal
+  · Meanwhile: no repository work required, tree is clean
+
+
