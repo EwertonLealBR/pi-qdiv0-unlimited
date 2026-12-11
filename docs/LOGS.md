@@ -84,3 +84,20 @@ Chronological, append-only journal of working sessions on this repository.
   · Meanwhile: no repository work required, tree is clean
 
 
+
+---
+
+## 2026-12-11T17:38Z — main — log-session
+
+- **Summary:** Diagnosed and reproduced a gateway 503 bug in the QDivZero provider that caused three pi-web sessions to freeze permanently (`isStreaming: true` forever, no agent_settled, abort hanging). Root cause: the QDivZero gateway returns a non-retryable 503 (HTML page, not OpenAI error) when payload exceeds ~5 MB, and the retry chain never records a terminal state, so the stream promise stays unresolved for hours.
+
+- **Decisions:**
+  - Umbral de 503 confirmado experimentalmente: 1,5–4,5 MB → 200 OK, ≥5,25 MB → 503 determinista, nunca converge con reintentos.
+  - El umbral del modelo (1M tokens ≈ 3,5–4 MB) hace imposible que un mensaje de 6 MB se procese directamente; el chunking HTTP no es la solución adecuada para logs grandes.
+  - Fix propuesto: guard de tamaño en `provider-factory.ts` que falla rápido con `RequestSizeLimitError` (no-retryable), con spillover a archivo temporal del workspace para que el agente lo procese con map-reduce (rg/lectura por rangos).
+  - El abort de pi-web está también colgado (`waitForIdle` nunca retorna) — bug secundario que se reporta independientemente.
+  - Se preparó un prompt de reporte con verificaciones y instrucciones exactas de fix (guard + test anti-freeze) para implementación por un agente fresco.
+
+- **Next:** Implementar el fix descrito en el prompt de reporte: `withRequestSizeGuard` en `provider-factory.ts`, guard de 4,5 MB + error terminal no-retryable + spillover a archivo + tests de umbral/anti-freeze. El prompt completo está guardado como nota de sesión; se puede copiar y pegar en una ventana de agente para ejecutar el fix.
+
+- **Files touched in this session:** none (investigación y reporte). Tree limpio.
