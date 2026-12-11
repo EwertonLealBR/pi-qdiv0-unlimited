@@ -23,6 +23,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | **Sidecars de evidencia** | Taps de intentos HTTP, sidecars de response-ray y cache-anomaly con compactación acotada, que alimentan `/qdiv0-debug`. |
 | **Guard de inactividad en streaming** | Un 200 del gateway que se abre y no emite ni un byte (la causa medida de las sesiones colgadas) se aborta tras una ventana de inactividad con un "timed out" reintentable en vez de colgar el turno para siempre — `QDIV0_STREAM_IDLE_TIMEOUT_MS` lo configura. |
 | **Guard de tamaño de petición** | El gateway responde a payloads sobredimensionados con una página 503 determinista que pi-ai reintenta para siempre (la segunda causa medida de sesiones colgadas). La petición serializada se mide tras sanitizar; lo que supere `QDIV0_MAX_REQUEST_BYTES` (4.5 MB por defecto) falla al instante con un error terminal, no reintentable — cero reintentos, cero I/O de red — y un mensaje de usuario sobredimensionado se vuelca íntegro a `.qdiv0/spill/` para no perder contenido. |
+| **Guard de techo de contexto** | Una petición estimada por encima del porcentaje configurado de la ventana de contexto del modelo (40% por defecto, máximo 60%, `QDIV0_COMPACT_THRESHOLD_PCT`) nunca llega a la red (la tercera causa medida de sesiones colgadas: la página 503 de capacidad del gateway sobre peticiones cerca del 40% de la ventana mantuvo el presupuesto de reintentos girando horas). El error con vocabulario de overflow dispara la recuperación compacta-y-reintenta de pi-ai — el contexto reciente se conserva íntegro, nada se recorta. La rama del clasificador para el 503 de capacidad convierte esa página en el mismo overflow cuando un estimado se cuela pasado el guard. |
 | **Header de atribución** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` en cada petición, eliminado por `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -110,6 +111,7 @@ Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier medi
 | `QDIV0_PARANOID=mask\|redacted` | envía `x-paranoid: true` + `x-paranoid-mode` en cada petición. |
 | `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | ventana de inactividad del streaming (por defecto 90000; `0` desactiva el guard). Una respuesta que se abre y se queda en silencio este tiempo se aborta con un timeout reintentable. |
 | `QDIV0_MAX_REQUEST_BYTES=<bytes>` | umbral de tamaño de petición (por defecto 4500000). Una petición serializada que lo supere falla al instante con un error terminal, no reintentable, antes de cualquier I/O de red; un mensaje de usuario sobredimensionado se vuelca a `<workspace>/.qdiv0/spill/` y se nombra en el error. |
+| `QDIV0_COMPACT_THRESHOLD_PCT=<1-60>` | porcentaje de la ventana de contexto del modelo que actúa como techo (por defecto 40, limitado a 60). Una petición estimada por encima falla al instante antes de cualquier I/O de red con un error vocabulario de overflow, de modo que pi compacta y reintenta en vez de entrar en el bucle de reintentos del 503 de capacidad — el contexto reciente se conserva, nada se recorta. |
 | `QDIV0_WEB_SEARCH=1` | añade la platform tool `{ type: "web_search" }` del gateway. |
 | `QDIV0_VECTOR_DB=<slug>` | añade la tool de recuperación de la base de datos vectorial indicada. |
 | `QDIV0_VECTOR_TOP_K=<n>` | profundidad de recuperación opcional. |
@@ -165,12 +167,13 @@ Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con 
 
 ## 🧩 Architecture
 
-- `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → captura cache-anomaly → clasificación de sobre-contexto → platform features → sanitizador estricto.
+- `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → guard de inactividad → guard de tamaño → guard de techo de contexto → captura cache-anomaly → clasificación de sobre-contexto → platform features → sanitizador estricto.
 - `src/fetch-models.ts` — parse del `/models` en vivo (`context_length`, `capabilities`), merge con ámbito de catálogo y overlay de catálogo obsoleto en tiempo de lectura (patrón issue #19).
 - `src/virtual-models.ts` — registro de ids cortos mediante modelos virtuales de pi; en un host PI WEB delega en las filas alias del proveedor (marcador `PI_WEB_SESSION`, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + headers paranoicos.
 - `src/usage.ts` — el cliente del endpoint de créditos y `/qdiv0-usage`.
-- `src/context-overflow-classifier.ts` — el rewrite 400 de sobre-capacidad → overflow de pi.
+- `src/context-overflow-classifier.ts` — el rewrite 400 de sobre-capacidad → overflow de pi, más la rama del 503 HTML de capacidad.
+- `src/context-ceiling-guard.ts` — el guard pre-envío de techo de contexto (40% por defecto, 60% máximo, `QDIV0_COMPACT_THRESHOLD_PCT`).
 - `scripts/manual-overrides.ts` + `scripts/generate-models.ts` — el build del catálogo medido.
 
 ## 📦 Installation

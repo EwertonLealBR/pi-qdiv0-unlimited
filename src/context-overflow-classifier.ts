@@ -121,6 +121,34 @@ export function isQdiv0OverContext(message: Pick<AssistantMessage, "errorMessage
 }
 
 /**
+ * The gateway's over-capacity 503: an HTML page ("503 · Service unavailable |
+ * Valendra") with no JSON error and no `error_type` in the sidecar. Measured
+ * on the 2026-12-10/11 wedged turns at ~1.35–1.38 MB payloads (≈398k estimated
+ * tokens): inside the catalog window, over the measured capacity edge.
+ */
+export const QDIV0_CAPACITY_503_SIGNAL = "Service unavailable";
+
+/**
+ * The estimate share a 503 must exceed before this classifier treats it as the
+ * capacity edge instead of a transient dip: 35% of the window — below the
+ * context-ceiling guard's default 40% so the reactive leg still catches
+ * requests whose estimate slipped under the pre-send ceiling, and far above
+ * the small transient 503s, which must stay retryable (measured: the gateway's
+ * capacity fluctuates; the wedged turns sat at ≈40% of the window).
+ */
+export const CAPACITY_503_ESTIMATE_SHARE = 0.35;
+
+/**
+ * True when a terminal error is the gateway's HTML 503 capacity page, in either
+ * surface pi-ai produces (the `formatProviderError` status prefix or the raw
+ * HTML body): a bare 503 status word plus the page's title text.
+ */
+export function isQdiv0Capacity503(message: Pick<AssistantMessage, "errorMessage"> | undefined): boolean {
+	const text = message?.errorMessage;
+	return typeof text === "string" && /\b503\b/.test(text) && text.includes(QDIV0_CAPACITY_503_SIGNAL);
+}
+
+/**
  * An estimate, or a thunk that produces it. The thunk form exists so a
  * successful turn never serializes the context: the value is only resolved on
  * a terminal branch that actually classifies (issue #64, S6).
@@ -145,10 +173,18 @@ function onceResolved(source: EstimatedInputTokens): () => number {
 }
 
 /**
- * Reclassify a terminal assistant error as a context overflow when — and only
- * when — QDivZero returned its over-capacity 400 for a request estimated to
- * exceed the model's context window. Mutates and returns the message (the same
- * object flows through the error event and `result()`).
+ * Reclassify a terminal assistant error as a context overflow when:
+ *   1. QDivZero returned its over-capacity 400 for a request estimated to
+ *      exceed the model's context window (the original branch), or
+ *   2. the gateway answered its HTTP 503 HTML capacity page for a request
+ *      estimated over the over-capacity edge — the 2026-12-10/11 measured wedge
+ *      (sessions 01a2656b/01a26223): inside the catalog window, so the request
+ *      was never compacted, and the owner's `retry.maxRetries: 200` spun the
+ *      turn for hours. The rewrite is conservative: a within-window 503 stays
+ *      retryable (the gateway's capacity fluctuates, a retry is right).
+ *
+ * Mutates and returns the message (the same object flows through the error
+ * event and `result()`).
  *
  * `estimatedInputTokens` may be a thunk (issue #64): it is resolved inside the
  * branch that needs it, so an unrelated error or a successful turn pays
@@ -172,6 +208,18 @@ export function classifyContextOverflowError<T extends AssistantMessage>(
 				`(estimated ${Math.ceil(inputTokens)} input tokens). ` +
 				`QDivZero's gateway answered HTTP 400 "${QDIV0_OVER_CONTEXT_SIGNAL}" for this over-window request, ` +
 				`so the context must be compacted before retrying.`;
+			return message;
+		}
+	}
+
+	if (hasValidWindow && isQdiv0Capacity503(message)) {
+		const inputTokens = resolveEstimate(estimatedInputTokens);
+		if (Number.isFinite(inputTokens) && inputTokens > contextWindow! * CAPACITY_503_ESTIMATE_SHARE) {
+			message.errorMessage =
+				`Requested token count exceeds the model's maximum context length of ${contextWindow!} tokens ` +
+				`(estimated ${Math.ceil(inputTokens)} input tokens — the estimate is at least half the window, ` +
+				`the zone where QDivZero's gateway answered HTTP 503 with its HTML capacity page for this request). ` +
+				`Compact the conversation and retry; blind retries at this size keep failing.`;
 			return message;
 		}
 	}

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] — fold into the single unpublished 1.9.0 release (owner order: package version unchanged)
+
+### Added
+
+- **Context-ceiling guard** — the third measured wedged-session fix (owner order 2026-12-11: "hay que aplicar el fix 2 ya", auto-compact at 40% by default, never above 60%, configurable, no useful context lost, `retry.maxRetries` untouched). Measured wedge (sessions `01a2656b`/`01a26223`, 2026-12-10/11): a long-lived session grew to ~1.35–1.38 MB payloads (≈398k estimated tokens) — inside the catalog's 1M window, so pi's auto-compaction never fired — and the gateway answered its HTTP 503 HTML capacity page; the owner's `retry.maxRetries: 200` spun pi-core's turn retry for hours (no fetches, no terminal error, `isStreaming: true`). The new `withContextCeilingGuard` wrapper rides the same `onPayload` tap as the size guard: a request whose estimate (chars/3.47, memoized per request, issue #64) exceeds the configured share of the model's context window defaults to 40% — the owner's named efficiency knee, exactly where the measured failure edge lands — throws `ContextCeilingError` before any network I/O with wording verified against pi-ai 1.9.0's `isContextOverflow` patterns (and rejected by every `isRetryableAssistantError` pattern), so pi-core skips its retryable path and runs the one compact-and-retry recovery: old turns summarized, `keepRecentTokens` recent context preserved verbatim, then the request retried. The payload passes through unchanged — the guard measures and throws, it never trims; `QDIV0_COMPACT_THRESHOLD_PCT` (default 40, clamped to [1, 60]) configures the share and invalid values fall back without disabling the protection. The sidecar response row gains `error_type: "context_ceiling"`.
+- **Capacity-503 classifier branch** — the reactive half, for requests whose estimate slipped past the ceiling guard: a terminal error carrying the gateway's HTML 503 capacity page ("503 · Service unavailable | Valendra", no JSON `error_type`) is reclassified into pi-recognizable overflow wording when the request estimate exceeds 35% of the window (`CAPACITY_503_ESTIMATE_SHARE` — below the guard's 40% default, far above the small transient 503s, which stay retryable: the gateway's capacity fluctuates and a retry is the right response there).
+
+### Changed
+
+- Provider factory wrapper chain gains the ceiling guard between the size guard and the cache-anomaly capture; README EN/ES gain the feature row, the env row and the updated chain order.
+
 ## [1.9.0] - 2026-12-10
 
 ### Added

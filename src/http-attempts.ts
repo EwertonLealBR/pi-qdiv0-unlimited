@@ -45,6 +45,7 @@ import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
 import { isRequestSizeLimitMessage } from "./request-size-guard.ts";
+import { CONTEXT_CEILING_ERROR_TYPE, isContextCeilingMessage } from "./context-ceiling-guard.ts";
 import { isObject } from "./value-utils.ts";
 import type { AssistantMessage, ProviderStreams } from "@earendil-works/pi-ai";
 
@@ -568,10 +569,18 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 					: null;
 				// A request-size-limit turn never opened a fetch, so no stream error
 				// chunk ever carried `error.type`; the terminal message is the only
-				// signal (issue #79). Every other terminal shape keeps the chunk-
-				// captured fields untouched.
+				// signal (issue #79). Same for a context-ceiling turn (2026-12-11
+				// wedge fix): the guard throws inside onPayload, before any fetch.
+				// Every other terminal shape keeps the chunk-captured fields untouched.
 				const terminalErrorType =
-					state.streamErrorType ?? (message?.stopReason === "error" && isRequestSizeLimitMessage(message.errorMessage) ? "request_size_limit" : null);
+					state.streamErrorType ??
+					(message?.stopReason === "error"
+						? isRequestSizeLimitMessage(message.errorMessage)
+							? "request_size_limit"
+							: isContextCeilingMessage(message.errorMessage)
+								? CONTEXT_CEILING_ERROR_TYPE
+							: null
+						: null);
 				const entry: HttpResponseRecord = {
 					kind: "response",
 					request_id: requestId,

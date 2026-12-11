@@ -23,6 +23,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoM
 | **Evidence sidecars** | HTTP attempt taps, response-ray and cache-anomaly sidecars with bounded compaction, feeding `/qdiv0-debug`. |
 | **Streaming idle guard** | A gateway 200 that opens and never emits a byte (the measured wedged-session cause) is aborted after an idle window with a retryable "timed out" error instead of hanging the turn forever — `QDIV0_STREAM_IDLE_TIMEOUT_MS` configures it. |
 | **Request-size guard** | QDivZero answers oversized payloads with a deterministic 503 HTML page that pi-ai retries forever (the second measured wedged-session cause). The serialized request is measured after sanitizing; anything over `QDIV0_MAX_REQUEST_BYTES` (default 4.5 MB) fails fast with a terminal, non-retryable error — zero retries, zero network I/O — and an oversized user message is spilled verbatim to `.qdiv0/spill/` so no content is lost. |
+| **Context-ceiling guard** | A request estimated over the configured share of the model's context window (default 40%, hard max 60%, `QDIV0_COMPACT_THRESHOLD_PCT`) never reaches the network (the third measured wedged-session cause: the gateway's capacity-503 HTML page on ~40%-of-window requests spun the retry budget for hours). The overflow-worded error drives pi-ai's compact-and-retry recovery — recent context is preserved verbatim, nothing in the request is trimmed. The capacity-503 classifier branch converts that page into the same overflow when an estimate slips past the guard. |
 | **Attribution header** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` on every request, removed by `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
@@ -110,6 +111,7 @@ This is the decision router's decider. It is served under the classifier type th
 | `QDIV0_PARANOID=mask\|redacted` | sends `x-paranoid: true` + `x-paranoid-mode` on every request. |
 | `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | streaming idle window (default 90000; `0` disables the guard). A response that opens and stays silent this long is aborted with a retryable timeout error. |
 | `QDIV0_MAX_REQUEST_BYTES=<bytes>` | request-size threshold (default 4500000). A serialized request over it fails fast with a terminal, non-retryable error before any network I/O; an oversized user message is spilled to `<workspace>/.qdiv0/spill/` and named in the error. |
+| `QDIV0_COMPACT_THRESHOLD_PCT=<1-60>` | context-ceiling share of the model's context window (default 40, clamped to 60). A request estimated over it fails fast before any network I/O with an overflow-worded error, so pi compacts and retries instead of entering the capacity-503 retry spin — recent context is preserved, nothing is trimmed. |
 | `QDIV0_WEB_SEARCH=1` | appends the gateway's `{ type: "web_search" }` platform tool. |
 | `QDIV0_VECTOR_DB=<slug>` | appends the vector-database retrieval tool for that database. |
 | `QDIV0_VECTOR_TOP_K=<n>` | optional retrieval depth. |
@@ -165,12 +167,13 @@ Provenance discipline: every value lives in `scripts/manual-overrides.ts` with a
 
 ## 🧩 Architecture
 
-- `src/provider-factory.ts` — the shared pi-ai provider factory. Wrapper chain (outermost → innermost): HTTP attempt tap → cache-anomaly capture → over-context classification → platform features → strict sanitizer.
+- `src/provider-factory.ts` — the shared pi-ai provider factory. Wrapper chain (outermost → innermost): HTTP attempt tap → idle guard → size guard → context-ceiling guard → cache-anomaly capture → over-context classification → platform features → strict sanitizer.
 - `src/fetch-models.ts` — live `/models` parse (`context_length`, `capabilities`), catalog-scoped merge, read-time stale-catalog overlay (issue #19 pattern).
 - `src/virtual-models.ts` — short-id registration through pi virtual models; on a PI WEB host it defers to the provider's alias rows (`PI_WEB_SESSION` marker, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + paranoid headers.
 - `src/usage.ts` — the credits endpoint client and `/qdiv0-usage`.
-- `src/context-overflow-classifier.ts` — the over-capacity 400 → pi overflow rewrite.
+- `src/context-overflow-classifier.ts` — the over-capacity 400 → pi overflow rewrite, plus the capacity-503 HTML branch.
+- `src/context-ceiling-guard.ts` — the pre-send context-ceiling guard (40% default, 60% hard max, `QDIV0_COMPACT_THRESHOLD_PCT`).
 - `scripts/manual-overrides.ts` + `scripts/generate-models.ts` — the measured catalog build.
 
 ## 📦 Installation

@@ -134,6 +134,48 @@ describe("classifyContextOverflowError", () => {
 	});
 });
 
+describe("classifyContextOverflowError — gateway capacity 503 branch", () => {
+	const CAPACITY_503_WRAPPED = "QDivZero API error (503): 503 · Service unavailable | Valendra";
+
+	function capacity503Message(overrides: Partial<AssistantMessage> = {}): AssistantMessage {
+		return errorMessage({ errorMessage: CAPACITY_503_WRAPPED, ...overrides });
+	}
+
+	test("reclassifies the measured wedge: 503 HTML at an estimate near half the window", () => {
+		// The 2026-12-10/11 wedged turns: ≈398k estimated tokens on the 1M window.
+		const message = capacity503Message();
+		const estimate = 398_000;
+		const result = classifyContextOverflowError(message, { contextWindow: 1_000_000 }, estimate);
+		expect(result).toBe(message);
+		expect(isContextOverflow(message, 1_000_000)).toBe(true);
+		// Not retryable: pi must compact, not spin its retry budget.
+		expect((message.errorMessage ?? "").includes(CAPACITY_503_WRAPPED)).toBe(false);
+		expect(message.errorMessage).toContain("503");
+	});
+
+	test("leaves a within-window 503 untouched — transient capacity is retried, never compacted", () => {
+		// A small request that hits a transient capacity 503 must stay retryable.
+		const message = capacity503Message();
+		const before = message.errorMessage;
+		classifyContextOverflowError(message, { contextWindow: 1_000_000 }, 10_000);
+		expect(message.errorMessage).toBe(before);
+	});
+
+	test("leaves a 503 without a valid window untouched — never guesses metadata", () => {
+		const message = capacity503Message();
+		const before = message.errorMessage;
+		classifyContextOverflowError(message, undefined, 398_000);
+		expect(message.errorMessage).toBe(before);
+	});
+
+	test("keeps non-503 errors through the same path untouched", () => {
+		const message = errorMessage({ errorMessage: "HTTP 502 bad gateway" });
+		const before = message.errorMessage;
+		classifyContextOverflowError(message, { contextWindow: 1_000_000 }, 398_000);
+		expect(message.errorMessage).toBe(before);
+	});
+});
+
 describe("classifyStreamContextOverflow / withContextOverflowClassification", () => {
 	test("the structural wrapper preserves the api surface and only names classification for stream calls", () => {
 		const calls: string[] = [];

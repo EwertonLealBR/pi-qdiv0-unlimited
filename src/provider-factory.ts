@@ -42,6 +42,7 @@ import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays
 import { createHttpAttemptFileSink, withHttpAttemptCapture, type HttpAttemptSink } from "./http-attempts.ts";
 import { withStreamIdleGuard } from "./stream-idle-guard.ts";
 import { withRequestSizeGuard } from "./request-size-guard.ts";
+import { withContextCeilingGuard } from "./context-ceiling-guard.ts";
 import { withQdiv0PlatformFeatures } from "./platform-features.ts";
 import {
 	baselineClassifierModels,
@@ -413,11 +414,19 @@ export async function createQdiv0CompatibleProvider(
 			//   request exceeds the gateway's payload limit. It sits OUTSIDE the
 			//   platform features so the measurement covers their tool extensions,
 			//   and inside the attempt tap so a size-limit turn is attributable.
+			// - Context-ceiling guard (2026-12-11 wedge fix): the third measured
+			//   wedged-session cause. A request estimated over the configured share
+			//   of the model's context window (default 40%, hard max 60%) never
+			//   reaches the network — its overflow-worded error drives pi's own
+			//   compact-and-retry recovery instead of the capacity-503 retry spin.
+			//   It sits OUTSIDE the size guard (a smaller threshold, same lazy
+			//   chain) and INSIDE the attempt tap so a ceiling turn is attributable.
 			// - Cache-anomaly evidence capture (issue #35): id/created/ray observation
 			//   and the response-ray sidecar.
 			// - Context-overflow classifier: rewrites QDivZero's over-capacity 400
 			//   ("GPU selection or capacity is unavailable.") into a pi-recognizable
-			//   overflow when the request was over the model's window.
+			//   overflow when the request was over the model's window, and the
+			//   capacity-503 HTML page when the estimate is over the measured edge.
 			// - Platform features: appends the env-gated QDivZero platform tools
 			//   (web search / vector database) and paranoid-mode headers. It sits
 			//   INSIDE the sanitizer on purpose: the strict pass sees the base
@@ -426,14 +435,16 @@ export async function createQdiv0CompatibleProvider(
 			api: withHttpAttemptCapture(
 				withStreamIdleGuard(
 					withRequestSizeGuard(
-						withCacheAnomalyCapture(
-							withContextOverflowClassification(
-								withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+						withContextCeilingGuard(
+							withCacheAnomalyCapture(
+								withContextOverflowClassification(
+									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+								),
+								{
+									sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
+									raySink: options.responseRaySink ?? createResponseRayFileSink(),
+								},
 							),
-							{
-								sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
-								raySink: options.responseRaySink ?? createResponseRayFileSink(),
-							},
 						),
 						{ spillDir: options.spillDir },
 					),

@@ -56,3 +56,15 @@ Measured facts recorded (2026-12-09 probes, session 01a25b61):
   from the host-resolved package root to `api/typesafe-system-one.lazy.js`
   is the loader path (the llama extension imports the bare subpath, which
   this package's pi-ai import rule forbids).
+
+## Context-ceiling guard ( wedged session fix 2, 2026-12-11)
+
+Owner order 2026-12-11: "Hay que aplicar el fix 2 ya pero no cambies la
+versión del package.json" — keep `retry.maxRetries` untouched (pi must always
+continue after an error), auto-compact at 40% of the model's context window by
+default (never above 60%, configurable), and never lose useful context.
+
+```text
+path-protection-records@1
+kind | paths | phase | date | authority | justification
+justification | test/context-ceiling-guard.test.ts | P1 | 2026-12-11 | execute-phase | New RED-first acceptance corpus for the context-ceiling guard (the third measured wedged-session cause: over-capacity 503 HTML on ~398k estimated tokens inside the catalog's 1M window, spinning pi-core's 200× turn retry for hours). Coverage: constants (40% default, 60% hard max), threshold parsing/resolution (option > env > default, clamp), window-relative ceiling tokens, overflow wording verified against pi-ai 1.9.0 isContextOverflow/isRetryableAssistantError, zero-fetch fail-fast above the ceiling, measured-303k passthrough, per-model window behaviour, never-mutates-payload. Written before any src/ change; no existing assertion touched.

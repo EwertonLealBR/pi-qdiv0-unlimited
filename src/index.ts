@@ -157,6 +157,20 @@ export {
 	spillOversizeUserMessage,
 	withRequestSizeGuard,
 } from "./request-size-guard.ts";
+export {
+	CONTEXT_CEILING_ERROR_TYPE,
+	ContextCeilingError,
+	DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT,
+	MAX_QDIV0_COMPACT_THRESHOLD_PCT,
+	QDIV0_COMPACT_THRESHOLD_PCT_ENV,
+	contextCeilingGuardErrorMessage,
+	contextCeilingTokens,
+	isContextCeilingMessage,
+	parseCompactThresholdPct,
+	resolveCompactThresholdPct,
+	withContextCeilingGuard,
+	type ContextCeilingGuardOptions,
+} from "./context-ceiling-guard.ts";
 export { PROVIDERS, QDIV0_PROVIDER } from "./providers.ts";
 export { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels, qdiv0AliasModels, aliasIdOf } from "./virtual-models.ts";
 export {

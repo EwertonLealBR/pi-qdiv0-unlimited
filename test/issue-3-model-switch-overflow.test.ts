@@ -263,21 +263,24 @@ describe("issue #3 — an over-window replay must not wedge the session on QDivZ
 		expect((final.content ?? []).map((block) => block.text).join("")).toContain("done");
 	});
 
-	test("a genuinely over-window request pi-ai cannot shrink still gets the opaque 400 reclassified as a context overflow", async () => {
+	test("a genuinely over-window request pi-ai cannot shrink fails fast as a context overflow before any network I/O", async () => {
 		// Oversized USER content (~2.5x qwen3.6's window) — pi-ai never drops user
-		// text, so the request really goes out over the window and the gateway
-		// answers QDivZero's opaque generic 400. The provider's own re-check (layer 2,
-		// `src/context-overflow-classifier.ts`) must surface it as a recognizable
-		// context overflow so pi can compact and retry instead of wedging.
+		// text. Since the 2026-12-11 context-ceiling guard (the measured wedge fix),
+		// the request never ships at all: the guard's estimate is far over the
+		// ceiling share of the window, so the turn fails fast with zero gateway
+		// reach and the overflow wording pi compacts on (compact-and-retry keeps
+		// recent context verbatim — no useful context is lost). The opaque-400
+		// reclassification branch for requests that DO ship keeps its unit corpus
+		// in test/context-overflow-classifier.test.ts.
 		const messages = overWindowUserSession(1_200_000);
 		const gateway = createGateway(TARGET);
 		const { final } = await runTurn(messages as never, gateway);
 
-		expect(gateway.lastBodyChars() / CHARS_PER_TOKEN).toBeGreaterThan(TARGET.contextWindow);
+		// Never reached the gateway — the wedge prevention IS the contract now.
+		expect(gateway.lastBodyChars()).toBe(0);
 		expect(final.stopReason).toBe("error");
-		expect(final.errorMessage ?? "").toContain(GENERIC_QDIV0_400);
 
-		// The decisive contract: pi must be able to recognize this as a context
+		// The decisive contract is unchanged: pi must recognize this as a context
 		// overflow so auto-compaction can rescue the session.
 		expect(isContextOverflow(final as never, TARGET.contextWindow)).toBe(true);
 	});
