@@ -5,7 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased] — fold into the single unpublished 1.9.0 release (owner order: package version unchanged)
+## [Unreleased] — fold into the single unpublished 1.10.0 release (owner order: package version unchanged)
+
+### Changed
+
+- **pi SDK baseline 1.9.0 → 1.10.0**: `devDependencies` 1.10.0, package version **1.10.0** aligned to the pi 1.10 minor line, peer range unchanged (`^1.4.0`). **No `src/` and no `scripts/` change**: the pi-ai 1.9.0→1.10.0 tarball diff (measured 2026-12-12) shows `utils/retry.js`, `utils/overflow.js`, `utils/transcript.js` and `api/openai-completions.js` byte-identical — the QDivZero retry and overflow invariants cannot drift; what moved is Anthropic-only (`claudeCodeToolNames` plumbing in `api/anthropic-messages.js`) and provider data JSON refreshes (azure, openai, qwen-token-plan*, …) that do not touch this gateway. pi-coding-agent 1.10.0's one breaking change — codemode `reachesTools` returning no tools in favor of `pi.registerPendingNamespace()` — does not apply: this package registers no tools from a `tool_call` handler and never calls `reachesTools`. `test/pi-ai-1-10-0-contract.test.ts` pins the new baseline; the 1.8.0 and 1.9.0 exact version pins became floor checks.
 
 ### Added
 

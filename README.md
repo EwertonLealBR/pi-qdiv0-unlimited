@@ -4,7 +4,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoM
 
 > Español: [README.es.md](./README.es.md) — mirror of this file with the same structure.
 
-- **Peer range:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verified against pi 1.9.0).
+- **Peer range:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verified against pi 1.10.0).
 - **Auth:** `QDIV0_API_KEY` or `/login qdiv0` (pi's stored credential wins).
 
 ## ✨ Features

@@ -4,7 +4,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 
 > English: [README.md](./README.md) — mirror of this file with the same structure.
 
-- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.9.0).
+- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.10.0).
 - **Auth:** `QDIV0_API_KEY` o `/login qdiv0` (la credencial almacenada de pi gana).
 
 ## ✨ Features
