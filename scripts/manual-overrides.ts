@@ -435,23 +435,24 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " + PLAN_CREDIT_COST_NOTE,
 	},
 
-	// Clef 2 — DOC-DECLARED, not yet measured (probe permission pending):
-	// every value cites QDivZero's own publication. The thinking-level and
-	// ladder vocabulary stays empty: a decision model never receives
-	// chat/completions parameters (same posture as clef-flash).
+	// Clef 2 — MEASURED 2026-12-12 against the live gateway (probe scripts in
+	// /tmp/qdiv0-probe-1212): the System One protocol answers 200 with the same
+	// shapes clef-flash measured on 2026-12-09. The thinking-level and ladder
+	// vocabulary stays empty: a decision model never receives chat/completions
+	// parameters (same posture as clef-flash).
 	"public:clef-2": {
 		name: "Clef 2 (decision)",
 		reasoning: false,
 		input: ["text", "image"],
-		contextWindow: 16_384,
-		maxTokens: 16_384,
+		contextWindow: 65_536,
+		maxTokens: 65_536,
 		type: "classifier",
 		note:
-			"DOC-DECLARED 2026-12-12 (launch post https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/ and pricing https://qdiv0.com/es/pricing/), NOT yet measured live — probe permission pending, tracked in the upstream tools request issue. " +
-			"Clef 2 answers choice/bool/score questions over POST /v1/systemone (same protocol the measured clef-flash answered 200 on, 2026-12-09): decision+vision per the pricing page ('Decisiones con texto e imágenes; el coste se mide en tokens de entrada'). " +
-			"contextWindow 16384 is a conservative PIN mirroring the measured clef-flash window, not a confirmed figure for clef-2 — the runtime applies the endpoint's context_length the day the live row reports one. " +
-			"Tier public (pay-as-you-go, outside the plan's credits model list): DOC-priced 220.8 credits per Mtok of input (https://qdiv0.com/es/pricing/, 2026-12-12); catalog cost stays 0 because pi's estimate is USD, not credits — the credit rate renders through /qdiv0-usage. " +
-			"Preferred qdiv0/auto decider with the plan's clef-flash as the credit-free fallback (DECIDER_MODEL_CANDIDATES, src/decision-router.ts). " +
+			"MEASURED 2026-12-12 against the live gateway with the maintainer's key (probe scripts in /tmp/qdiv0-probe-1212): POST /v1/systemone with the native System One protocol answered 200 on choice and bool questions — choice answers carry confidence + probabilities, bool answers ride wire type 'noul' with the probability in the 'noul' field, usage carries input/output tokens (146–163 input, 0 output on the probes); an empty body answers 400 'invalid decision request' without billing. " +
+			"contextWindow 65536 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), measured 2026-12-12. maxTokens 65536 mirrors the context window: no max-token ceiling applies to a decision model (the protocol is POST /v1/systemone, not chat/completions). " +
+			"Tier public (pay-as-you-go): the live GET /v1/billing/subscriptions/credits (2026-12-12) ALSO carries subscription:cloudflare/clef-2 at input 220.8 / output 0 per Mtok; the public id's own credit spend MEASURED at ~246.6 credits per Mtok of input (0.036 credits for a 146-token decision) — above the pricing page's 220.8, so the measurement wins; catalog cost stays 0 because pi's estimate is USD, not credits — the credit rate renders through /qdiv0-usage. " +
+			"Vision declared from the live row's 'vision' capability; no image probe was run against this id (images stay opt-in through the router, which sends none). " +
+			"Preferred qdiv0/auto decider with the plan's clef-flash as the execution-priced fallback (DECIDER_MODEL_CANDIDATES, src/decision-router.ts). " +
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model.",
 	},
 

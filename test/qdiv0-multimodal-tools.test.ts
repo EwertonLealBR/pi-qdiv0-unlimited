@@ -114,7 +114,8 @@ describe("image/video tool request wiring (injected fetch)", () => {
 			expect(parsed.model).toBe("public:h3-image");
 			expect(result.content[0]!).toBeDefined();
 			expect(parsed.prompt).toBe("a red square");
-			expect(result.content[0]!.text).toMatch(/Image saved: .* \(16 bytes\)/);
+			// MEASURED 2026-12-12: the endpoint answers JPEG; the tool saves .jpg.
+			expect(result.content[0]!.text).toMatch(/Image saved: .*\.jpg \(16 bytes\)/);
 		} finally {
 			(globalThis as { fetch: typeof fetch }).fetch = originalFetch;
 		}
@@ -135,19 +136,33 @@ describe("image/video tool request wiring (injected fetch)", () => {
 		}
 	});
 
-	test("generate_video returns an error result when only a job id comes back and polling finds nothing", async () => {
+	test("generate_video saves the measured MP4-bytes response (content-type video/mp4, no JSON envelope)", async () => {
+		process.env.QDIV0_API_KEY = previousEnv.QDIV0_API_KEY ?? "test-key";
+		const originalFetch = globalThis.fetch;
+		try {
+			// MEASURED 2026-12-12: the endpoint answers the bytes directly.
+			(globalThis as { fetch: typeof fetch }).fetch = (async () =>
+				new Response(Buffer.from([0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70]), {
+					status: 200,
+					headers: { "content-type": "video/mp4" },
+				})) as unknown as typeof fetch;
+			const result = await callTool("qdiv0_generate_video", { prompt: "a cat", seconds: 4 });
+			expect(result.isError).toBeFalsy();
+			expect(result.content[0]!.text).toMatch(/Video saved: .* \(8 bytes\)/);
+		} finally {
+			(globalThis as { fetch: typeof fetch }).fetch = originalFetch;
+		}
+	});
+
+	test("generate_video surfaces the gateway error status on a non-2xx", async () => {
 		process.env.QDIV0_API_KEY = previousEnv.QDIV0_API_KEY ?? "test-key";
 		const originalFetch = globalThis.fetch;
 		try {
 			(globalThis as { fetch: typeof fetch }).fetch = (async () =>
-				new Response(JSON.stringify({ id: "job-123", status: "queued" }), { status: 200 })) as unknown as typeof fetch;
-			// 1 ms poll interval keeps the fallback test fast; abort ends it.
-			process.env.QDIV0_VIDEO_POLL_MS = "1";
-			const controller = new AbortController();
-			setTimeout(() => controller.abort(), 50);
-			const result = await callTool("qdiv0_generate_video", { prompt: "a cat", seconds: 4 }, controller.signal);
+				new Response("GPU selection or capacity is unavailable.", { status: 400 })) as unknown as typeof fetch;
+			const result = await callTool("qdiv0_generate_video", { prompt: "x", seconds: 4 });
 			expect(result.isError).toBe(true);
-			expect(result.content[0]!.text).toContain("did not produce a URL");
+			expect(result.content[0]!.text).toContain("HTTP 400");
 		} finally {
 			(globalThis as { fetch: typeof fetch }).fetch = originalFetch;
 		}

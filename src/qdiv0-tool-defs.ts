@@ -28,8 +28,8 @@ import {
 	capText,
 	fetchImageBytes,
 	firstImageFrom,
-	firstVideoUrl,
 	readLocalFile,
+	qdiv0Bytes,
 	qdiv0Json,
 	writeOutputBytes,
 } from "./qdiv0-tools.ts";
@@ -127,7 +127,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			name: "qdiv0_generate_image",
 			label: "QDivZero Image Generation",
 			description:
-				"Generate an image from a text prompt with H3 Image (QDivZero POST /v1/images/generations). Writes the image under QDIV0_OUTPUT_DIR (default ~/qdiv0-output) and returns the saved path and size. Costs 20–80 AI Credits depending on output area — call only when the user asks for an image.",
+				"Generate an image from a text prompt with H3 Image (QDivZero POST /v1/images/generations). Writes the image under QDIV0_OUTPUT_DIR (default ~/qdiv0-output) and returns the saved path and size. Measured 2026-12-12: 22.275 credits at 746k px (the pricing page tiers start at 20.047 for <=1,048,576 px) — call only when the user asks for an image.",
 			parameters: GENERATE_IMAGE_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
@@ -139,7 +139,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 					const image = firstImageFrom(payload);
 					if (!image) return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
 					const bytes = image.remoteUrl ? await fetchImageBytes(image.remoteUrl, signal) : image.bytes;
-					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-image", "png", bytes);
+					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-image", "jpg", bytes);
 					return wrapResult({ content: [{ type: "text", text: `Image saved: ${saved.path} (${saved.bytes} bytes)` }] });
 				} catch (error) {
 					return errorResult(error);
@@ -150,7 +150,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			name: "qdiv0_edit_image",
 			label: "QDivZero Image Edit",
 			description:
-				"Edit an existing image with H3 Image (QDivZero POST /v1/images/edits). The source file must be an absolute path (png/jpg/webp) inside this session's working directory. Writes the edited image under QDIV0_OUTPUT_DIR and returns the saved path. Costs 24–81 AI Credits depending on area — call only when the user asks for an edit.",
+				"Edit an existing image with H3 Image (QDivZero POST /v1/images/edits). The source file must be an absolute path (png/jpg/webp) inside this session's working directory. Writes the edited image under QDIV0_OUTPUT_DIR and returns the saved path. Measured 2026-12-12: 74.746 credits at 746k px (far above the pricing page tier's 24.417) — call only when the user asks for an edit.",
 			parameters: EDIT_IMAGE_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
@@ -168,7 +168,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 					const image = firstImageFrom(payload);
 					if (!image) return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
 					const outBytes = image.remoteUrl ? await fetchImageBytes(image.remoteUrl, signal) : image.bytes;
-					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-edit", "png", outBytes);
+					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-edit", "jpg", outBytes);
 					return wrapResult({ content: [{ type: "text", text: `Edited image saved: ${saved.path} (${saved.bytes} bytes)` }] });
 				} catch (error) {
 					return errorResult(error);
@@ -179,7 +179,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			name: "qdiv0_generate_video",
 			label: "QDivZero Video Generation",
 			description:
-				"Generate a short video clip with H3 Lite (QDivZero POST /v1/videos), 4–15 seconds at 480p or 768p. Downloads the clip under QDIV0_OUTPUT_DIR and returns the saved path. Costs 11.5 credits/s (480p) or 18.4 credits/s (768p) — call only when the user explicitly asks for a video.",
+				"Generate a short video clip with H3 Lite (QDivZero POST /v1/videos), 4–15 seconds at 480p or 768p. Downloads the clip under QDIV0_OUTPUT_DIR and returns the saved path. Measured 2026-12-12: a 4 s 480p clip costs 63.889 credits (≈ 15.97/s, above the page's 11.5/s) — call only when the user explicitly asks for a video.",
 			parameters: GENERATE_VIDEO_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
@@ -195,22 +195,15 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 						const frame = readLocalFile(params.firstFrame, 50 * 1024 * 1024);
 						body.first_frame = Buffer.from(frame).toString("base64");
 					}
-					const payload = await qdiv0Json({ path: "/videos", body, signal });
-					let videoUrl = firstVideoUrl(payload);
-					if (!videoUrl && params.wait !== false) {
-						const job = payload as Record<string, unknown> | undefined;
-						const jobId = typeof job?.id === "string" ? job.id : undefined;
-						if (!jobId) return errorResult(`the response carried neither a video URL nor a job id: ${JSON.stringify(payload).slice(0, 200)}`);
-							const intervalMs = Number.parseInt(process.env.QDIV0_VIDEO_POLL_MS ?? "", 10);
-							const pollInterval = Number.isFinite(intervalMs) && intervalMs > 0 ? intervalMs : 5000;
-						for (let attempt = 0; attempt < 60 && !videoUrl && !signal?.aborted; attempt++) {
-							await new Promise((resolvePromise) => setTimeout(resolvePromise, pollInterval));
-							const status = await qdiv0Json({ path: `/videos/${encodeURIComponent(jobId)}`, method: "GET", signal });
-							videoUrl = firstVideoUrl(status);
-						}
+					// MEASURED 2026-12-12: the endpoint answers the MP4 bytes directly
+					// (content-type: video/mp4) — no JSON envelope, no job id.
+					let bytes: Uint8Array;
+					try {
+						bytes = await qdiv0Bytes({ path: "/videos", body, signal });
+					} catch (videoError) {
+						return errorResult(videoError);
 					}
-					if (!videoUrl) return errorResult("the video job did not produce a URL within the polling window");
-					const bytes = await fetchImageBytes(videoUrl, signal);
+					if (bytes.byteLength === 0) return errorResult("the video response was empty");
 					const saved = writeOutputBytes("qdiv0-video", "mp4", bytes);
 					return wrapResult({ content: [{ type: "text", text: `Video saved: ${saved.path} (${saved.bytes} bytes)` }] });
 				} catch (error) {

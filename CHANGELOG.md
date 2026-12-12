@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.2] - 2026-12-12
+
+### Changed
+
+- **Live probe battery run (owner-authorized 2026-12-12, 513.6 of 15,000 credits)** — measurement wins over the docs, applied to the tools and the catalog:
+  - `public:clef-2` System One parity CONFIRMED (choice → confidence + probabilities, bool → wire `noul`; usage tokens; 400 validation unbilled); context window 65536 from the live row (`context_length`); measured rate ≈ 246.6 credits/Mtok of input, above the page's 220.8. Catalog row regenerated with the measured values; the credits list also carries `subscription:cloudflare/clef-2` (220.8/0) — catalog cost stays 0 (pi estimates USD, not credits).
+  - `public:h3-image`: OpenAI-shaped `{ data: [{ b64_json }] }` (JPEG bytes even though `size` 864x864); measured **22.275 credits** per generation and **74.746** per edit at 746,496 px — well above the pricing page's tier rates (20.047 / 24.417). Size floor measured: 400 below 655,360 px. Image outputs save as `.jpg`.
+  - `public:h3-lite`: the video endpoint answers the **MP4 bytes directly** (content-type: video/mp4, no JSON envelope, no job id) — the tool reads bytes now and the async-poll path was removed; a 4 s 480p clip measured **63.889 credits** (≈ 15.97/s vs the documented 11.5/s).
+  - Rename of the package/repo to **pi-qdiv0-unlimited** (the `@gtrabanco` npm scope was dropped; GitHub repo renamed; every reference updated).
+
 ## [1.10.1] - 2026-12-12
 
 ### Added

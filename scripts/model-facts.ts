@@ -422,9 +422,10 @@ export const MODEL_FACTS: ModelFactsDeclarations = {
 			structuredOutput: "none",
 		},
 	},
-	// Clef 2: DOC-DECLARED 2026-12-12 (launch post + pricing), probe pending —
-	// no positive chat-protocol claim. Billing per input tokens on the public
-	// tier per the pricing page (220.8 credits/Mtok), not execution-priced.
+	// Clef 2: MEASURED 2026-12-12 against the live gateway (probe scripts in
+	// /tmp/qdiv0-probe-1212): System One parity with clef-flash measured;
+	// billing per input token on the public tier, the measured spend implies
+	// ~246.6 credits/Mtok (above the pricing page's 220.8 — measurement wins).
 	"public:clef-2": {
 		toolCalling: "unmeasured",
 		maxTokensSemantics: "unmeasured",

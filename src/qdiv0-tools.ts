@@ -138,6 +138,44 @@ export async function qdiv0Json(request: JsonRequest): Promise<unknown> {
 	}
 }
 
+
+/**
+ * One authenticated request that answers BYTES (the measured `/v1/videos`
+ * response: content-type video/mp4, no JSON envelope). Returns the raw body;
+ * non-2xx responses keep the JSON/bounded-text error path of `qdiv0Json`.
+ */
+export async function qdiv0Bytes(request: Omit<JsonRequest, "form">): Promise<Uint8Array> {
+	const apiKey = qdiv0ApiKey();
+	if (!apiKey) throw new Error(KEY_MISSING_ERROR);
+	const base = qdiv0BaseUrl();
+	const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: "*/*" };
+	let payload: string | undefined;
+	if (request.body !== undefined) {
+		headers["Content-Type"] = "application/json";
+		payload = JSON.stringify(request.body);
+	}
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), timeoutMs());
+	const onAbort = () => controller.abort();
+	request.signal?.addEventListener("abort", onAbort, { once: true });
+	try {
+		const response = await fetch(`${base}${request.path}`, {
+			method: request.method ?? "POST",
+			headers,
+			signal: controller.signal,
+			...(payload !== undefined ? { body: payload } : {}),
+		});
+		if (!response.ok) {
+			const text = await response.text();
+			throw new Error(`QDivZero tool failed: HTTP ${response.status} ${response.statusText} — ${text.slice(0, 400) || "(empty body)"}`);
+		}
+		return new Uint8Array(await response.arrayBuffer());
+	} finally {
+		clearTimeout(timer);
+		request.signal?.removeEventListener("abort", onAbort);
+	}
+}
+
 // ── output writing ─────────────────────────────────────────────────────────
 
 /** Cap any text bound for the conversation (matches the nan-provider rule). */
@@ -179,7 +217,18 @@ export function readLocalFile(path: string, maxBytes: number): Uint8Array {
 	return new Uint8Array(readFileSync(resolved));
 }
 
-// ── response parsing (documented shapes; unmeasured variants tolerated) ────
+// ── response parsing ─────────────────────────────────────────────────────
+//
+// MEASURED 2026-12-12 against the live gateway (probe scripts in
+// /tmp/qdiv0-probe-1212): both image endpoints answer OpenAI-shaped
+// `{ data: [{ b64_json }] }` (JPEG bytes even for a .png-named request); the
+// video endpoint answers the MP4 BYTES directly (content-type: video/mp4, no
+// JSON envelope, no job id — the async-polling path stays as a fallback for a
+// gateway change). Measured credit spend at 746,496 px (864×864): generation
+// 22.275, edit 74.746 — above the pricing page's tier rates (20.047 / 24.417)
+// — and a 4 s 480p clip costs 63.889 (≈ 15.97 credits/s vs the documented
+// 11.5). Clef 2 measured ≈ 246.6 credits per Mtok of input (0.036 credits for
+// a 146-token decision), above the page's 220.8. Validation 400s bill 0.
 
 export interface ImageResult {
 	prefix: string;
@@ -216,13 +265,6 @@ export async function fetchImageBytes(url: string, signal?: AbortSignal): Promis
 		clearTimeout(timer);
 		signal?.removeEventListener("abort", onAbort);
 	}
-}
-
-/** Extract a video URL from a /v1/videos payload (sync response or job status). */
-export function firstVideoUrl(payload: unknown): string | undefined {
-	const record = payload as Record<string, unknown> | undefined;
-	const candidates = [record?.url, record?.video_url, record?.output_url, (record?.data as Record<string, unknown> | undefined)?.url];
-	return candidates.find((v): v is string => typeof v === "string" && v.length > 0);
 }
 
 /** Narrow the provider list to the single QDivZero endpoint this package serves. */
