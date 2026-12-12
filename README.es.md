@@ -65,9 +65,10 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 
 | id | contexto | input | api | facturación |
 | --- | --- | --- | --- | --- |
+| `public:clef-2` | 16,384 (fijado; prueba pendiente) | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`) | por token de entrada — 220,8 créditos/Mtok (página de precios, 2026-12-12) |
 | `subscription:cloudflare/clef-flash` | 16,384 | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`, medido 2026-12-09) | por tiempo de ejecución (`execution_priced: true`, 0/0 por Mtok; el plan dimensiona ~225,000 decisiones/mes ≈ 0,07 créditos por decisión de 150 ms) |
 
-Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversa, nunca es seleccionable en `/model`, y los scripts de codemode lo alcanzan con `models.getAvailableOfType("classifier")`.
+Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 está declarado por documentación (post de lanzamiento + precios, los valores citan sus fuentes; aún sin prueba en vivo).
 
 ### Short ids (modelos virtuales)
 
@@ -117,6 +118,10 @@ Es el decisor del enrutador de decisiones. Se sirve bajo el tipo classifier medi
 | `QDIV0_VECTOR_TOP_K=<n>` | profundidad de recuperación opcional. |
 | `QDIV0_VECTOR_ALLOW_WRITE=1` | deja que el modelo escriba en la base vectorial. |
 | `QDIV0_VECTOR_DESCRIPTION=<texto>` | pista opcional de descripción de la tool. |
+| `QDIV0_OUTPUT_DIR=<dir>` | dónde escriben las tools de imagen/vídeo (por defecto `~/qdiv0-output`). |
+| `QDIV0_TIMEOUT_MS=<ms>` | timeout por petición de las tools multimodales (por defecto 300000). |
+| `QDIV0_BASE_URL=<url>` | base URL de las tools multimodales (https obligatorio fuera de loopback). |
+| `QDIV0_VIDEO_POLL_MS=<ms>` | intervalo de sondeo de los trabajos de vídeo (por defecto 5000; máx. 60 intentos). |
 
 ### Platform tools y modo paranoico
 

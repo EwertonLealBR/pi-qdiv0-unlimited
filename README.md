@@ -12,7 +12,8 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoM
 | Feature | What it does |
 | --- | --- |
 | **Measured catalog** | The whole QDivZero plan: the five measured `unlimited:*` models plus the plan's 12 credit-priced `subscription:*` chat models, every value traced to a live probe (2026-12-09) or https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk with its date — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
-| **Decision router** | `qdiv0/auto`: one System One classification per session (the measured decider, ~0.07 credits/decision) routes complex work to GLM 5.3 Flash and standard work to GPT‑6 Luna; file-configurable policy via `pi-qdiv0-config.json` (see below). |
+| **Decision router** | `qdiv0/auto`: one System One classification per session routes complex work to GLM 5.3 Flash and standard work to GPT‑6 Luna; file-configurable policy via `pi-qdiv0-config.json` (see below). The preferred decider is `public:clef-2` (Clef 2, launched 2026-12-12); the plan's `subscription:cloudflare/clef-flash` (~0.07 credits/decision) answers when clef-2 is not available. |
+| **Native multimodal tools** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image, 20–80 credits/image), `qdiv0_generate_video` (H3 Lite, 11.5–18.4 credits/s) and `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV staged as the gateway's chat `file` part; 10 files / 50 MiB per request, 4 MiB extracted-Markdown cap). The spend tools are deferred (discoverable, never in the system prompt); document staging is direct. |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
 | **Catalog scope** | Live ids outside the plan catalog (the `public:` pay-as-you-go tier, brand-new launches) are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The plan boundary is the credits endpoint's model list. |
 | **Short ids via virtual models** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … route 1:1 to the physical `unlimited:*` ids (pi ≥ 0.99); the wire keeps the gateway id. |
@@ -65,9 +66,10 @@ Measured notes: the OpenAI family never emitted `reasoning_content` in the probe
 
 | id | context | input | api | billed |
 | --- | --- | --- | --- | --- |
+| `public:clef-2` | 16,384 (pinned; probe pending) | text + image | `typesafe-system-one` (POST `/v1/systemone`) | per input token — 220.8 credits/Mtok (pricing page, 2026-12-12) |
 | `subscription:cloudflare/clef-flash` | 16,384 | text + image | `typesafe-system-one` (POST `/v1/systemone`, measured 2026-12-09) | per execution time (`execution_priced: true`, 0/0 per Mtok; the plan sizes ~225,000 decisions/month ≈ 0.07 credits per 150 ms decision) |
 
-This is the decision router's decider. It is served under the classifier type through the provider's pi-ai `classify` implementation — it does not chat, is never selectable in `/model`, and codemode scripts reach it via `models.getAvailableOfType("classifier")`.
+These are the decision router's deciders: `public:clef-2` (Clef 2, launched 2026-12-12) is preferred, and the plan's `clef-flash` answers whenever clef-2 is not registered/configured — `DECIDER_MODEL_CANDIDATES` in `src/decision-router.ts`. Pin either id through `router.decider.model`. They are served under the classifier type through the provider's pi-ai `classify` implementation — they do not chat, are never selectable in `/model`, and codemode scripts reach them via `models.getAvailableOfType("classifier")`. Clef 2 is doc-declared (launch post + pricing, values cite their sources, not yet probed live).
 
 ### Short ids (virtual models)
 
@@ -112,11 +114,16 @@ This is the decision router's decider. It is served under the classifier type th
 | `QDIV0_STREAM_IDLE_TIMEOUT_MS=<ms>` | streaming idle window (default 90000; `0` disables the guard). A response that opens and stays silent this long is aborted with a retryable timeout error. |
 | `QDIV0_MAX_REQUEST_BYTES=<bytes>` | request-size threshold (default 4500000). A serialized request over it fails fast with a terminal, non-retryable error before any network I/O; an oversized user message is spilled to `<workspace>/.qdiv0/spill/` and named in the error. |
 | `QDIV0_COMPACT_THRESHOLD_PCT=<1-60>` | context-ceiling share of the model's context window (default 40, clamped to 60). A request estimated over it fails fast before any network I/O with an overflow-worded error, so pi compacts and retries instead of entering the capacity-503 retry spin — recent context is preserved, nothing is trimmed. |
+| `QDIV0_IMAGE_GENERATION=1` | appends the gateway's `{ type: "image_generation" }` platform tool (H3 Image, launched 2026-12-12) — the model generates/edits images inside the conversation. |
 | `QDIV0_WEB_SEARCH=1` | appends the gateway's `{ type: "web_search" }` platform tool. |
 | `QDIV0_VECTOR_DB=<slug>` | appends the vector-database retrieval tool for that database. |
 | `QDIV0_VECTOR_TOP_K=<n>` | optional retrieval depth. |
 | `QDIV0_VECTOR_ALLOW_WRITE=1` | lets the model write to the vector DB. |
 | `QDIV0_VECTOR_DESCRIPTION=<text>` | optional tool description hint. |
+| `QDIV0_OUTPUT_DIR=<dir>` | where the image/video tools write (default `~/qdiv0-output`). |
+| `QDIV0_TIMEOUT_MS=<ms>` | per-request timeout for the multimodal tools (default 300000). |
+| `QDIV0_BASE_URL=<url>` | multimodal-tools base URL override (https required outside loopback). |
+| `QDIV0_VIDEO_POLL_MS=<ms>` | video job polling interval (default 5000; 60 attempts max). |
 
 ### Platform tools and paranoid mode
 
@@ -124,15 +131,15 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 
 ### Decision router (`qdiv0/auto`)
 
-`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with the plan's System One decider (`subscription:cloudflare/clef-flash`, billed per execution, ~0.07 credits per 150 ms decision) and routes complex work to a strong model and standard work to a cheap one.
+`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with a System One decider and routes complex work to a strong model and standard work to a cheap one. The preferred decider is `public:clef-2` (Clef 2, 2026-12-12; billed per input token, 220.8 credits/Mtok); the plan's execution-priced `clef-flash` (~0.07 credits per 150 ms decision) answers whenever clef-2 is unavailable.
 
-**Credit-free by default** (owner order 2026-12-10): the router never spends AI Credits unless the owner pins a credit-priced target. The unset routing defaults resolve the strongest AVAILABLE `unlimited:*` chat model at route time — the live `/models` list decides, so a Pro key gets GLM 5.3 Flash for complex work and a Basic key gets the strongest Qwen — and standard work prefers Qwen4 35B-A3B. The decider itself stays `clef-flash`, the normal case: its cost is execution time (~0.07 credits per decision), not model tokens.
+**Credit-free by default** (owner order 2026-12-10): the router never spends AI Credits unless the owner pins a credit-priced target. The unset routing defaults resolve the strongest AVAILABLE `unlimited:*` chat model at route time — the live `/models` list decides, so a Pro key gets GLM 5.3 Flash for complex work and a Basic key gets the strongest Qwen — and standard work prefers Qwen4 35B-A3B.
 
 ```json
 {
 	"router": {
 		"policy": "default",
-		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
+		"decider": { "provider": "auto" },
 		"classifyTimeoutMs": 20000
 	}
 }
@@ -143,9 +150,9 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 | `router.policy` | `default` (default) | classify once per session branch; the phase is router state, so it survives compaction and follow-up turns cost nothing. |
 | | `always` | classify on every routed request (deliberate spend mode). |
 | | `never` | never classify; every request goes to the `complex` model. |
-| `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `nan` → `qdiv0` that registers the classifier AND has credentials — if `pi-nan-provider` ships its own System One decider, it keeps serving it. |
+| `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `nan` → `qdiv0` that registers a candidate decider (clef-2 preferred, clef-flash fallback) AND has credentials — if `pi-nan-provider` ships its own System One decider, it keeps serving it. |
 | | `qdiv0` | pin the decider to this package's provider. |
-| `router.decider.model` | any classifier id | override the decider model. |
+| `router.decider.model` | any classifier id | override the decider model (e.g. `subscription:cloudflare/clef-flash` to force the credit-free plan decider). |
 | `router.routing.complex` | unset by default | the physical model for complex work. Unset resolves the credit-free ladder: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, first one the key can use. An explicit id (including a credit-priced one — owner-authorized spend) is resolved strictly and fails loudly when the key cannot use it. |
 | `router.routing.standard` | unset by default | the physical model for standard work. Unset resolves: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
 | `router.classifyTimeoutMs` | default `20000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
@@ -170,7 +177,8 @@ Provenance discipline: every value lives in `scripts/manual-overrides.ts` with a
 - `src/provider-factory.ts` — the shared pi-ai provider factory. Wrapper chain (outermost → innermost): HTTP attempt tap → idle guard → size guard → context-ceiling guard → cache-anomaly capture → over-context classification → platform features → strict sanitizer.
 - `src/fetch-models.ts` — live `/models` parse (`context_length`, `capabilities`), catalog-scoped merge, read-time stale-catalog overlay (issue #19 pattern).
 - `src/virtual-models.ts` — short-id registration through pi virtual models; on a PI WEB host it defers to the provider's alias rows (`PI_WEB_SESSION` marker, jmfederico/pi-web#549).
-- `src/platform-features.ts` — platform tools + paranoid headers.
+- `src/platform-features.ts` — platform tools + paranoid headers, and the attachment chat path (staged `file` parts onto the last user message).
+- `src/qdiv0-tools.ts` + `src/qdiv0-tool-defs.ts` — the native multimodal tools (image generation/edit, video, document staging) registered through `pi.registerTool()`.
 - `src/usage.ts` — the credits endpoint client and `/qdiv0-usage`.
 - `src/context-overflow-classifier.ts` — the over-capacity 400 → pi overflow rewrite, plus the capacity-503 HTML branch.
 - `src/context-ceiling-guard.ts` — the pre-send context-ceiling guard (40% default, 60% hard max, `QDIV0_COMPACT_THRESHOLD_PCT`).

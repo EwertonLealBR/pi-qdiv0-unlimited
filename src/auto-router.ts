@@ -2,7 +2,7 @@
  * `qdiv0/auto` — the decision router virtual model.
  *
  * A virtual model that routes every turn to a physical chat model chosen by
- * ONE `clef-flash` decision: is the opening prompt complex or standard work?
+ * ONE System One decision: is the opening prompt complex or standard work?
  * Credit-free by default (owner order 2026-12-10): the routing defaults
  * resolve the strongest AVAILABLE `unlimited:*` chat model at route time —
  * `glm-5.3-flash` for complex work on Pro, the strongest Qwen on Basic — and
@@ -26,7 +26,7 @@
  * The decider is resolved per routing call (cheap registry lookups), with
  * the nan/qdiv0 coexistence precedence from src/decision-router.ts: a
  * config-pinned decider wins, else the first provider in the precedence
- * list that serves `clef-flash` — so if `pi-nan-provider` ships its own
+ * list that serves a System One classifier — so if `pi-nan-provider` ships its own
  * System One classifier first, the router uses it; only when nobody else
  * has one does this package contribute its own.
  */

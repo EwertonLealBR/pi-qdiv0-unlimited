@@ -180,8 +180,10 @@ describe("public export (S19, S20)", () => {
 		// The plan catalog: 5 unlimited ids + the 12 chat subscription ids
 		// measured on 2026-12-09, plus the System One decider the decision
 		// router resolves (a classifier row, never in /model — 18 entries; the
-		// plan's embedding/whisper rows are not chat models and stay out).
-		expect(CATALOG_IDS).toHaveLength(18);
+		// plan's embedding/whisper rows are not chat models and stay out), and
+		// public:clef-2 (the preferred decider, 2026-12-12 launch — also a
+		// classifier row) for 19 entries.
+		expect(CATALOG_IDS).toHaveLength(19);
 		for (const id of CATALOG_IDS) {
 			expect(NON_CHAT_MODEL_IDS[id], `${id} must stay out of the chat facts`).toBeUndefined();
 			expect(factsById[id]!.id).toBe(id);
@@ -240,7 +242,7 @@ describe("documented capability matrix (S10-S17, S21)", () => {
 
 	test("every chat model ships a documented tool protocol (no unmeasured cell)", () => {
 		for (const id of CATALOG_IDS) {
-			if (id === "subscription:cloudflare/clef-flash") continue; // a classifier never sends a tools array
+			if (id === "subscription:cloudflare/clef-flash" || id === "public:clef-2") continue; // a classifier never sends a tools array
 			expect(["openai-tools", "xml"]).toContain(factsById[id]!.toolCalling);
 		}
 	});

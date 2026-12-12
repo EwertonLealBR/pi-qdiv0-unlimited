@@ -46,10 +46,12 @@ describe("manual overrides in the generated catalog", () => {
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 		]);
-		expect(ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:"))).toBe(true);
+		expect(ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:") || id === "public:clef-2")).toBe(true);
 		// The decider is the one classifier entry: it never appears in /model,
 		// the decision router resolves it from the provider catalog instead.
 		expect(byId.get("subscription:cloudflare/clef-flash")?.type).toBe("classifier");
+		// The preferred decider is the same kind of row (public tier, 2026-12-12).
+		expect(byId.get("public:clef-2")?.type).toBe("classifier");
 	});
 
 	const MODELS = [

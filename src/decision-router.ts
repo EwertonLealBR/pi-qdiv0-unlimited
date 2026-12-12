@@ -1,24 +1,29 @@
 /**
  * The decision router's classifier ("decider") and routing policy.
  *
- * A virtual model `qdiv0/auto` routes every new session through one
- * `clef-flash` decision: is the opening prompt complex or standard work? The
+ * A virtual model `qdiv0/auto` routes every new session through ONE
+ * System One decision: is the opening prompt complex or standard work? The
  * phase is router state, so the classification happens ONCE per session under
  * the `default` policy — the measured cheap pattern (~0.067 credits per
- * 150 ms decision; 225k decisions per month in the Pro allowance).
+ * 150 ms decision on the plan's clef-flash; 225k decisions per month in the
+ * Pro allowance). Since 2026-12-12 the preferred decider is `public:clef-2`
+ * (pay-as-you-go, 220.8 credits/Mtok of input per QDivZero's pricing) with
+ * the plan's clef-flash as the credit-free fallback — see
+ * DECIDER_MODEL_CANDIDATES.
  *
  * ## Decider conflict strategy (pi-nan-provider coexistence)
  *
  * Both this package and `@gtrabanco/pi-nan-provider` may one day serve a
- * `clef-flash` classifier. Registering the same `provider/model` pair from
+ * System One classifier. Registering the same `provider/model` pair from
  * two extensions would make pi's model registry nondeterministic, so the
  * resolution is AVAILABILITY-BASED with an explicit precedence:
  *
  * 1. an explicit `router.decider` (`provider` + optional `model`) in
  *    `pi-qdiv0-config.json` always wins — the user pinned the decider;
  * 2. `provider: "auto"` (the default) probes, in order, the providers the
- *    HOST registry already has configured and that carry a `clef-flash`
- *    classifier model, preferring OTHER providers (e.g. `nan`) over this
+ *    HOST registry already has configured and that carry a System One
+ *    classifier model (clef-2 preferred, clef-flash as the credit-free
+ *    fallback), preferring OTHER providers (e.g. `nan`) over this
  *    package's own `qdiv0` entry — the rationale: a provider that already
  *    ships System One keeps serving it, and this package only contributes
  *    its own decider when nobody else has one. The concrete precedence list
@@ -39,10 +44,28 @@ import { QDIV0_VIRTUAL_MODEL_IDS } from "./virtual-models.ts";
 import type { ClassifierModel, Model } from "@earendil-works/pi-ai";
 import type { ResolvedRouterConfig, RouterPolicy } from "./qdiv0-config.ts";
 
-/** The physical classifier model id every known System One provider ships. */
-export const DECIDER_MODEL_ID = "subscription:cloudflare/clef-flash";
+/**
+ * The preferred physical classifier model id for the decider: Clef 2
+ * (launched 2026-12-12, https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/).
+ * It is a `public:`-tier id — pay-as-you-go credit spend measured in input
+ * tokens (220.8 credits/Mtok per the pricing page, 2026-12-12) — so the
+ * resolver treats it as PREFERENTIAL, not exclusive: when clef-2 is not
+ * available, the plan's clef-flash (execution-priced, included in the
+ * membership) answers instead. Pin either id through `router.decider.model`.
+ */
+export const DECIDER_MODEL_ID = "public:clef-2";
 
-/** Provider ids probed, in precedence order, for a `clef-flash` decider. */
+/**
+ * The fallback classifier when the preferred one is unavailable: the plan's
+ * execution-priced clef-flash (0 credits within the membership's model list).
+ * Availability order per provider: clef-2 first, then clef-flash.
+ */
+export const DECIDER_FALLBACK_MODEL_ID = "subscription:cloudflare/clef-flash";
+
+/** The classifier ids the resolver probes, in availability order. */
+export const DECIDER_MODEL_CANDIDATES = [DECIDER_MODEL_ID, DECIDER_FALLBACK_MODEL_ID] as const;
+
+/** Provider ids probed, in precedence order, for a System One decider. */
 export const DECIDER_PROVIDER_PRECEDENCE = ["nan", "qdiv0"] as const;
 
 /** The classifier API pi-ai's shared System One transport serves. */
@@ -85,14 +108,17 @@ export interface DeciderRegistry {
 }
 
 /**
- * Find the classifier model `DECIDER_MODEL_ID` on one provider from the host
- * registry. Returns undefined when the provider is unknown, unconfigured for
- * classifiers, or lacks the id.
+ * Find the first classifier model from `DECIDER_MODEL_CANDIDATES` on one
+ * provider from the host registry. Returns undefined when the provider is
+ * unknown, unconfigured for classifiers, or lacks every candidate id.
  */
 export function findDeciderModel(registry: DeciderRegistry, providerId: string): ClassifierModel<"typesafe-system-one"> | undefined {
-	const model = registry.findOfType?.("classifier", providerId, DECIDER_MODEL_ID) as { api?: string } | undefined;
-	if (!model) return undefined;
-	return model.api === DECIDER_API ? (model as ClassifierModel<"typesafe-system-one">) : undefined;
+	for (const candidate of DECIDER_MODEL_CANDIDATES) {
+		const model = registry.findOfType?.("classifier", providerId, candidate) as { api?: string } | undefined;
+		if (!model) continue;
+		if (model.api === DECIDER_API) return model as ClassifierModel<"typesafe-system-one">;
+	}
+	return undefined;
 }
 
 /** Whether the host registry has configured auth for one provider id. */
@@ -123,6 +149,8 @@ export function resolveDecider(
 		const model = findDeciderModel(registry, providerId);
 		if (!model) continue;
 		if (!providerConfigured(registry, providerId)) continue;
+		// The config-pin wins on the probe order: a configured candidate that is
+		// not the pinned model is skipped (the pin asked for a specific id).
 		if (wantedModel && model.id !== wantedModel) continue;
 		return { provider: providerId, model, classify: undefined as never };
 	}

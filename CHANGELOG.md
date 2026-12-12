@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.1] - 2026-12-12
+
+### Added
+
+- **Native multimodal tools for the 2026-12-12 QDivZero launch** (pattern: pi-nan-provider #85, `pi.registerTool()`; launch post https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/): `qdiv0_generate_image` (H3 Image, `POST /v1/images/generations`, DOC-priced 20–80 credits/image by output area), `qdiv0_edit_image` (`POST /v1/images/edits`, multipart), `qdiv0_generate_video` (H3 Lite, `POST /v1/videos`, 480p/768p, 4–15 s, 11.5/18.4 credits/s, async job polling) and `qdiv0_attach_document` (stages PDF/DOCX/PPTX/XLSX/CSV as the gateway's chat `file` content part — `filename` + base64 `file_data`; 10 files/50 MiB per request, 4 MiB extracted-Markdown cap on the gateway side). The three spend tools are `deferred`; document staging is `direct`. Every wire shape is DOC-cited (no live probe yet — values marked DOC-DECLARED pending measurement), errors carry the server's status plus a bounded body, and outputs are written collision-safe under `QDIV0_OUTPUT_DIR` (default `~/qdiv0-output`). Env: `QDIV0_OUTPUT_DIR`, `QDIV0_TIMEOUT_MS`, `QDIV0_BASE_URL`, `QDIV0_VIDEO_POLL_MS`.
+- **Attachment chat path** — staged documents are appended verbatim as `file` parts of the LAST user message on the next chat request (`appendStagedAttachments` in `src/platform-features.ts`, drain-only), after the strict sanitizer so the gateway extension survives.
+- **Platform-tools gate `QDIV0_IMAGE_GENERATION=1`** — appends the gateway's `{ type: "image_generation" }` platform tool (H3 Image in-conversation generation/edit).
+
+### Changed
+
+- **Preferred decider is `public:clef-2`** (Clef 2, launched 2026-12-12): `DECIDER_MODEL_ID` is now `public:clef-2`, catalogued as a doc-declared classifier row (DOC-priced 220.8 credits per Mtok of input on the public tier — the decider now bills per token unless the fallback serves). `subscription:cloudflare/clef-flash` stays as `DECIDER_FALLBACK_MODEL_ID`: an `auto` decider resolves the first AVAILABLE candidate per provider (clef-2, then clef-flash), so sessions keep a decider without clef-2 credentials; pin either id via `router.decider.model` in `pi-qdiv0-config.json`. Package version 1.10.1 (patch line, pi 1.10 MAJOR.MINOR alignment unchanged); README EN/ES updated in the same change.
+
 ## [Unreleased] — fold into the single unpublished 1.10.0 release (owner order: package version unchanged)
 
 ### Changed

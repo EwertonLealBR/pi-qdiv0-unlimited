@@ -35,6 +35,7 @@ import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 import { registerQdiv0VirtualModels } from "./virtual-models.ts";
 import { registerQdiv0AutoRouter } from "./auto-router.ts";
+import { qdiv0MultimodalTools } from "./qdiv0-tool-defs.ts";
 import { isPiWebHost } from "./pi-web-host.ts";
 import { PROVIDERS } from "./providers.ts";
 import { QDIV0_API_KEY_ENV } from "./api-key.ts";
@@ -110,6 +111,17 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	// src/qdiv0-config.ts for the vocabulary and the search order. A PI WEB
 	// host no-ops inside (registerVirtualModel is shadowed there).
 	registerQdiv0AutoRouter(pi);
+	// Native multimodal tools (the pi-nan-provider #85 pattern): image
+	// generation/edit (H3 Image), video (H3 Lite) and document staging for the
+	// chat `file` part. Deferred by default — they spend credits per call —
+	// except attach_document, which only stages locally.
+	if (typeof pi.registerTool === "function") {
+		for (const tool of qdiv0MultimodalTools()) {
+			pi.registerTool(tool);
+		}
+	} else {
+		console.warn("[pi-qdiv0-provider] pi lacks registerTool — native multimodal tools skipped; upgrade pi for image/video/document tools.");
+	}
 	if (typeof pi.registerCommand === "function") {
 		registerQdiv0UsageCommand(pi);
 		registerQdiv0DebugCommand(pi);
@@ -118,6 +130,17 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 
 /** Exposed for tests: the env var this package uses for every QDivZero surface. */
 export { QDIV0_API_KEY_ENV };
+
+/** The native multimodal tool definitions (image/video/document). */
+export {
+	MAX_ATTACHMENTS_PER_REQUEST,
+	MAX_ATTACHMENT_TOTAL_BYTES,
+	qdiv0MultimodalTools,
+	stagedAttachmentCount,
+	takeStagedAttachments,
+	type StagedAttachment,
+} from "./qdiv0-tool-defs.ts";
+export { appendStagedAttachments } from "./platform-features.ts";
 
 /**
  * The model-facts catalog (issue #47 pattern): a frozen, provenance-carrying

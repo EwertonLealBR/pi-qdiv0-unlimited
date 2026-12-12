@@ -82,7 +82,12 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 			// ceiling (262144 on the unlimited ids, 131072 on the plan's
 			// credit-priced rows).
 			expect(note, `${id} note`).toContain("2026-12-09");
-			if (id === "subscription:cloudflare/clef-flash") {
+			if (id === "public:clef-2") {
+				// DOC-declared 2026-12-12: the pinned window mirrors the measured
+				// clef-flash; the probe is pending (upstream tools request issue),
+				// so the note cites its date instead of a measurement.
+				expect(note, `${id} note`).toContain("2026-12-12");
+			} else if (id === "subscription:cloudflare/clef-flash") {
 				// The decider's ceiling is its context window (16384, the live
 				// row's context_length); chat max_tokens semantics do not apply.
 				expect(note, `${id} note`).toContain("16384");

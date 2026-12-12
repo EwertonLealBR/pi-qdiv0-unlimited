@@ -40,6 +40,7 @@
 
 import type { ProviderStreams } from "@earendil-works/pi-ai";
 import { isObject } from "./value-utils.ts";
+import { stagedAttachmentCount, takeStagedAttachments } from "./qdiv0-tool-defs.ts";
 
 /** Paranoid-mode values the platform console sends (measured 2026-12-09). */
 export type Qdiv0ParanoidMode = "mask" | "redacted";
@@ -128,6 +129,45 @@ export function appendPlatformTools(payload: unknown, config: PlatformToolConfig
 }
 
 /**
+ * Append the attachments staged by `qdiv0_attach_document` to the LAST user
+ * message of an outgoing payload, as the gateway's documented `file` content
+ * parts (`filename` + base64 `file_data`; 2026-12-12 launch post). Drain-only:
+ * the stage empties on the first request that carries them or that has no
+ * user message to attach to (a later request then re-attaches — the stage
+ * never leaks into a request the user did not ask for). Returns the payload
+ * unchanged when nothing is staged.
+ */
+export function appendStagedAttachments(payload: unknown): { payload: unknown; filenames: string[] } {
+	if (stagedAttachmentCount() === 0 || !isObject(payload)) return { payload, filenames: [] };
+	const messages = (payload as Record<string, unknown>).messages;
+	if (!Array.isArray(messages)) return { payload, filenames: [] };
+	let lastUserIndex = -1;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		if (isObject(messages[i]) && (messages[i] as Record<string, unknown>).role === "user") {
+			lastUserIndex = i;
+			break;
+		}
+	}
+	if (lastUserIndex < 0) return { payload, filenames: [] };
+	const attachments = takeStagedAttachments();
+	const message = messages[lastUserIndex] as Record<string, unknown>;
+	const baseContent = Array.isArray(message.content)
+		? message.content
+		: typeof message.content === "string" && message.content.length > 0
+			? [{ type: "text", text: message.content }]
+			: [];
+	const fileParts = attachments.map((attachment) => ({
+		type: "file",
+		filename: attachment.filename,
+		file_data: `data:application/octet-stream;base64,${attachment.fileData}`,
+	}));
+	const textLead = baseContent.length > 0 ? baseContent : [{ type: "text", text: "Read the attached document(s) and answer about them." }];
+	const nextMessages = [...messages];
+	nextMessages[lastUserIndex] = { ...message, content: [...textLead, ...fileParts] };
+	return { payload: { ...(payload as Record<string, unknown>), messages: nextMessages }, filenames: attachments.map((a) => a.filename) };
+}
+
+/**
  * Wrap a provider api so every request carries the platform tools and
  * paranoid-mode headers the environment enables. The wrapper only rewrites
  * `options` (headers + an `onPayload` chain); the stream itself is untouched.
@@ -147,15 +187,17 @@ export function withQdiv0PlatformFeatures(api: ProviderStreams): ProviderStreams
 			merged.headers = { ...existing, ...paranoidHeaders };
 		}
 
-		if (platformConfig.tools.length > 0) {
+		const hasAttachments = stagedAttachmentCount() > 0;
+		if (platformConfig.tools.length > 0 || hasAttachments) {
 			const userOnPayload = merged.onPayload;
 			merged.onPayload = async (payload: unknown, model: unknown) => {
-				const withTools = appendPlatformTools(payload, platformConfig);
-				if (typeof userOnPayload === "function") {
-					const userResult = await (userOnPayload as (p: unknown, m: unknown) => unknown)(withTools, model);
-					return userResult ?? withTools;
-				}
-				return withTools;
+				// Order matters: the user hook runs the inner sanitizer chain
+				// first (strict schema), THEN the staged file parts and the
+				// gateway-extension tools are appended — both are gateway
+				// extensions the strict schema would strip.
+				const sanitized = typeof userOnPayload === "function" ? await (userOnPayload as (p: unknown, m: unknown) => unknown)(payload, model) : undefined;
+				const staged = appendStagedAttachments(sanitized ?? payload);
+				return appendPlatformTools(staged.payload, platformConfig);
 			};
 		}
 

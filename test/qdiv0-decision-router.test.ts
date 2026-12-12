@@ -6,7 +6,7 @@
  * no network, no real registry.
  */
 import { describe, expect, test } from "bun:test";
-import { DECIDER_MODEL_ID, DECIDER_PROVIDER_PRECEDENCE, classifyComplexity, lastUserText, resolveDecider, resolvePhaseModels, shouldClassify } from "../src/decision-router.ts";
+import { DECIDER_FALLBACK_MODEL_ID, DECIDER_MODEL_CANDIDATES, DECIDER_MODEL_ID, DECIDER_PROVIDER_PRECEDENCE, classifyComplexity, findDeciderModel, lastUserText, resolveDecider, resolvePhaseModels, shouldClassify } from "../src/decision-router.ts";
 import { DEFAULT_ROUTER_CONFIG } from "../src/qdiv0-config.ts";
 import { registerQdiv0AutoRouter } from "../src/auto-router.ts";
 
@@ -23,6 +23,32 @@ function classifierModel(provider: string) {
 describe("decider precedence (nan/qdiv0 coexistence)", () => {
 	test("the precedence list puts nan before qdiv0: a provider that already ships System One keeps serving it", () => {
 		expect([...DECIDER_PROVIDER_PRECEDENCE]).toEqual(["nan", "qdiv0"]);
+	});
+
+	test("the preferred decider is public:clef-2 with the plan's clef-flash as the credit-free fallback", () => {
+		expect(DECIDER_MODEL_ID).toBe("public:clef-2");
+		expect(DECIDER_FALLBACK_MODEL_ID).toBe("subscription:cloudflare/clef-flash");
+		expect([...DECIDER_MODEL_CANDIDATES]).toEqual(["public:clef-2", "subscription:cloudflare/clef-flash"]);
+	});
+
+	test("findDeciderModel prefers clef-2 and falls back to clef-flash per provider", () => {
+		const classifier = (id: string, provider: string) => ({ id, provider, api: "typesafe-system-one", type: "classifier", input: ["text", "image"] });
+		// Both ids registered -> clef-2 wins (the first candidate).
+		const both = {
+			findOfType: (_t: string, provider: string, id: string) =>
+				(DECIDER_MODEL_CANDIDATES as readonly string[]).includes(id) ? classifier(id, provider) : undefined,
+			getProviderAuthStatus: () => ({ configured: true }),
+		};
+		expect(findDeciderModel(both as never, "qdiv0")?.id).toBe("public:clef-2");
+		// Only clef-flash registered -> the fallback answers, no registry change needed.
+		const fallbackOnly = {
+			findOfType: (_t: string, _provider: string, id: string) =>
+				id === DECIDER_FALLBACK_MODEL_ID ? classifier(id, "qdiv0") : undefined,
+			getProviderAuthStatus: () => ({ configured: true }),
+		};
+		expect(findDeciderModel(fallbackOnly as never, "qdiv0")?.id).toBe(DECIDER_FALLBACK_MODEL_ID);
+		// Neither id registered -> undefined (the router falls back without a credit).
+		expect(findDeciderModel({ findOfType: () => undefined } as never, "qdiv0")).toBeUndefined();
 	});
 
 	test("an explicit config pin overrides the precedence", () => {

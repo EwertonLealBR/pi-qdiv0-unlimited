@@ -435,6 +435,26 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " + PLAN_CREDIT_COST_NOTE,
 	},
 
+	// Clef 2 — DOC-DECLARED, not yet measured (probe permission pending):
+	// every value cites QDivZero's own publication. The thinking-level and
+	// ladder vocabulary stays empty: a decision model never receives
+	// chat/completions parameters (same posture as clef-flash).
+	"public:clef-2": {
+		name: "Clef 2 (decision)",
+		reasoning: false,
+		input: ["text", "image"],
+		contextWindow: 16_384,
+		maxTokens: 16_384,
+		type: "classifier",
+		note:
+			"DOC-DECLARED 2026-12-12 (launch post https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/ and pricing https://qdiv0.com/es/pricing/), NOT yet measured live — probe permission pending, tracked in the upstream tools request issue. " +
+			"Clef 2 answers choice/bool/score questions over POST /v1/systemone (same protocol the measured clef-flash answered 200 on, 2026-12-09): decision+vision per the pricing page ('Decisiones con texto e imágenes; el coste se mide en tokens de entrada'). " +
+			"contextWindow 16384 is a conservative PIN mirroring the measured clef-flash window, not a confirmed figure for clef-2 — the runtime applies the endpoint's context_length the day the live row reports one. " +
+			"Tier public (pay-as-you-go, outside the plan's credits model list): DOC-priced 220.8 credits per Mtok of input (https://qdiv0.com/es/pricing/, 2026-12-12); catalog cost stays 0 because pi's estimate is USD, not credits — the credit rate renders through /qdiv0-usage. " +
+			"Preferred qdiv0/auto decider with the plan's clef-flash as the credit-free fallback (DECIDER_MODEL_CANDIDATES, src/decision-router.ts). " +
+			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model.",
+	},
+
 	"subscription:amazon/ergo-1.0": {
 		name: "Amazon Ergo 1.0",
 		reasoning: true,

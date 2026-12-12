@@ -422,4 +422,27 @@ export const MODEL_FACTS: ModelFactsDeclarations = {
 			structuredOutput: "none",
 		},
 	},
+	// Clef 2: DOC-DECLARED 2026-12-12 (launch post + pricing), probe pending —
+	// no positive chat-protocol claim. Billing per input tokens on the public
+	// tier per the pricing page (220.8 credits/Mtok), not execution-priced.
+	"public:clef-2": {
+		toolCalling: "unmeasured",
+		maxTokensSemantics: "unmeasured",
+		thinkingBudget: "unmeasured",
+		coldCeilingTokens: "unmeasured",
+		cacheMode: "unmeasured",
+		billingClass: "credit-standard",
+		parallelToolCalls: "unmeasured",
+		structuredOutput: "unmeasured",
+		sources: {
+			toolCalling: "none",
+			maxTokensSemantics: "none",
+			thinkingBudget: "none",
+			coldCeilingTokens: "none",
+			cacheMode: "none",
+			billingClass: "catalog-cost",
+			parallelToolCalls: "none",
+			structuredOutput: "none",
+		},
+	},
 };
