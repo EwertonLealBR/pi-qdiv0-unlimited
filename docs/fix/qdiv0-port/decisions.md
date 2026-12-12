@@ -68,3 +68,23 @@ default (never above 60%, configurable), and never lose useful context.
 path-protection-records@1
 kind | paths | phase | date | authority | justification
 justification | test/context-ceiling-guard.test.ts | P1 | 2026-12-11 | execute-phase | New RED-first acceptance corpus for the context-ceiling guard (the third measured wedged-session cause: over-capacity 503 HTML on ~398k estimated tokens inside the catalog's 1M window, spinning pi-core's 200× turn retry for hours). Coverage: constants (40% default, 60% hard max), threshold parsing/resolution (option > env > default, clamp), window-relative ceiling tokens, overflow wording verified against pi-ai 1.9.0 isContextOverflow/isRetryableAssistantError, zero-fetch fail-fast above the ceiling, measured-303k passthrough, per-model window behaviour, never-mutates-payload. Written before any src/ change; no existing assertion touched.
+```
+
+## Idle-turn watchdog (wedged-session fix 3, 2026-12-12)
+
+Owner order 2026-12-12: "Ok, do it, don't upgrade the version" — same-day
+follow-up to the five measured inter-turn wedges (last transcript entry = a
+persisted toolResult, last model request 200, then zero fetches and zero
+transcript writes for hours while the session shows streaming). The park lives
+in pi-core's extension-event chain (upstream pi #7336/#8662, closed unfixed),
+so this package contributes the detection + best-effort recovery ladder it CAN
+run from inside the session; the guaranteed unlock (runtime replacement) stays
+with pi-web (jmfederico/pi-web#569) and the shipped host script calls that path.
+Version stays 1.10.2 per owner order (PATCH-level feature inside the released
+line; the owner explicitly declined the bump).
+
+```text
+path-protection-records@1
+kind | paths | phase | date | authority | justification
+justification | test/issue-81-idle-watchdog.test.ts | P1 | 2026-12-12 | execute-phase | New RED-first acceptance corpus for the idle-turn watchdog (owner order 2026-12-12: "Ok, do it, don't upgrade the version"). Coverage: constants and env parsing (QDIV0_IDLE_WATCHDOG_MS, 0 disables, invalid values keep defaults), ladder thresholds (abort 90s < kick 180s < report 300s), no fire when the session is idle, no fire while events keep flowing, abort fires once per silence window on an active silent run, kick escalates once, report escalates once with a sidecar row, activity resets the ladder (repeat wedges each escalate again), run-active clears on agent_settled even without further events, abort rejections are contained, disposal stops the timer, and the interval never holds the process (unref). Written before any src/ change; no existing assertion touched.
+```

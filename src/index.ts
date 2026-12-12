@@ -35,6 +35,7 @@ import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 import { registerQdiv0VirtualModels } from "./virtual-models.ts";
 import { registerQdiv0AutoRouter } from "./auto-router.ts";
+import { registerQdiv0IdleWatchdog } from "./idle-watchdog.ts";
 import { qdiv0MultimodalTools } from "./qdiv0-tool-defs.ts";
 import { isPiWebHost } from "./pi-web-host.ts";
 import { PROVIDERS } from "./providers.ts";
@@ -126,6 +127,11 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 		registerQdiv0UsageCommand(pi);
 		registerQdiv0DebugCommand(pi);
 	}
+	// Idle-turn watchdog (wedged-session fix 3): detects the measured
+	// inter-turn park (last event a persisted tool result, then silence during
+	// a run) and escalates abort → steering kick → report.
+	// QDIV0_IDLE_WATCHDOG_MS=0 disables it entirely.
+	registerQdiv0IdleWatchdog(pi);
 }
 
 /** Exposed for tests: the env var this package uses for every QDivZero surface. */
