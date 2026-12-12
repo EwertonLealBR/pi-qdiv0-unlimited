@@ -27,7 +27,7 @@ const packageVersion = (): string => {
 describe("provider attribution header", () => {
 	test("header value is the package name and version from package.json", () => {
 		const value = providerAttributionHeaderValue();
-		expect(value).toBe(`gtrabanco/pi-qdiv0-unlimited-provider@${packageVersion()}`);
+		expect(value).toBe(`gtrabanco/pi-qdiv0-unlimited@${packageVersion()}`);
 	});
 
 	test("withProviderAttribution attaches the header without touching other fields", () => {
@@ -122,7 +122,7 @@ describe("provider attribution telemetry gate", () => {
 			expect(attributed.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeUndefined();
 			// The version itself is still resolvable — only the header is gated.
 			expect(providerAttributionHeaderValue()).toBe(
-				`gtrabanco/pi-qdiv0-unlimited-provider@${packageVersion()}`,
+				`gtrabanco/pi-qdiv0-unlimited@${packageVersion()}`,
 			);
 		} finally {
 			configureProviderAttribution(() => true);
@@ -134,7 +134,7 @@ describe("provider attribution telemetry gate", () => {
 			id: "m",
 			headers: {
 				"X-Keep": "1",
-				[PROVIDER_ATTRIBUTION_HEADER]: "gtrabanco/pi-qdiv0-unlimited-provider@1.0.0",
+				[PROVIDER_ATTRIBUTION_HEADER]: "gtrabanco/pi-qdiv0-unlimited@1.0.0",
 			} as Record<string, string>,
 		});
 		expect(stripped.headers).toEqual({ "X-Keep": "1" });

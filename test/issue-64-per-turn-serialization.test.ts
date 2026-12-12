@@ -4,7 +4,7 @@
  * fingerprint, one shared serialization, lazy token estimate, capture-hook
  * early exit".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/64
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/64
  *
  * Frozen-failure corpus for docs/fix/issue-64-per-turn-serialization/SPEC.md
  * (O1–O6). Every case below reproduces RED on the base commit:

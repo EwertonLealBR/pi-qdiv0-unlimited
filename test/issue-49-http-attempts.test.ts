@@ -10,7 +10,7 @@
  * (O1–O8). Every case below reproduces RED before `src/http-attempts.ts`
  * exists.
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/49
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/49
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

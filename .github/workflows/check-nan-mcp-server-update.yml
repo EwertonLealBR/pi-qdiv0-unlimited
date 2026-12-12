@@ -26,7 +26,7 @@ permissions:
 
 jobs:
   check-updates:
-    if: github.repository == 'gtrabanco/pi-qdiv0-provider'
+    if: github.repository == 'gtrabanco/pi-qdiv0-unlimited'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

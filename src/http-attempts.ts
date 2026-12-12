@@ -168,7 +168,7 @@ export function createHttpAttemptFileSink(
 		maxLines: options.maxLines ?? HTTP_ATTEMPTS_MAX_LINES,
 		warn: (error) =>
 			console.warn(
-				`[pi-qdiv0-provider] could not persist HTTP attempt evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
+				`[pi-qdiv0-unlimited] could not persist HTTP attempt evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
 			),
 	});
 }

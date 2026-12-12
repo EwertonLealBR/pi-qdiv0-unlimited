@@ -1,6 +1,6 @@
 /**
  * Agent-dir isolation for the test suite (preloaded via `bunfig.toml`, issue
- * #77). https://github.com/gtrabanco/pi-qdiv0-provider/issues/77
+ * #77). https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/77
  *
  * The wire suites build the real provider with no sink options, so the default
  * file sinks resolve `getAgentDir()` and append evidence rows. Without this

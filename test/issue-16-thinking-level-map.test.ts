@@ -1,7 +1,7 @@
 /**
  * ACCEPTANCE TESTS — issue #16 pattern, re-grounded on QDivZero (2026-12-09).
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/16
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/16
  *
  * The bug: pi-ai's buildRequest maps `reasoning: "off"` to
  * `reasoningEffort: undefined`, then fires the "off" branch which only

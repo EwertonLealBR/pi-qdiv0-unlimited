@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Monitor PI SDK versions and QDivZero-related dependencies for pi-qdiv0-provider.
+ * Monitor PI SDK versions and QDivZero-related dependencies for pi-qdiv0-unlimited.
  *
  * This script:
  * 1. Reads current versions from package.json (devDependencies and peerDependencies).
@@ -28,7 +28,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 
 /**
  * Packages that ship from the `@earendil-works` scope and carry Pi SDK code.
- * pi-qdiv0-provider depends on these for AI model operations.
+ * pi-qdiv0-unlimited depends on these for AI model operations.
  */
 const SDK_PACKAGES = [
   "@earendil-works/pi-ai",
@@ -342,7 +342,7 @@ async function main() {
 
   // Print report
   if (flags.report) {
-    console.log("\n=== PI SDK Version Monitor (pi-qdiv0-provider) ===\n");
+    console.log("\n=== PI SDK Version Monitor (pi-qdiv0-unlimited) ===\n");
 
     for (const r of results) {
       if (r.status === "not-found") {

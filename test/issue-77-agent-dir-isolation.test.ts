@@ -1,6 +1,6 @@
 /**
  * Regression corpus — issue #77 (suite isolation).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/77
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/77
  *
  * The wire suites build the real provider with no sink options, so the default
  * file sinks resolved `getAgentDir()` and appended **fake evidence rows into the

@@ -1,5 +1,5 @@
 {
-  "name": "@gtrabanco/pi-qdiv0-unlimited-provider",
+  "name": "pi-qdiv0-unlimited",
   "version": "1.10.1",
   "description": "QDivZero (api.qdiv0.com) unlimited-tier model provider for pi — measured live catalog of the 5 unlimited models, short ids via virtual models, AI Credits reporting, paranoid mode and platform tools",
   "keywords": [
@@ -52,12 +52,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/gtrabanco/pi-qdiv0-provider.git"
+    "url": "git+https://github.com/gtrabanco/pi-qdiv0-unlimited.git"
   },
   "bugs": {
-    "url": "https://github.com/gtrabanco/pi-qdiv0-provider/issues"
+    "url": "https://github.com/gtrabanco/pi-qdiv0-unlimited/issues"
   },
-  "homepage": "https://github.com/gtrabanco/pi-qdiv0-provider#readme",
+  "homepage": "https://github.com/gtrabanco/pi-qdiv0-unlimited#readme",
   "dependencies": {
     "typebox": "^1.3.27"
   }

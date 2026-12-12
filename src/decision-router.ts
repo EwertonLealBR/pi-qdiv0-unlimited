@@ -284,7 +284,7 @@ export function resolvePhaseModels(config: ResolvedRouterConfig, find: (provider
 	};
 	const resolveExplicit = (id: string): Model<"openai-completions"> => {
 		const model = resolveById(id);
-		if (!model) throw new Error(`[pi-qdiv0-provider] router routing target "${id}" is not in any catalog`);
+		if (!model) throw new Error(`[pi-qdiv0-unlimited] router routing target "${id}" is not in any catalog`);
 		return model;
 	};
 	// The default ladder walks the credit-free unlimited ids in strength order
@@ -298,7 +298,7 @@ export function resolvePhaseModels(config: ResolvedRouterConfig, find: (provider
 			if (model) return model;
 		}
 		throw new Error(
-			"[pi-qdiv0-provider] router default routing found no available unlimited model — the qdiv0 catalog is empty for this key; " +
+			"[pi-qdiv0-unlimited] router default routing found no available unlimited model — the qdiv0 catalog is empty for this key; " +
 				"check the API key/membership or pin explicit router.routing targets in pi-qdiv0-config.json",
 		);
 	};

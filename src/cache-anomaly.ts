@@ -110,7 +110,7 @@ export function createCacheAnomalyFileSink(filePath?: string): CacheAnomalySink 
 				if (warned) return;
 				warned = true;
 				console.warn(
-					`[pi-qdiv0-provider] could not persist cache-anomaly evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
+					`[pi-qdiv0-unlimited] could not persist cache-anomaly evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
 				);
 			}
 		},

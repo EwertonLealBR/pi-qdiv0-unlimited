@@ -4,7 +4,7 @@
  * filtering, error classification, version/provenance metadata, the captured
  * cf-ray anomalies, and byte-identical zip output.
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/35
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/35
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

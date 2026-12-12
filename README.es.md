@@ -1,4 +1,4 @@
-# @gtrabanco/pi-qdiv0-unlimited-provider
+# pi-qdiv0-unlimited
 
 Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
@@ -24,7 +24,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | **Guard de inactividad en streaming** | Un 200 del gateway que se abre y no emite ni un byte (la causa medida de las sesiones colgadas) se aborta tras una ventana de inactividad con un "timed out" reintentable en vez de colgar el turno para siempre — `QDIV0_STREAM_IDLE_TIMEOUT_MS` lo configura. |
 | **Guard de tamaño de petición** | El gateway responde a payloads sobredimensionados con una página 503 determinista que pi-ai reintenta para siempre (la segunda causa medida de sesiones colgadas). La petición serializada se mide tras sanitizar; lo que supere `QDIV0_MAX_REQUEST_BYTES` (4.5 MB por defecto) falla al instante con un error terminal, no reintentable — cero reintentos, cero I/O de red — y un mensaje de usuario sobredimensionado se vuelca íntegro a `.qdiv0/spill/` para no perder contenido. |
 | **Guard de techo de contexto** | Una petición estimada por encima del porcentaje configurado de la ventana de contexto del modelo (40% por defecto, máximo 60%, `QDIV0_COMPACT_THRESHOLD_PCT`) nunca llega a la red (la tercera causa medida de sesiones colgadas: la página 503 de capacidad del gateway sobre peticiones cerca del 40% de la ventana mantuvo el presupuesto de reintentos girando horas). El error con vocabulario de overflow dispara la recuperación compacta-y-reintenta de pi-ai — el contexto reciente se conserva íntegro, nada se recorta. La rama del clasificador para el 503 de capacidad convierte esa página en el mismo overflow cuando un estimado se cuela pasado el guard. |
-| **Header de atribución** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` en cada petición, eliminado por `QDIV0_NO_ATTRIBUTION`. |
+| **Header de atribución** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited@<version>` en cada petición, eliminado por `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
 
@@ -184,7 +184,7 @@ Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con 
 ## 📦 Installation
 
 ```bash
-pi install npm:@gtrabanco/pi-qdiv0-unlimited-provider
+pi install npm:pi-qdiv0-unlimited
 export QDIV0_API_KEY=sk-...   # o ejecuta /login qdiv0 dentro de pi
 ```
 

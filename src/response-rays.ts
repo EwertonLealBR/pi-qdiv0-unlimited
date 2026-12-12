@@ -62,7 +62,7 @@ export function createResponseRayFileSink(filePath?: string, options: { maxLines
 		maxLines: options.maxLines ?? RESPONSE_RAYS_MAX_LINES,
 		warn: (error) =>
 			console.warn(
-				`[pi-qdiv0-provider] could not persist response-ray evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
+				`[pi-qdiv0-unlimited] could not persist response-ray evidence (${error instanceof Error ? error.message : String(error)}); streams continue.`,
 			),
 	});
 }

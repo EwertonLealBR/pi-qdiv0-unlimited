@@ -1,6 +1,6 @@
 /**
  * Regression corpus — issue #77 + owner addendum (S2).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/77
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/77
  *
  * The pre-push gate mirrors CI locally: catalog regeneration, the full suite and
  * the typecheck. That cost is right for a code push and pointed at nothing for a

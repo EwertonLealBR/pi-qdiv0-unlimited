@@ -1,6 +1,6 @@
 /**
  * Value helpers shared by more than one module (issue #68).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/68
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/68
  *
  * Both helpers had been copied instead of shared: `isObject` in four modules
  * and the thousands-separator pattern in two. Neither depends on anything, so

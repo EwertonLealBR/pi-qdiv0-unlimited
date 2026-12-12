@@ -10,7 +10,7 @@
  * Frozen-failure corpus for docs/fix/issue-49-qdiv0-debug-http-attempts/SPEC.md
  * (O9–O15, O21).
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/49
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/49
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

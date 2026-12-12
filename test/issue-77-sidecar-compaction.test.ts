@@ -1,6 +1,6 @@
 /**
  * Regression corpus — issue #77 (bounded evidence sidecars).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/77
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/77
  *
  * The JSONL evidence sinks (`qdiv0-http-attempts.jsonl`,
  * `qdiv0-response-rays.jsonl`) stopped being

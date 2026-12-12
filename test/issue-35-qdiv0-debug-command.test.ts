@@ -4,7 +4,7 @@
  * local redacted report writing, preview-before-share, zip only on --emit, and
  * the optional (permission-gated) usage window.
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/35
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/35
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

@@ -42,9 +42,9 @@ export const PROVIDER_ATTRIBUTION_HEADER = "X-Pi-Provider";
 export const PROVIDER_ATTRIBUTION_OPTOUT_ENV = "QDIV0_NO_ATTRIBUTION";
 
 /** Package identity used as the header value prefix (npm scope without the `@`). */
-const PACKAGE_IDENTITY = "gtrabanco/pi-qdiv0-unlimited-provider";
+const PACKAGE_IDENTITY = "gtrabanco/pi-qdiv0-unlimited";
 
-const ATTRIBUTION_CACHE_KEY = Symbol.for("gtrabanco.pi-qdiv0-unlimited-provider.attribution");
+const ATTRIBUTION_CACHE_KEY = Symbol.for("gtrabanco.pi-qdiv0-unlimited.attribution");
 
 interface AttributionCache {
 	value?: string;
@@ -59,7 +59,7 @@ function cache(): AttributionCache {
 }
 
 /**
- * The attribution header value: `gtrabanco/pi-qdiv0-unlimited-provider@<version>`, or
+ * The attribution header value: `gtrabanco/pi-qdiv0-unlimited@<version>`, or
  * `undefined` when this package's version cannot be read (header omitted).
  */
 export function providerAttributionHeaderValue(): string | undefined {

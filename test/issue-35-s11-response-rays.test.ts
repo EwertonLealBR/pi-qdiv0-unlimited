@@ -7,7 +7,7 @@
  * reproduced RED before the implementation landed. The anomaly pair capture
  * (S8–S10) is pinned unchanged by test/issue-35-cache-anomaly-capture.test.ts.
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/35
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/35
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

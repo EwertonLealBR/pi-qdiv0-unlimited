@@ -1,6 +1,6 @@
 /**
  * Bounded, best-effort JSONL sidecar writer (issue #77).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/77
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/77
  *
  * The package keeps three local evidence sidecars in pi's agent dir —
  * `qdiv0-http-attempts.jsonl` (#49), `qdiv0-response-rays.jsonl` (#35) and

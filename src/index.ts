@@ -1,5 +1,5 @@
 /**
- * @gtrabanco/pi-qdiv0-unlimited-provider — QDivZero unlimited-tier provider for pi.
+ * pi-qdiv0-unlimited — QDivZero unlimited-tier provider for pi.
  *
  * What this extension registers:
  *
@@ -62,7 +62,7 @@ async function registerProviderCompat(
 		return;
 	} catch (error) {
 		console.warn(
-			`[pi-qdiv0-provider] native provider path failed (${error instanceof Error ? error.message : String(error)}); ` +
+			`[pi-qdiv0-unlimited] native provider path failed (${error instanceof Error ? error.message : String(error)}); ` +
 				"falling back to legacy config form (env-var auth only).",
 		);
 	}
@@ -120,7 +120,7 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 			pi.registerTool(tool);
 		}
 	} else {
-		console.warn("[pi-qdiv0-provider] pi lacks registerTool — native multimodal tools skipped; upgrade pi for image/video/document tools.");
+		console.warn("[pi-qdiv0-unlimited] pi lacks registerTool — native multimodal tools skipped; upgrade pi for image/video/document tools.");
 	}
 	if (typeof pi.registerCommand === "function") {
 		registerQdiv0UsageCommand(pi);

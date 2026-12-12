@@ -3,7 +3,7 @@
  * "one pass per served set — hoist attribution/live-caps out of the per-model
  * loop".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/65
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/65
  *
  * The read path (`provider.getModels()` / `getAllModels()`) used to run
  * independent per-model steps: the attribution gate and the #19 overlay, which

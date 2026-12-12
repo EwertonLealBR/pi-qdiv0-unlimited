@@ -1,6 +1,6 @@
 /**
  * Regression corpus — issue #68 (one internal module for the shared helpers).
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/68
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/68
  *
  * Two duplications survived #77's sink extraction: the `isObject` predicate was
  * copied into four modules (a fifth module carries a *different* predicate that

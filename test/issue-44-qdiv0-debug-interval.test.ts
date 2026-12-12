@@ -10,7 +10,7 @@
  * the batch; the remaining blocks pin the previously verified behavior so the
  * fix cannot regress it.
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/44
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/44
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

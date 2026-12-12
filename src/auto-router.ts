@@ -150,7 +150,7 @@ export function registerQdiv0AutoRouter(
 			if (!decider) {
 				if (config.deciderProvider === "qdiv0") {
 					console.warn(
-						`[pi-qdiv0-provider] router.decider pinned to qdiv0 but ${config.deciderModel ?? DECIDER_MODEL_ID} is not registered/configured; routing to the complex model`,
+						`[pi-qdiv0-unlimited] router.decider pinned to qdiv0 but ${config.deciderModel ?? DECIDER_MODEL_ID} is not registered/configured; routing to the complex model`,
 					);
 				}
 			} else {

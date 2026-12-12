@@ -3,7 +3,7 @@
  * "Tracking: upstream pi fix for cross-model thinking replay inflating the
  * request (QDivZero 400 on model switch)".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/3
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/3
  *
  * The bug: pi-ai's `transformMessages` downgrades a previous model's `thinking`
  * blocks to plain assistant text with **no size bound** when history is replayed

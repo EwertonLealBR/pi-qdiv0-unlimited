@@ -1,7 +1,7 @@
 /**
  * ACCEPTANCE TESTS — issue #20 pattern, re-grounded on QDivZero (2026-12-09).
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/20
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/20
  *
  * HISTORY (the pattern this keeps): the previous gateway capped `deepseek-v4-flash` output via a
  * pinned 32,768 that the gateway had since lifted, silently shrinking the model.

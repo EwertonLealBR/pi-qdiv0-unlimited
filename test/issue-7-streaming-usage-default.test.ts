@@ -2,7 +2,7 @@
  * ACCEPTANCE TESTS — issue #7
  * "QDivZero does implement stream_options.include_usage — measured on 5 models".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/7
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/7
  *
  * Before this issue the generated catalog declared
  * `supportsUsageInStreaming: false` everywhere, on the grounds that QDivZero's

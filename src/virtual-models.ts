@@ -118,7 +118,7 @@ export function qdiv0AliasModels(source: CatalogSource): Model<"openai-completio
 export function registerQdiv0VirtualModels(pi: ExtensionAPI, source: CatalogSource): number {
 	if (isPiWebHost()) {
 		console.warn(
-			"[pi-qdiv0-provider] PI WEB host: virtual models are unsupported here — short ids are served " +
+			"[pi-qdiv0-unlimited] PI WEB host: virtual models are unsupported here — short ids are served " +
 				"as provider alias models (shortIdAliases) instead.",
 		);
 		return 0;
@@ -126,7 +126,7 @@ export function registerQdiv0VirtualModels(pi: ExtensionAPI, source: CatalogSour
 
 	if (typeof pi.registerVirtualModel !== "function") {
 		console.warn(
-			"[pi-qdiv0-provider] this pi build has no registerVirtualModel — short model ids are unavailable; " +
+			"[pi-qdiv0-unlimited] this pi build has no registerVirtualModel — short model ids are unavailable; " +
 				"select the full ids (e.g. unlimited:z.ai/glm-5.3-flash) instead.",
 		);
 		return 0;
@@ -158,7 +158,7 @@ export function registerQdiv0VirtualModels(pi: ExtensionAPI, source: CatalogSour
 				const model = ctx.modelRegistry.find(source.providerId, physicalId);
 				if (!model) {
 					throw new Error(
-						`[pi-qdiv0-provider] virtual model "${shortId}" cannot route: physical model ` +
+						`[pi-qdiv0-unlimited] virtual model "${shortId}" cannot route: physical model ` +
 							`"${physicalId}" is not in the ${source.providerId} catalog (tier unavailable for this key?).`,
 					);
 				}

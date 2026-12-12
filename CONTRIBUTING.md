@@ -1,4 +1,4 @@
-# Contributing to @gtrabanco/pi-qdiv0-provider
+# Contributing to pi-qdiv0-unlimited
 
 Thanks for contributing! Read [`AGENTS.md`](AGENTS.md) first — it contains the binding rules for this repo (the One Rule, no fabricated model metadata, one shared provider implementation, verified pi API facts, the versioning policy, and AI content policies). This document covers the mechanics.
 
@@ -82,7 +82,7 @@ Every PR that changes code **must** bump `package.json`'s version in the same PR
 
 - One logical change per PR; include tests and the version bump.
 - CI (`publish.yml`) runs on merges to `main` touching `src/**`, `scripts/**`, `test/**`, or `package.json`: it regenerates the catalog, runs tests + typecheck, and publishes **only if the version differs from npm**. Docs-only merges never publish.
-- Set the `NPM_TOKEN` repository secret before the first release (npm automation token with publish rights for `@gtrabanco`).
+- Set the `NPM_TOKEN` repository secret before the first release (npm automation token with publish rights for the `pi-qdiv0-unlimited` package (unscoped npm name)).
 
 ## Reporting issues
 

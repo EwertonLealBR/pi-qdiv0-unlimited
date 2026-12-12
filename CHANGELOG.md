@@ -78,7 +78,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **QDivZero port.** This release re-targets the package from NaN Builders
 > (`api.nan.builders`) to **QDivZero** (`api.qdiv0.com`) and ships as
-> **`@gtrabanco/pi-qdiv0-unlimited-provider`**: the catalog now covers the
+> **`pi-qdiv0-unlimited`**: the catalog now covers the
 > whole plan — the five measured `unlimited:*` models plus the plan's 12
 > credit-priced `subscription:*` chat models — versioning aligns MAJOR.MINOR
 > with the pi release line (1.8.0 ↔ pi 1.8.0), and every capability value

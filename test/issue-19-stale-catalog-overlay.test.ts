@@ -8,7 +8,7 @@
  *  #16 fix (thinkingLevelMap: {off:'none'} for every reasoning model) silently
  *  never applies."
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/19
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/19
  *
  * The fix: read-time overlay. The provider's getModels()/getAllModels()
  * re-check the generated catalog at call time and apply any capability data

@@ -1,7 +1,7 @@
 /**
  * ACCEPTANCE TESTS — issue #32 pattern, re-grounded on QDivZero (2026-12-09).
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/32
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/32
  *
  * The historical bug: a `models-store.json` written by an older package
  * version persisted non-chat endpoint ids (embedding, whisper, image models)

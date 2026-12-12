@@ -2,7 +2,7 @@
  * ACCEPTANCE TESTS — issue #4
  * "Token usage is always zero: the payload sanitizer deletes stream_options".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/4
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/4
  *
  * The bug: `src/openai-compat-sanitizer.ts` rule 4 unconditionally deletes
  * `stream_options` from every outgoing `/chat/completions` payload. pi-ai only

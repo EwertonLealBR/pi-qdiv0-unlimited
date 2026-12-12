@@ -8,7 +8,7 @@
  * Frozen-failure corpus for docs/fix/issue-67-debug-report-indexing/SPEC.md
  * (O1–O3, C1–C3).
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/67
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/67
  */
 
 import { afterEach, describe, expect, test } from "bun:test";

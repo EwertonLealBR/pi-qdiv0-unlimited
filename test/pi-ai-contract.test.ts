@@ -7,7 +7,7 @@
  * touching package code:
  *
  *  1. `transformMessages` DROPS cross-model `thinking` blocks (pi-ai 1.3.0,
- *     upstream fix for https://github.com/gtrabanco/pi-qdiv0-provider/issues/3).
+ *     upstream fix for https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/3).
  *     The version-gated cross-model guard only targets hosts older than 1.3.0
  *     because of this exact contract.
  *  2. A stream chunk carrying reasoning AND answer together (LiteLLM-style,

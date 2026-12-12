@@ -213,7 +213,7 @@ export function loadQdiv0Config(workspaceRoot: string, agentDir?: string): { con
 			return {
 				config: undefined,
 				path: candidate,
-				warning: `[pi-qdiv0-provider] ${QDIV0_CONFIG_FILE} at ${candidate} could not be read (${error instanceof Error ? error.message : String(error)}); using defaults`,
+				warning: `[pi-qdiv0-unlimited] ${QDIV0_CONFIG_FILE} at ${candidate} could not be read (${error instanceof Error ? error.message : String(error)}); using defaults`,
 			};
 		}
 	}

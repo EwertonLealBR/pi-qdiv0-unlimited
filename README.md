@@ -1,4 +1,4 @@
-# @gtrabanco/pi-qdiv0-unlimited-provider
+# pi-qdiv0-unlimited
 
 QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
@@ -25,7 +25,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoM
 | **Streaming idle guard** | A gateway 200 that opens and never emits a byte (the measured wedged-session cause) is aborted after an idle window with a retryable "timed out" error instead of hanging the turn forever — `QDIV0_STREAM_IDLE_TIMEOUT_MS` configures it. |
 | **Request-size guard** | QDivZero answers oversized payloads with a deterministic 503 HTML page that pi-ai retries forever (the second measured wedged-session cause). The serialized request is measured after sanitizing; anything over `QDIV0_MAX_REQUEST_BYTES` (default 4.5 MB) fails fast with a terminal, non-retryable error — zero retries, zero network I/O — and an oversized user message is spilled verbatim to `.qdiv0/spill/` so no content is lost. |
 | **Context-ceiling guard** | A request estimated over the configured share of the model's context window (default 40%, hard max 60%, `QDIV0_COMPACT_THRESHOLD_PCT`) never reaches the network (the third measured wedged-session cause: the gateway's capacity-503 HTML page on ~40%-of-window requests spun the retry budget for hours). The overflow-worded error drives pi-ai's compact-and-retry recovery — recent context is preserved verbatim, nothing in the request is trimmed. The capacity-503 classifier branch converts that page into the same overflow when an estimate slips past the guard. |
-| **Attribution header** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited-provider@<version>` on every request, removed by `QDIV0_NO_ATTRIBUTION`. |
+| **Attribution header** | `X-Pi-Provider: gtrabanco/pi-qdiv0-unlimited@<version>` on every request, removed by `QDIV0_NO_ATTRIBUTION`. |
 
 ## 📊 Models
 
@@ -187,7 +187,7 @@ Provenance discipline: every value lives in `scripts/manual-overrides.ts` with a
 ## 📦 Installation
 
 ```bash
-pi install npm:@gtrabanco/pi-qdiv0-unlimited-provider
+pi install npm:pi-qdiv0-unlimited
 export QDIV0_API_KEY=sk-...   # or run /login qdiv0 inside pi
 ```
 

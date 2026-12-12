@@ -42,7 +42,7 @@ const BUILD_META: ModelFactsBuildMeta = {
  * One entry per billed chat model, keyed by model id, deep-frozen.
  *
  * ```ts
- * import { QDIV0_MODEL_FACTS } from "@gtrabanco/pi-qdiv0-unlimited-provider";
+ * import { QDIV0_MODEL_FACTS } from "pi-qdiv0-unlimited";
  * const facts = QDIV0_MODEL_FACTS["unlimited:qwen/qwen4-35b"];
  * facts.contextWindow;      // 262144
  * facts.billingClass;       // "quota-only"

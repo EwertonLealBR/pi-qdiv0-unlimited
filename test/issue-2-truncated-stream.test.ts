@@ -3,7 +3,7 @@
  * "Intermittent 'Stream ended without finish_reason' on GLM5.3-Flash (and other
  * QDivZero models)".
  *
- * https://github.com/gtrabanco/pi-qdiv0-provider/issues/2
+ * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/2
  *
  * The bug: the generated catalog declared `supportsFinishReason: false`. With
  * that flag, pi-ai converts a QDivZero/LiteLLM stream that closes WITHOUT a
