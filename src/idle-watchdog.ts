@@ -20,19 +20,35 @@
  * Escalation ladder (each level once per silence window; the next event
  * resets it):
  *
- *   1. `abortAfter` (default 90 s)  → `ctx.abort()`, fire-and-forget.
+ *   1. `abortAfter` (default 300 s) → `ctx.abort()`, fire-and-forget.
  *      `Agent.abort()` fires the abort controller synchronously before the
  *      hanging `await waitForIdle()`, so a signal-connected park unwinds.
  *      We NEVER await it: `AgentSession.abort()` awaits `waitForIdle()`,
  *      and that await is exactly what hangs. A throwing host abort is
  *      contained — recovery must never become the crash.
- *   2. `kickAfter` (default 180 s)  → a user-role kick through
+ *   2. `kickAfter` (default 600 s)  → a user-role kick through
  *      `pi.sendUserMessage(..., { deliverAs: "steer" })`, re-arming the loop
  *      when the run settled idle instead of finishing its continuation.
- *   3. `reportAfter` (default 300 s) → one console.warn + one bounded
+ *   3. `reportAfter` (default 900 s) → one console.warn + one bounded
  *      sidecar row (`qdiv0-watchdog.jsonl`, issue #77 sink) so incidents are
  *      attributable afterwards and pi-web#569's proposed host watchdog has
  *      operator-visible evidence.
+ *
+ * A tool execution in flight is NOT silence (issue #3): a `bash` sleep, a
+ * gate, a suite or a build emits nothing between `tool_execution_start` and
+ * its `tool_execution_end`, and the measured consequence of measuring it as
+ * silence was a false `ctx.abort()` at 90 s of a healthy run
+ * (`stopReason: "aborted"`, `durationMs: 1`, no provider request). The
+ * watchdog therefore tracks the pending `toolCallId`s from the event
+ * payloads and suspends the whole ladder while any tool is running; the
+ * window restarts at the end event, so a real park after a long tool still
+ * gets the full abort budget. A hung tool (start with no end) is outside
+ * this module's contract: aborting it would destroy work the transcript has
+ * not recorded, so the documented backstops are the operator and
+ * `scripts/qdiv0-piweb-watchdog.mjs`, exactly like the unlock below.
+ *
+ * The default ladder sits above ordinary gate wall time (issue #3: 90 s was
+ * below what healthy suites take) and below the host backstop's window.
  *
  * The guaranteed unlock (throwing the runtime away) stays with pi-web's
  * `closeActive` (`active.delete` happens before the hanging `abort()`);
@@ -50,13 +66,13 @@
 // ── Constants ────────────────────────────────────────────────────────────
 
 /** Silence window that arms the ladder; env override; 0 = off. */
-export const DEFAULT_IDLE_WATCHDOG_WINDOW_MS = 240_000;
+export const DEFAULT_IDLE_WATCHDOG_WINDOW_MS = 900_000;
 /** Level 1: abort the parked run after this much silence inside a run. */
-export const DEFAULT_IDLE_ABORT_AFTER_MS = 90_000;
+export const DEFAULT_IDLE_ABORT_AFTER_MS = 300_000;
 /** Level 2: send a steering kick after this much silence. */
-export const DEFAULT_IDLE_KICK_AFTER_MS = 180_000;
+export const DEFAULT_IDLE_KICK_AFTER_MS = 600_000;
 /** Level 3: report (warn + sidecar row) after this much silence. */
-export const DEFAULT_IDLE_REPORT_AFTER_MS = 300_000;
+export const DEFAULT_IDLE_REPORT_AFTER_MS = 900_000;
 /** How often the timer samples silence. */
 export const DEFAULT_IDLE_TICK_MS = 30_000;
 
@@ -86,6 +102,7 @@ export type IdleWatchdogActivityEvent =
 	| "message_end"
 	| "tool_call"
 	| "tool_execution_start"
+	| "tool_execution_update"
 	| "tool_execution_end"
 	| "tool_result"
 	| "turn_end"
@@ -104,6 +121,7 @@ const ACTIVITY_EVENTS: readonly IdleWatchdogActivityEvent[] = [
 	"message_end",
 	"tool_call",
 	"tool_execution_start",
+	"tool_execution_update",
 	"tool_execution_end",
 	"tool_result",
 	"turn_end",
@@ -115,9 +133,12 @@ const ACTIVITY_EVENTS: readonly IdleWatchdogActivityEvent[] = [
 ];
 
 export interface IdleWatchdogEvents {
-	record(event: IdleWatchdogActivityEvent): void;
+	/** Record one activity event; tool events carry their `toolCallId` payload. */
+	record(event: IdleWatchdogActivityEvent, payload?: unknown): void;
 	lastActivityAt: () => number;
 	runActive: () => boolean;
+	/** Tool call ids started and not yet ended (issue #3 gate). */
+	pendingToolCalls: () => readonly string[];
 }
 
 export interface IdleWatchdogSink {
@@ -157,6 +178,8 @@ export interface IdleWatchdogClockControl {
 	runActive: () => boolean;
 	/** Levels fired for the current silence window, in order. */
 	firedLevels: () => string[];
+	/** Tool call ids started and not yet ended. */
+	pendingToolCalls: () => readonly string[];
 }
 
 export interface RegisteredIdleWatchdog {
@@ -237,6 +260,15 @@ interface LadderState {
 	active: boolean;
 	/** Levels already fired for this window. */
 	fired: string[];
+	/** Tool calls in flight: a start without its matching end. */
+	pendingToolCalls: Set<string>;
+}
+
+/** The `toolCallId` a tool event carries, when it carries one. */
+function toolCallIdOf(payload: unknown): string | undefined {
+	if (typeof payload !== "object" || payload === null) return undefined;
+	const id = (payload as { toolCallId?: unknown }).toolCallId;
+	return typeof id === "string" && id.length > 0 ? id : undefined;
 }
 
 export interface RunningIdleWatchdog {
@@ -245,6 +277,8 @@ export interface RunningIdleWatchdog {
 	/** Run-active + fired-levels, mirroring `control` for convenience. */
 	runActive(): boolean;
 	firedLevels(): string[];
+	/** Tool call ids in flight, mirroring `control`. */
+	pendingToolCalls(): readonly string[];
 	/** Activity sink the registration wires its taps into. */
 	events: IdleWatchdogEvents;
 	/** Registration seams: the escalation hooks the host supplies. */
@@ -273,22 +307,34 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 	const sink = options.sink ?? createIdleWatchdogFileSink();
 	const warn = options.warn ?? ((message: string) => console.warn(message));
 
-	const state: LadderState = { lastActivityAt: now(), active: false, fired: [] };
+	const state: LadderState = { lastActivityAt: now(), active: false, fired: [], pendingToolCalls: new Set() };
 
 	const events: IdleWatchdogEvents = {
-		record(event) {
+		record(event, payload) {
 			const previous = state.lastActivityAt;
 			state.lastActivityAt = now();
-			if (event === "agent_start") state.active = true;
+			if (event === "agent_start") {
+				state.active = true;
+				// A fresh run cannot inherit a stale in-flight tool.
+				state.pendingToolCalls.clear();
+			}
 			if (event === "agent_settled") {
 				state.active = false;
 				state.fired.length = 0;
+				// A missed end must never wedge the ladder.
+				state.pendingToolCalls.clear();
+			}
+			const toolCallId = toolCallIdOf(payload);
+			if (toolCallId !== undefined) {
+				if (event === "tool_execution_start") state.pendingToolCalls.add(toolCallId);
+				else if (event === "tool_execution_end") state.pendingToolCalls.delete(toolCallId);
 			}
 			// Any event ends the current silence window.
 			if (now() !== previous) state.fired.length = 0;
 		},
 		lastActivityAt: () => state.lastActivityAt,
 		runActive: () => state.active,
+		pendingToolCalls: () => [...state.pendingToolCalls],
 	};
 
 	const fire = (level: string): boolean => {
@@ -317,6 +363,10 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 				return;
 			}
 		}
+		// A tool executing right now is work in flight, not a wedge (issue #3):
+		// no level fires while any start still lacks its end. The end event
+		// itself refreshes the clock, so the next window starts there.
+		if (state.pendingToolCalls.size > 0) return;
 		const silenceMs = now() - state.lastActivityAt;
 		const timeline: Array<[string, number]> = [
 			[IDLE_ABORT_LEVEL, config.abortAfterMs],
@@ -406,9 +456,11 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 		events,
 		runActive: () => state.active,
 		firedLevels: () => [...state.fired],
+		pendingToolCalls: () => [...state.pendingToolCalls],
 		control: {
 			runActive: () => state.active,
 			firedLevels: () => [...state.fired],
+			pendingToolCalls: () => [...state.pendingToolCalls],
 		},
 		/** Test/registration seam: the abort hook the ladder calls. */
 		setAbortHook: (hook: () => void) => {
@@ -457,8 +509,8 @@ export function registerQdiv0IdleWatchdog(
 		sendUserMessage(content: string, options?: { deliverAs?: string }): void;
 	},
 	options: IdleWatchdogOptions & {
-		/** Test seam: a ctx with abort() instead of the captured event ctx. */
-		ctxOverride?: { abort: () => void };
+		/** Test seam: a ctx with abort() (and optionally isIdle()) instead of the captured event ctx. */
+		ctxOverride?: { abort: () => void; isIdle?: () => boolean };
 		/** Test seam: an already-running watchdog instance to wire taps into. */
 		watchdog?: RunningIdleWatchdog & {
 			setAbortHook(hook: () => void): void;
@@ -474,7 +526,13 @@ export function registerQdiv0IdleWatchdog(
 			timerStopped: boolean;
 		};
 	} = {},
-): (RegisteredIdleWatchdog & { runActive(): boolean; firedLevels(): string[]; timerUnrefd: boolean; timerStopped: boolean }) | undefined {
+): (RegisteredIdleWatchdog & {
+	runActive(): boolean;
+	firedLevels(): string[];
+	pendingToolCalls(): readonly string[];
+	timerUnrefd: boolean;
+	timerStopped: boolean;
+}) | undefined {
 	const resolved = resolveIdleWatchdogOptions(options);
 	if (!resolved.enabled) return undefined;
 
@@ -490,10 +548,10 @@ export function registerQdiv0IdleWatchdog(
 		let lastIdle = () => false;
 		for (const event of ACTIVITY_EVENTS) {
 			unsubs.push(
-				pi.on(event, (_payload, ctx) => {
+				pi.on(event, (payload, ctx) => {
 					if (isHandlerCtx(ctx)) lastCtx = ctx;
 					if (isIdleCtx(ctx)) lastIdle = ctx.isIdle;
-					dog.events.record(event);
+					dog.events.record(event, payload);
 					return undefined;
 				}),
 			);
@@ -536,6 +594,7 @@ export function registerQdiv0IdleWatchdog(
 			},
 			runActive: dog.control.runActive,
 			firedLevels: dog.control.firedLevels,
+			pendingToolCalls: dog.control.pendingToolCalls,
 			get timerUnrefd() {
 				return dog.timerUnrefd;
 			},
@@ -562,9 +621,9 @@ export function registerQdiv0IdleWatchdog(
 	const unsubs: Array<() => void> = [];
 	for (const event of ACTIVITY_EVENTS) {
 		unsubs.push(
-			pi.on(event, (_payload, ctx) => {
+			pi.on(event, (payload, ctx) => {
 				if (isHandlerCtx(ctx)) lastCtx = ctx;
-				events.record(event);
+				events.record(event, payload);
 				return undefined;
 			}),
 		);
@@ -580,6 +639,7 @@ export function registerQdiv0IdleWatchdog(
 		},
 		runActive: control.runActive,
 		firedLevels: control.firedLevels,
+		pendingToolCalls: control.pendingToolCalls,
 		timerUnrefd: (watchdog as unknown as { timerUnrefd: boolean }).timerUnrefd,
 		timerStopped: (watchdog as unknown as { timerStopped: boolean }).timerStopped,
 	};

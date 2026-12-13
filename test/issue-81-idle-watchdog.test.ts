@@ -18,15 +18,15 @@
  * `setInterval` and escalates while any pi event flow stays silent during an
  * active run:
  *
- *   level 1  abortAfter  (default 90 s)  → ctx.abort() — fire-and-forget;
+ *   level 1  abortAfter  (default 300 s) → ctx.abort() — fire-and-forget;
  *              `Agent.abort()` fires the controller synchronously before the
  *              hanging `await waitForIdle()`, so a signal-connected park
  *              unwinds. We NEVER await ctx.abort(): AgentSession.abort()
  *              awaits waitForIdle() and that await is exactly what hangs.
- *   level 2  kickAfter   (default 180 s) → user-role kick through
+ *   level 2  kickAfter   (default 600 s) → user-role kick through
  *              `pi.sendUserMessage(..., { deliverAs: "steer" })` — re-arms
  *              the loop when the run settled idle instead of continuing.
- *   level 3  reportAfter (default 300 s) → one console.warn + one bounded
+ *   level 3  reportAfter (default 900 s) → one console.warn + one bounded
  *              sidecar row (`qdiv0-watchdog.jsonl`, issue #77 sink) so the
  *              incident is attributable after the fact and pi-web#569's
  *              proposed host watchdog has operator-visible evidence.
@@ -193,11 +193,11 @@ function startDog(clock: FakeClock, extra: Record<string, unknown> = {}) {
 }
 
 describe("idle watchdog constants and parsing", () => {
-	test("defaults: window 240s, abort 90s, kick 180s, report 300s, tick 30s", () => {
-		expect(DEFAULT_IDLE_WATCHDOG_WINDOW_MS).toBe(240_000);
-		expect(DEFAULT_IDLE_ABORT_AFTER_MS).toBe(90_000);
-		expect(DEFAULT_IDLE_KICK_AFTER_MS).toBe(180_000);
-		expect(DEFAULT_IDLE_REPORT_AFTER_MS).toBe(300_000);
+	test("defaults: window 900s, abort 300s, kick 600s, report 900s, tick 30s", () => {
+		expect(DEFAULT_IDLE_WATCHDOG_WINDOW_MS).toBe(900_000);
+		expect(DEFAULT_IDLE_ABORT_AFTER_MS).toBe(300_000);
+		expect(DEFAULT_IDLE_KICK_AFTER_MS).toBe(600_000);
+		expect(DEFAULT_IDLE_REPORT_AFTER_MS).toBe(900_000);
 		expect(DEFAULT_IDLE_TICK_MS).toBe(30_000);
 		expect(IDLE_ABORT_LEVEL).toBe("abort");
 		expect(IDLE_KICK_LEVEL).toBe("kick");

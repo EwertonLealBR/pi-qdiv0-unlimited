@@ -32,6 +32,11 @@ every `bun <path>.ts` command a skill or `AGENTS.md` names resolves. No harness
 is an orphan: `bench/issue-69-sanitizer-single-pass/single-pass-candidate.ts`
 keeps the rejected fused-pass implementation cited here, next to the
 measurement that rejected it (the two sanitizer walks are not a hotspot).
+`bench/3-idle-watchdog-tool-silence/diff-probe.ts` is issue #3's differential
+driver for the watchdog gate: run it against a `git archive <base>` copy and
+against this tree and diff the two outputs — the quiet and settled runs must
+stay identical, the no-tool park moves only by the requested threshold raise,
+and the tool-pending scenario must stop escalating mid-tool.
 
 ## Search tooling: ripgrep first, grep only as fallback
 

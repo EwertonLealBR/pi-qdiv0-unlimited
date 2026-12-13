@@ -127,9 +127,11 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 		registerQdiv0UsageCommand(pi);
 		registerQdiv0DebugCommand(pi);
 	}
-	// Idle-turn watchdog (wedged-session fix 3): detects the measured
+	// Idle-turn watchdog (wedged-session fix 4): detects the measured
 	// inter-turn park (last event a persisted tool result, then silence during
-	// a run) and escalates abort → steering kick → report.
+	// a run) and escalates abort → steering kick → report. A tool execution in
+	// flight suspends the ladder (issue #3): a long bash call, gate or suite is
+	// work in flight, not silence, and the window restarts at the tool's end.
 	// QDIV0_IDLE_WATCHDOG_MS=0 disables it entirely.
 	registerQdiv0IdleWatchdog(pi);
 }
