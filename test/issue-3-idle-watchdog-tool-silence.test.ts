@@ -111,6 +111,7 @@ function harness(): Harness {
 		ctxOverride: {
 			abort: () => aborts.push(t),
 			isIdle: () => false,
+			model: { provider: "qdiv0", id: "unlimited:fusion" },
 		},
 	});
 	if (registered === undefined) throw new Error("watchdog did not register");

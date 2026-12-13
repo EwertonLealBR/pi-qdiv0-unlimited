@@ -22,7 +22,10 @@ import { pathToFileURL } from "node:url";
 
 interface WatchdogModule {
 	createIdleWatchdog(options: Record<string, unknown>): {
-		events: { record(event: string, payload?: unknown): void };
+		events: {
+			record(event: string, payload?: unknown): void;
+			setActiveProvider?(capture: { present: boolean; provider: unknown } | undefined): void;
+		};
 		control: { firedLevels(): string[] };
 		setAbortHook(hook: () => void): void;
 		setKickHook(hook: (content: string) => void): void;
@@ -61,6 +64,9 @@ function makeProbe(mod: WatchdogModule): Probe {
 	});
 	dog.setAbortHook(() => aborts.push(t));
 	dog.setKickHook((content: string) => kicks.push(content));
+	// Provider-gate fixture (D-3-07): a qdiv0 session, so the probe measures
+	// the ladder itself (the gate's non-qdiv0 paths are unit-tested).
+	dog.events.setActiveProvider?.({ present: true, provider: "qdiv0" });
 	return {
 		step(ticks, event, payload) {
 			for (let i = 0; i < ticks; i++) {

@@ -89,8 +89,10 @@ Requirements, verbatim from issue #3, in the order the issue states them.
   No tool-scoped budget is invented; the documented backstops are the
   operator's abort and `scripts/qdiv0-piweb-watchdog.mjs`.
 - **A-5**: the host script's transcript-silence window is a separate surface
-  with its own 10-minute default; it is not touched here (advisory in the
-  handoff).
+  with its own 10-minute default at the time this unit was cut (advisory in
+  the handoff). CLOSED in the same session's follow-up: the default moved to
+  20 minutes, strictly behind the 900 s ladder walk (see ## Log, follow-up
+  entry 2).
 
 ## Acceptance criteria
 
@@ -278,6 +280,22 @@ are recorded in `## Log`, not silent.
   `park` 120000 → 330000, `tool-pending` `[abort,kick,report]` mid-tool →
   one abort at 450000 — next: owner verdict.
 
+- 2026-12-13 (follow-up, owner directive post-verify) — provider gate (D-3-07): the ladder now
+  intercedes only on sessions whose current model's provider is one of this package's
+  registered ids; foreign providers and provider-less models never fire, no-model hosts keep
+  the historical behaviour, a mid-session switch re-arms at the next event → evidence: `bun
+  test` 740 pass / 0 fail / 4502 expect / 65 files in 3.25 s (adds
+  `test/issue-3-watchdog-provider-gate.test.ts`, RED-first); `bun run typecheck` exit 0;
+  differential (probe fixture ctx now carries a qdiv0 model) unchanged: `park` 330000,
+  `tool-pending` one abort at 450000.
+- 2026-12-13 (follow-up 2, owner: "Arregla todo") — advisory A-5 closed: the host
+  backstop's transcript-silence default moves 10 → 20 minutes (`scripts/qdiv0-piweb-watchdog.mjs`),
+  strictly behind the in-provider watchdog's 900 s full ladder walk, so the script can no longer
+  stop a session the ladder is still recovering or a healthy single tool it cannot see →
+  evidence: `test/issue-3-piweb-watchdog-window.test.ts` pins the contract (RED-first: 2 failed
+  before the change); full gates green (742 pass / 0 fail); README mirrors env rows name 20
+  minutes; CHANGELOG `[1.10.0]` records the move.
+
 ### Evidence receipts
 
 | obligation | validator (foreground, 2026-12-13) | observed |
@@ -294,6 +312,8 @@ are recorded in `## Log`, not silent.
 | O10 | version / heading parity / `rg` docs checks | `1.10.0`; empty parity diff; `rg -c "tool_execution_start" README.md README.es.md` → 1 per file; `rg -c "300 s\|300_000" README.md README.es.md` → 2 per file |
 | O11 | `bun bench/3-idle-watchdog-tool-silence/diff-probe.ts <tree>` on `git archive 203d39f` and this tree | `quiet-run`/`settled` byte-identical; `park` → single abort 330000; `tool-pending` → single abort 450000; `tool-updates` base `[abort,kick,report]` → head `[]` |
 | O12 | new suite on the unmodified tree | RED: 0 pass / 7 fail, reproducer `Expected [] / Received [90000]` |
+| O13 (follow-up) | `bun test test/issue-3-watchdog-provider-gate.test.ts`; `bun test`; differential | gate corpus 7 pass / 0 fail (RED-first: 6 failed before the src/ gate); full gates green (740/0/4502/65); differential predicates unchanged |
+| O14 (follow-up 2) | `bun test test/issue-3-piweb-watchdog-window.test.ts`; `bun test` | backstop contract 2 pass / 0 fail (RED-first: 2 failed before the default moved); full gates green |
 
 ## Next
 

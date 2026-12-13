@@ -13,14 +13,17 @@
  * This script polls the session daemon over its unix socket and stops any
  * session that is streaming while its transcript has been silent for longer
  * than the configured window. The in-provider watchdog
- * (src/idle-watchdog.ts) aborts/kicks first; this script is the backstop.
+ * (src/idle-watchdog.ts) aborts/kicks/reports first (its full ladder walk
+ * ends at 900 s); this script is the backstop and its default sits
+ * strictly behind that walk, so a session the ladder is still recovering is
+ * never stopped from outside (issue #3 advisory A-5).
  *
  * Usage:
  *   bun scripts/qdiv0-piweb-watchdog.mjs [--once] [--idle-minutes N] [--dry-run]
  *
  * Environment:
  *   PI_WEB_SESSIOND_SOCKET  socket path (default /home/agent/.pi-web/sessiond.sock)
- *   WATCHDOG_IDLE_MINUTES   silence window in minutes (default 10)
+ *   WATCHDOG_IDLE_MINUTES   silence window in minutes (default 20)
  *
  * Install (systemd user timer):
  *   systemd-run --user --unit=qdiv0-piweb-watchdog --on-calendar="*:*:0/5"
@@ -37,8 +40,8 @@ const dryRun = args.includes("--dry-run");
 const idleMinutesFlag = args.indexOf("--idle-minutes");
 const idleMinutes = idleMinutesFlag >= 0
 	? Number(args[idleMinutesFlag + 1])
-	: Number(process.env.WATCHDOG_IDLE_MINUTES ?? 10);
-const idleMs = (Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : 10) * 60_000;
+	: Number(process.env.WATCHDOG_IDLE_MINUTES ?? 20);
+const idleMs = (Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : 20) * 60_000;
 
 async function fetchJson(path, init) {
 	const res = await fetch(`http://localhost${path}`, {

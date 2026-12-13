@@ -163,13 +163,17 @@ function clockPair(clock: FakeClock) {
 	};
 }
 
-function makeCtx(overrides: Partial<{ isIdle: () => boolean; abort: () => void }> = {}) {
+function makeCtx(overrides: Partial<{ isIdle: () => boolean; abort: () => void; model: unknown }> = {}) {
 	const aborts: number[] = [];
 	const ctx = {
 		isIdle: overrides.isIdle ?? (() => false),
 		abort: overrides.abort ?? (() => {
 			aborts.push(clock_now());
 		}),
+		// Provider gate fixture (D-3-07): the suite exercises the ladder's
+		// qdiv0 path; the gate's foreign/no-model paths live in their own
+		// corpus (test/issue-3-watchdog-provider-gate.test.ts).
+		model: overrides.model ?? { provider: "qdiv0", id: "unlimited:fusion" },
 		__aborts: aborts,
 	};
 	return ctx;

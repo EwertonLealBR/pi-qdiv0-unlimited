@@ -112,6 +112,8 @@ export type IdleWatchdogActivityEvent =
 	| "input"
 	| "provider_stream_event";
 
+import { PROVIDERS } from "./providers.ts";
+
 const ACTIVITY_EVENTS: readonly IdleWatchdogActivityEvent[] = [
 	"before_agent_start",
 	"agent_start",
@@ -139,6 +141,11 @@ export interface IdleWatchdogEvents {
 	runActive: () => boolean;
 	/** Tool call ids started and not yet ended (issue #3 gate). */
 	pendingToolCalls: () => readonly string[];
+	/**
+	 * Provider-gate capture (D-3-07): the registration taps feed the latest
+	 * event ctx's model provider; the gate consults it on every tick.
+	 */
+	setActiveProvider(capture: { present: boolean; provider: unknown } | undefined): void;
 }
 
 export interface IdleWatchdogSink {
@@ -171,6 +178,11 @@ export interface IdleWatchdogOptions {
 	kick?: (content: string) => void;
 	/** Optional abort override; registration wires the captured ctx. */
 	abort?: () => void;
+	/**
+	 * Provider gate (D-3-07): resolves the session's current model. The
+	 * default registration feeds it from the latest event ctx's `ctx.model`.
+	 */
+	activeModel?: () => { provider?: unknown } | undefined;
 }
 
 export interface IdleWatchdogClockControl {
@@ -262,6 +274,13 @@ interface LadderState {
 	fired: string[];
 	/** Tool calls in flight: a start without its matching end. */
 	pendingToolCalls: Set<string>;
+	/**
+	 * Provider gate capture (D-3-07): the latest event ctx's model provider.
+	 * `undefined` = no model observed yet (historical behaviour); otherwise
+	 * `{ present, provider }` where `present: false` means a model object
+	 * without a provider field (conservatively foreign).
+	 */
+	activeProvider: { present: boolean; provider: unknown } | undefined;
 }
 
 /** The `toolCallId` a tool event carries, when it carries one. */
@@ -269,6 +288,23 @@ function toolCallIdOf(payload: unknown): string | undefined {
 	if (typeof payload !== "object" || payload === null) return undefined;
 	const id = (payload as { toolCallId?: unknown }).toolCallId;
 	return typeof id === "string" && id.length > 0 ? id : undefined;
+}
+
+/**
+ * The provider-gate capture from an event ctx (D-3-07): `{ present: true,
+ * provider }` when ctx carries a model with a provider field; `{ present:
+ * false }` when the ctx carries a model object without one; `undefined` when
+ * the ctx carries no model (older pi / narrow doubles → historical
+ * behaviour).
+ */
+function providerOfCtx(ctx: unknown): { present: boolean; provider: unknown } | undefined {
+	if (typeof ctx !== "object" || ctx === null) return undefined;
+	if (!("model" in ctx)) return undefined;
+	const model = (ctx as { model?: unknown }).model;
+	if (model === undefined || model === null) return undefined;
+	if (typeof model !== "object") return { present: false, provider: undefined };
+	const provider = (model as { provider?: unknown }).provider;
+	return typeof provider === "string" ? { present: true, provider } : { present: false, provider: undefined };
 }
 
 export interface RunningIdleWatchdog {
@@ -307,7 +343,35 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 	const sink = options.sink ?? createIdleWatchdogFileSink();
 	const warn = options.warn ?? ((message: string) => console.warn(message));
 
-	const state: LadderState = { lastActivityAt: now(), active: false, fired: [], pendingToolCalls: new Set() };
+	const state: LadderState = {
+		lastActivityAt: now(),
+		active: false,
+		fired: [],
+		pendingToolCalls: new Set(),
+		activeProvider: undefined,
+	};
+
+	/**
+	 * Provider gate (D-3-07): true when the ladder may fire. A model reported
+	 * by the host must carry one of this package's registered provider ids;
+	 * a model without a provider field is conservatively treated as foreign.
+	 * No model reported at all → historical behaviour (fail-open).
+	 */
+	const providerGateOpen = (): boolean => {
+		const model = options.activeModel?.();
+		const captured = state.activeProvider;
+		if (captured !== undefined) {
+			if (!captured.present) return false;
+			return PROVIDERS.some((p) => p.id === captured.provider);
+		}
+		if (model !== undefined) {
+			if (typeof model !== "object" || model === null) return false;
+			const provider = (model as { provider?: unknown }).provider;
+			if (typeof provider !== "string") return false;
+			return PROVIDERS.some((p) => p.id === provider);
+		}
+		return true;
+	};
 
 	const events: IdleWatchdogEvents = {
 		record(event, payload) {
@@ -335,6 +399,9 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 		lastActivityAt: () => state.lastActivityAt,
 		runActive: () => state.active,
 		pendingToolCalls: () => [...state.pendingToolCalls],
+		setActiveProvider(capture) {
+			state.activeProvider = capture;
+		},
 	};
 
 	const fire = (level: string): boolean => {
@@ -367,6 +434,11 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 		// no level fires while any start still lacks its end. The end event
 		// itself refreshes the clock, so the next window starts there.
 		if (state.pendingToolCalls.size > 0) return;
+		// Provider gate (D-3-07): this package must not intercede on sessions
+		// whose current model belongs to another provider. A model reported by
+		// the host (or a provider-less model) outside this package's registry
+		// suspends the ladder; no model at all keeps the historical behaviour.
+		if (!providerGateOpen()) return;
 		const silenceMs = now() - state.lastActivityAt;
 		const timeline: Array<[string, number]> = [
 			[IDLE_ABORT_LEVEL, config.abortAfterMs],
@@ -510,7 +582,7 @@ export function registerQdiv0IdleWatchdog(
 	},
 	options: IdleWatchdogOptions & {
 		/** Test seam: a ctx with abort() (and optionally isIdle()) instead of the captured event ctx. */
-		ctxOverride?: { abort: () => void; isIdle?: () => boolean };
+		ctxOverride?: { abort: () => void; isIdle?: () => boolean; model?: unknown };
 		/** Test seam: an already-running watchdog instance to wire taps into. */
 		watchdog?: RunningIdleWatchdog & {
 			setAbortHook(hook: () => void): void;
@@ -551,6 +623,8 @@ export function registerQdiv0IdleWatchdog(
 				pi.on(event, (payload, ctx) => {
 					if (isHandlerCtx(ctx)) lastCtx = ctx;
 					if (isIdleCtx(ctx)) lastIdle = ctx.isIdle;
+					const providerCapture = providerOfCtx(ctx);
+					if (providerCapture !== undefined) dog.events.setActiveProvider(providerCapture);
 					dog.events.record(event, payload);
 					return undefined;
 				}),
@@ -570,6 +644,12 @@ export function registerQdiv0IdleWatchdog(
 			options.ctxOverride && typeof (options.ctxOverride as { isIdle?: unknown }).isIdle === "function"
 				? (options.ctxOverride as unknown as { isIdle: () => boolean }).isIdle
 				: undefined;
+		// The ctxOverride test seam also feeds the provider gate (D-3-07):
+		// ctx.model absent → no capture (historical behaviour); present → the
+		// same capture the production taps would deliver.
+		const overrideProvider =
+			options.ctxOverride !== undefined ? providerOfCtx(options.ctxOverride) : undefined;
+		dog.events.setActiveProvider(overrideProvider);
 		dog.setIdleGate(() => {
 			if (overrideIdle !== undefined) {
 				try {
@@ -623,6 +703,8 @@ export function registerQdiv0IdleWatchdog(
 		unsubs.push(
 			pi.on(event, (payload, ctx) => {
 				if (isHandlerCtx(ctx)) lastCtx = ctx;
+				const providerCapture = providerOfCtx(ctx);
+				if (providerCapture !== undefined) events.setActiveProvider(providerCapture);
 				events.record(event, payload);
 				return undefined;
 			}),
