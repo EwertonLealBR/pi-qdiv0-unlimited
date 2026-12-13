@@ -140,3 +140,13 @@ Chronological, append-only journal of working sessions on this repository.
 - **Summary:** Correction of the two log entries written minutes ago, whose mechanical facts went stale mid-session: `origin/main` moved to `bfada5b` while they were being written (a concurrent conversation pushed), so "main is 4/5 commits ahead of origin/main" was already false when committed. The session's real state is now recorded here instead of editing those entries — the journal is append-only.
 - **Decisions:** Append a correction rather than amend `bfada5b` or `2ecb875`; keep the substantive narrative where it was written and let this entry carry only the corrected facts.
 - **Next:** Accurate resume state: `main` is **1 commit ahead of `origin/main`** (`2ecb875`, this log line) — everything else through `eb7d09e` is already pushed. Gates green at HEAD (742 pass / 0 fail / 4507 expect / 66 files in 3.34 s; `bun run typecheck` exit 0). Issue #3 stays OPEN on GitHub until the owner closes it once 1.10.0 is published; the running pi-web sessiond still holds the pre-fix package until its restart.
+
+---
+
+## 2026-12-13 — main — issue #3 closed on GitHub
+
+- **Commits:** 0 (no code change; documentation of a forge action only)
+- **Files:** docs/LOGS.md (this entry)
+- **Summary:** Closed gtrabanco/pi-qdiv0-unlimited#3 with an English completion comment: the fix was applied and verified (commits `c30aa73` and `486c257`, key commit cited `486c257`; differential + RED-first corpora + external verify VERIFIED 0 blockers, gates green), pointing at the full record in `docs/fix/3-idle-watchdog-tool-silence/`.
+- **Decisions:** Closing language kept factual; the comment cites the recorded unit evidence rather than re-arguing the fix.
+- **Next:** Resume points unchanged: push `main` when the maintainer decides; the running pi-web sessiond still holds the pre-fix package until a daemon restart with the installed release.
