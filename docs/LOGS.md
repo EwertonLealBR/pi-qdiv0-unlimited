@@ -150,3 +150,10 @@ Chronological, append-only journal of working sessions on this repository.
 - **Summary:** Closed gtrabanco/pi-qdiv0-unlimited#3 with an English completion comment: the fix was applied and verified (commits `c30aa73` and `486c257`, key commit cited `486c257`; differential + RED-first corpora + external verify VERIFIED 0 blockers, gates green), pointing at the full record in `docs/fix/3-idle-watchdog-tool-silence/`.
 - **Decisions:** Closing language kept factual; the comment cites the recorded unit evidence rather than re-arguing the fix.
 - **Next:** Resume points unchanged: push `main` when the maintainer decides; the running pi-web sessiond still holds the pre-fix package until a daemon restart with the installed release.
+
+## 2026-12-14 — main — issue #4 re-probe (owner-directed evidence check)
+- **Commits:** 0 (no code change; probe + this entry only)
+- **Files:** docs/LOGS.md (this entry)
+- **Summary:** Owner asked why issue #4's 503s would be qdiv0's fault "si los modelos funcionan desde la interfaz web". Re-ran the issue's trivial probe (1 call/model, "di OK", max_tokens 8) with the env key: all five reported ids (subscription gpt-6.1-sol/terra, gpt-6-astra, gpt-6-luna, ergo-1.0) AND public-tier `gpt-6-luna` / `gpt-6.2-sol` answer HTTP 503 with the same Valendra HTML capacity page; control `unlimited:qwen/qwen4-35b` answers 200. `/v1/models` still advertises every affected id on both tiers. The outage persists ≥1 day after filing.
+- **Decisions:** Outcome contract verdict for "apply issue #4" remains `empty` in-repo: every named defect is gateway-side (the two Request items ask QDivZero for a status channel and a recovery window). No catalog value is contradicted (ladders/windows are orthogonal to a capacity outage). Web-UI-vs-API divergence is consistent with a different serving path on the web app; not verifiable unauthenticated.
+- **Next:** Issue #4 stays an API-support request awaiting QDivZero (status channel / recovery window / family recovery). Fresh evidence above is ready to post as an issue comment when the maintainer asks for it.
