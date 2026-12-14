@@ -388,13 +388,13 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		name: "GPT-6 Astra",
 		reasoning: true,
 		input: ["text", "image"],
-		contextWindow: 384_000,
+		contextWindow: 1_050_000,
 		maxTokens: 131_072,
 		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
 		thinkingLevelMap: { off: "none" },
 		note:
 			"Plan credit-priced GPT-6 Astra. " +
-			`contextWindow 384000 confirmed manually against the live gateway on 2026-12-10 (maintainer report; the models row's context_length 1050000 overstates the window); ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
+			`contextWindow 1050000 from the live GET /v1/models row (context_length, 2026-12-14 re-read: the row still carries 1050000); endpoint values take precedence over manual notes per owner policy 2026-12-14 - the earlier 384000 manual confirmation (2026-12-10, "the row's 1050000 overstates the window") is superseded as a pin and kept as history; ${PLAN_MEASURED_2026_12_09}; the row also carries the 'vision' capability. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
 			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
