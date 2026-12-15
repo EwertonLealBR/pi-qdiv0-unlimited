@@ -94,7 +94,7 @@ These are the decision router's deciders: `public:clef-2` (Clef 2, launched 2026
 | `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
 | `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
 
-**PI WEB fallback.** PI WEB rejects virtual-model registration by policy ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); there the same short ids are served as plain provider alias models — each 1:1 to its physical entry, appended after the physical rows, filtered and refreshed exactly like their twins. `registerQdiv0VirtualModels` picks the mechanism from the `PI_WEB_SESSION` host marker.
+**PI WEB fallback.** PI WEB rejects virtual-model registration by policy ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); there the same short ids are served as plain provider alias models — each 1:1 to its physical entry, appended after the physical rows, filtered and refreshed exactly like their twins. `registerQdiv0VirtualModels` picks the mechanism from the `PI_WEB_SESSION` host marker. Since pi-ai builds the wire payload from the selected row's id, the alias sanitizer rewrites `model` back to the physical gateway id — the gateway never sees the short id (it answers short-id requests with empty 200s, measured 2026-12-15).
 
 ## 🔧 Commands
 

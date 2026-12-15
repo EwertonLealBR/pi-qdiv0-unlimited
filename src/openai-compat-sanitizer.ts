@@ -359,6 +359,17 @@ export interface SanitizerOptions {
 	 * payloads and non-overridden models stay on the strict shape.
 	 */
 	preserveMaxCompletionTokens?: boolean;
+	/**
+	 * The model id the WIRE must carry when it differs from the payload's.
+	 * The PI WEB alias fallback (jmfederico/pi-web#549) serves short ids as
+	 * plain provider models, and pi-ai builds the payload from the selected
+	 * model's id — the QDivZero gateway does not serve those short ids
+	 * (measured 2026-12-15: every short-id request answered HTTP 200 with an
+	 * empty completion and zero usage). The factory supplies the physical
+	 * gateway id behind the selection; when absent the payload's `model` field
+	 * is left untouched.
+	 */
+	wireModelId?: string;
 }
 
 /**
@@ -400,6 +411,21 @@ export function sanitizeOpenAICompatPayload(payload: unknown, options: Sanitizer
 	) {
 		out.max_tokens = out.max_completion_tokens;
 		delete out.max_completion_tokens;
+	}
+	// The wire model id (PI WEB alias fallback): pi-ai builds the payload from
+	// the selected model's id, and the alias rows carry the short host-facing
+	// ids. QDivZero serves only the full catalog ids — a short-id request
+	// answers 200 with an empty completion (measured 2026-12-15 against the
+	// attempt sidecar). When the caller supplies the physical id behind the
+	// selection, the wire must carry it; without the option the field stays
+	// exactly as pi-ai built it.
+	if (
+		options.wireModelId !== undefined &&
+		typeof out.model === "string" &&
+		out.model.length > 0 &&
+		out.model !== options.wireModelId
+	) {
+		out.model = options.wireModelId;
 	}
 	// QDivZero rejects an EMPTY `tools` array with HTTP 400 `Invalid request. Check
 	// your request parameters.` (verified against the live gateway 2026-09-09:

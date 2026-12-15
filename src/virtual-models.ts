@@ -80,6 +80,12 @@ export function aliasIdOf(physicalId: string): string | undefined {
  * provider model — a 1:1 alias, so the wire keeps the physical gateway id while
  * selection shows the short form. A physical id missing from the generated
  * catalog never yields an alias (the catalog decides what exists).
+ *
+ * The wire rewrite itself lives in the provider factory: pi-ai builds the
+ * payload from the selected row's id, so the strict sanitizer maps the alias
+ * row's short id back to its physical twin (`wireModelId`) before the request
+ * leaves — the gateway answers short-id requests with empty 200s (measured
+ * 2026-12-15), so the short form must never reach it.
  */
 export function qdiv0AliasModels(source: CatalogSource): Model<"openai-completions">[] {
 	const aliases: Model<"openai-completions">[] = [];

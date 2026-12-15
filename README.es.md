@@ -94,7 +94,7 @@ Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12)
 | `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
 | `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
 
-**Fallback PI WEB.** PI WEB rechaza el registro de modelos virtuales por política ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); allí los mismos ids cortos se sirven como modelos alias del proveedor — cada uno 1:1 con su entrada física, añadidos tras las filas físicas, y filtrados/actualizados exactamente como sus gemelos. `registerQdiv0VirtualModels` elige el mecanismo leyendo el marcador de host `PI_WEB_SESSION`.
+**Fallback PI WEB.** PI WEB rechaza el registro de modelos virtuales por política ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); allí los mismos ids cortos se sirven como modelos alias del proveedor — cada uno 1:1 con su entrada física, añadidos tras las filas físicas, y filtrados/actualizados exactamente como sus gemelos. `registerQdiv0VirtualModels` elige el mecanismo leyendo el marcador de host `PI_WEB_SESSION`. Dado que pi-ai construye el payload del cable desde el id de la fila seleccionada, el sanitizer alias reescribe `model` de vuelta al id físico del gateway — el gateway nunca ve el id corto (responde a las peticiones con id corto con 200 vacíos, medido el 2026-12-15).
 
 ## 🔧 Commands
 

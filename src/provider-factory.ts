@@ -139,15 +139,39 @@ function modelSendsMaxCompletionTokens(model: unknown): boolean {
 	return isObject(compat) && compat.maxTokensField === "max_completion_tokens";
 }
 
-export function wrapApiForStrictSanitization(api: ProviderStreams): ProviderStreams {
+/**
+ * The physical gateway id behind a host-facing model selection. The PI WEB
+ * alias fallback (jmfederico/pi-web#549) serves short ids as plain provider
+ * models, and pi-ai builds the wire payload from the selected id — without
+ * this mapping the gateway would receive the short id, which it does not
+ * serve (empty 200s, measured 2026-12-15). Unknown or absent ids map to
+ * undefined: the payload's model field is left untouched, so physical
+ * selections and the bare-pi path never change.
+ */
+function wireModelIdFor(
+	model: unknown,
+	wireModelIds: Readonly<Record<string, string>> | undefined,
+): string | undefined {
+	if (wireModelIds === undefined || !isObject(model)) return undefined;
+	const id = (model as { id?: unknown }).id;
+	if (typeof id !== "string" || id.length === 0) return undefined;
+	return wireModelIds[id];
+}
+
+export function wrapApiForStrictSanitization(
+	api: ProviderStreams,
+	wireModelIds?: Readonly<Record<string, string>>,
+): ProviderStreams {
 	const withSanitizer = <TOptions extends object | undefined>(options: TOptions): TOptions => {
 		const userOnPayload = isObject(options) ? (options.onPayload as unknown) : undefined;
 		return {
 			...((options ?? {}) as Record<string, unknown>),
 			onPayload: async (payload: unknown, model: unknown) => {
+				const wireModelId = wireModelIdFor(model, wireModelIds);
 				const sanitized = sanitizeOpenAICompatPayload(payload, {
 					preserveStreamOptions: modelSupportsUsageInStreaming(model),
 					preserveMaxCompletionTokens: modelSendsMaxCompletionTokens(model),
+					...(wireModelId !== undefined ? { wireModelId } : {}),
 				});
 				if (typeof userOnPayload === "function") {
 					const userResult = await (userOnPayload as (p: unknown, m: unknown) => unknown)(sanitized, model);
@@ -431,14 +455,19 @@ export async function createQdiv0CompatibleProvider(
 			//   (web search / vector database) and paranoid-mode headers. It sits
 			//   INSIDE the sanitizer on purpose: the strict pass sees the base
 			//   payload first, then the gateway-extension tool types are appended.
-			// - Strict sanitizer (innermost): schema conformance of the wire payload.
+			// - Strict sanitizer (innermost): schema conformance of the wire payload,
+	//   plus the PI WEB alias wire-id rewrite. The alias map is passed
+	//   unconditionally: on bare pi, pi core resolves virtual models to physical
+	//   ids before the provider's stream ever runs, so the rewrite is a no-op
+	//   there; on a PI WEB host it keeps the short host-facing ids off the wire
+	//   (the gateway answers those with empty 200s — measured 2026-12-15).
 			api: withHttpAttemptCapture(
 				withStreamIdleGuard(
 					withRequestSizeGuard(
 						withContextCeilingGuard(
 							withCacheAnomalyCapture(
 								withContextOverflowClassification(
-									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory(), QDIV0_VIRTUAL_MODEL_IDS)),
 								),
 								{
 									sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
