@@ -16,10 +16,6 @@
  *     openai-completions streaming implementation is resolved dynamically —
  *     see provider-factory.ts for why.
  *
- *  2. Virtual models (pi >= 0.99): short ids for the unlimited tier
- *     (`qdiv0/glm-5.3-flash` → `unlimited:z.ai/glm-5.3-flash`), each routing
- *     1:1 to its physical catalog model — see src/virtual-models.ts.
- *
  * Platform features ride the request path (src/platform-features.ts):
  * `QDIV0_WEB_SEARCH=1` and `QDIV0_VECTOR_DB=<slug>` append QDivZero's
  * server-side tools, and `QDIV0_PARANOID=mask|redacted` sends the platform's
@@ -33,11 +29,8 @@ import { registerQdiv0UsageCommand } from "./usage.ts";
 import { registerQdiv0DebugCommand } from "./debug-command.ts";
 import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
-import { registerQdiv0VirtualModels } from "./virtual-models.ts";
-import { registerQdiv0AutoRouter } from "./auto-router.ts";
 import { registerQdiv0IdleWatchdog } from "./idle-watchdog.ts";
 import { qdiv0MultimodalTools } from "./qdiv0-tool-defs.ts";
-import { isPiWebHost } from "./pi-web-host.ts";
 import { PROVIDERS } from "./providers.ts";
 import { QDIV0_API_KEY_ENV } from "./api-key.ts";
 
@@ -53,12 +46,7 @@ async function registerProviderCompat(
 ): Promise<void> {
 	let native: Provider<"openai-completions"> | undefined;
 	try {
-		// PI WEB rejects virtual-model registration (jmfederico/pi-web#549), so
-		// there the provider itself serves the short ids as plain alias models.
-		// The legacy config fallback below keeps the physical ids only: pi-ai's
-		// config-built catalog has no alias layer, and a PI WEB host that lands
-		// here still has every physical id.
-		native = await createQdiv0CompatibleProvider(config, { shortIdAliases: isPiWebHost() });
+		native = await createQdiv0CompatibleProvider(config);
 		pi.registerProvider(native);
 		return;
 	} catch (error) {
@@ -103,15 +91,7 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	);
 	for (const config of PROVIDERS) {
 		await registerProviderCompat(pi, config);
-		// Short-id virtual models route 1:1 to the physical catalog entries.
-		registerQdiv0VirtualModels(pi, { providerId: config.id, baseUrl: config.baseUrl });
 	}
-	// The decision router (`qdiv0/auto`): classifies the opening prompt once
-	// per session branch (policy `default`) and routes complex/standard work.
-	// Behaviour is file-configurable — pi-qdiv0-config.json, see
-	// src/qdiv0-config.ts for the vocabulary and the search order. A PI WEB
-	// host no-ops inside (registerVirtualModel is shadowed there).
-	registerQdiv0AutoRouter(pi);
 	// Native multimodal tools (the pi-nan-provider #85 pattern): image
 	// generation/edit (H3 Image), video (H3 Lite) and document staging for the
 	// chat `file` part. Deferred by default — they spend credits per call —
@@ -203,13 +183,3 @@ export {
 	type ContextCeilingGuardOptions,
 } from "./context-ceiling-guard.ts";
 export { PROVIDERS, QDIV0_PROVIDER } from "./providers.ts";
-export { QDIV0_VIRTUAL_MODEL_IDS, registerQdiv0VirtualModels, qdiv0AliasModels, aliasIdOf } from "./virtual-models.ts";
-export {
-	resolveParanoidHeaders,
-	resolvePlatformToolConfig,
-	appendPlatformTools,
-	withQdiv0PlatformFeatures,
-	type PlatformTool,
-	type PlatformToolConfig,
-	type Qdiv0ParanoidMode,
-} from "./platform-features.ts";

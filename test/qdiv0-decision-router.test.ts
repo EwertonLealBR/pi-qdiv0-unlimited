@@ -8,7 +8,6 @@
 import { describe, expect, test } from "bun:test";
 import { DECIDER_FALLBACK_MODEL_ID, DECIDER_MODEL_CANDIDATES, DECIDER_MODEL_ID, DECIDER_PROVIDER_PRECEDENCE, classifyComplexity, findDeciderModel, lastUserText, resolveDecider, resolvePhaseModels, shouldClassify } from "../src/decision-router.ts";
 import { DEFAULT_ROUTER_CONFIG } from "../src/qdiv0-config.ts";
-import { registerQdiv0AutoRouter } from "../src/auto-router.ts";
 
 const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
 
@@ -238,81 +237,6 @@ describe("resolveDecider registry contract", () => {
 		expect(resolveDecider(registry as never, pinned, ["nan", "qdiv0"])).toBeUndefined();
 		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
 		expect(decider?.provider).toBe("nan"); // precedence keeps nan serving it
-	});
-});
-
-// ── PI WEB host: registerVirtualModel is deliberately shadowed there ────────
-// (jmfederico/pi-web#549). registerQdiv0AutoRouter must detect the host and
-// no-op like the short-id layer does, instead of registering a router that
-// throws at bind time.
-describe("registerQdiv0AutoRouter host dispatch", () => {
-	test("a PI WEB host registers nothing and returns undefined", () => {
-		const saved = process.env.PI_WEB_SESSION;
-		process.env.PI_WEB_SESSION = "1";
-		try {
-			let registered = 0;
-			const pi = {
-				registerVirtualModel: () => {
-					registered += 1;
-				},
-				unregisterVirtualModel: () => {},
-			} as never;
-			const config = registerQdiv0AutoRouter(pi, { workspaceRoot: "/tmp", agentDir: "/tmp/none", loadConfig: () => ({ config: undefined }) });
-			expect(config).toBeUndefined();
-			expect(registered).toBe(0);
-		} finally {
-			if (saved === undefined) delete process.env.PI_WEB_SESSION;
-			else process.env.PI_WEB_SESSION = saved;
-		}
-	});
-
-	test("a bare pi host registers the qdiv0/auto virtual model", () => {
-		const saved = process.env.PI_WEB_SESSION;
-		delete process.env.PI_WEB_SESSION;
-		try {
-			const registered: Array<{ provider: string; id: string; route: (request: unknown, ctx: unknown) => unknown }> = [];
-			const pi = {
-				registerVirtualModel: (entry: { provider: string; id: string; route: (request: unknown, ctx: unknown) => unknown }) => {
-					registered.push(entry);
-				},
-				unregisterVirtualModel: () => {},
-			} as never;
-			const config = registerQdiv0AutoRouter(pi, { workspaceRoot: "/tmp", agentDir: "/tmp/none", loadConfig: () => ({ config: undefined }) });
-			expect(registered).toHaveLength(1);
-			expect(registered[0]!.provider).toBe("qdiv0");
-			expect(registered[0]!.id).toBe("auto");
-			expect(typeof registered[0]!.route).toBe("function");
-			expect(config?.policy).toBe("default");
-		} finally {
-			if (saved === undefined) delete process.env.PI_WEB_SESSION;
-			else process.env.PI_WEB_SESSION = saved;
-		}
-	});
-});
-
-// ── Runtime discovery: find() can return the SHORT-ID VIRTUAL model ─────────
-// On a bare pi host the short ids register as virtual models (api pi-virtual)
-// under the same provider id. resolvePhaseModels must never return one of
-// those as a routing target: pi's ModelRuntime.getPhysicalModel rejects them
-// ("routed to qdiv0/glm-5.3-flash, which is not a physical model" — measured
-// live 2026-12-10). A virtual alias resolves to its physical catalog entry.
-describe("resolvePhaseModels virtual-alias runtime contract", () => {
-	test("a virtual alias found by find() resolves to its physical model, never the pi-virtual entry", () => {
-		const physical = fakeModel("unlimited:z.ai/glm-5.3-flash", "qdiv0");
-		const virtualAlias = { id: "glm-5.3-flash", provider: "qdiv0", api: "pi-virtual" } as never;
-		const catalog = new Map([
-			["qdiv0\0glm-5.3-flash", virtualAlias],
-			["qdiv0\0unlimited:z.ai/glm-5.3-flash", physical],
-			["qdiv0\0gpt-6-luna", fakeModel("subscription:openai/gpt-6-luna", "qdiv0")],
-		]);
-		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
-		const phases = resolvePhaseModels(
-			{ ...DEFAULT_ROUTER_CONFIG, complexModel: "glm-5.3-flash", standardModel: "gpt-6-luna" } as never,
-			find as never,
-		);
-		expect(phases.complex.api).not.toBe("pi-virtual");
-		expect(phases.complex.id).toBe("unlimited:z.ai/glm-5.3-flash");
-		expect(phases.standard.id).toBe("subscription:openai/gpt-6-luna");
 	});
 });
 

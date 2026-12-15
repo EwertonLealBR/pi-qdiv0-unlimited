@@ -40,7 +40,6 @@
  * router's timeout/fallback handles the rest.
  */
 
-import { QDIV0_VIRTUAL_MODEL_IDS } from "./virtual-models.ts";
 import type { ClassifierModel, Model } from "@earendil-works/pi-ai";
 import type { ResolvedRouterConfig, RouterPolicy } from "./qdiv0-config.ts";
 
@@ -256,22 +255,9 @@ export type PhaseModelSetting = string | undefined;
 export function resolvePhaseModels(config: ResolvedRouterConfig, find: (providerId: string, id: string) => Model<"openai-completions"> | undefined): { complex: Model<"openai-completions">; standard: Model<"openai-completions"> } {
 	// A routing target must be a PHYSICAL model: pi's ModelRuntime.getPhysicalModel
 	// rejects `pi-virtual` entries ("routed to ..., which is not a physical model",
-	// measured live 2026-12-10). On a bare pi host the short ids ARE registered
-	// virtual models under this provider id, so a lookup that returns one resolves
-	// through the 1:1 alias map to its physical catalog entry instead.
-	const resolvePhysical = (found: Model<"openai-completions"> | undefined): Model<"openai-completions"> | undefined => {
-		if (!found) return undefined;
-		// pi core's VIRTUAL_MODEL_API value ("pi-virtual", not re-exported from
-		// the public entry) — a virtual entry's api at runtime. The Model type
-		// cannot carry it, so the check rides an api-shaped view.
-		if ((found as { api: string }).api !== "pi-virtual") return found;
-		const physicalId = QDIV0_VIRTUAL_MODEL_IDS[found.id];
-		if (!physicalId) return undefined;
-		const parts = physicalId.split("/");
-		const providerId = parts.length > 1 ? parts[0]! : "qdiv0";
-		const modelId = parts.length > 1 ? parts.slice(1).join("/") : physicalId;
-		return find(providerId, modelId) ?? find("qdiv0", physicalId);
-	};
+	// measured live 2026-12-10). The short-id/alias layer is retired (2026-12-15),
+	// so every catalog id is physical and find() can return nothing else.
+	const resolvePhysical = (found: Model<"openai-completions"> | undefined): Model<"openai-completions"> | undefined => found;
 	const resolveById = (id: string): Model<"openai-completions"> | undefined => {
 		// Full provider/id form first, then the plain id on qdiv0.
 		const slash = id.includes("/");

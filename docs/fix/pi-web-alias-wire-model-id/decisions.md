@@ -36,3 +36,17 @@ path-protection-records@1
 kind | paths | phase | date | authority | justification
 justification | test/pi-web-alias-wire-id.test.ts | P1 | 2026-12-15 | execute-phase | The unit's acceptance suite (RED-first, fails on the unmodified tree because SanitizerOptions.wireModelId does not exist): the short→physical rewrite for every catalogued alias, the untouched-when-absent control, the wrapper-level alias-map wiring, and end-to-end turns through the real pi-ai adapter against a mock gateway pinning that a PI WEB alias selection sends the physical id on the wire, that physical and bare-pi selections are untouched, and that the attempt sidecar still attributes by the selected short id. Written before any src/ change; no existing assertion touched.
 ```
+## D-WIRE-02 — Owner retirement: the alias layer goes entirely (2026-12-15)
+
+The owner ordered "deja solo los nombres originales, nada más" after the fix
+landed: keep only the original names. The whole short-id mechanism is removed
+rather than fixed-and-switched-off — `src/virtual-models.ts` (pi virtual-model
+registration), the factory's `shortIdAliases` option and alias served-set
+stage, `filterModels` alias handling, `mergeLiveWithGenerated`'s aliases
+parameter, and this unit's own `wireModelId` sanitizer rewrite. The `qdiv0/auto`
+decision router survives with strictly physical routing targets
+(`resolvePhaseModels` lost its alias-map fallthrough); `src/pi-web-host.ts`
+survives only for the auto-router's host check. Nomenclature is now 1:1 with
+the subscription page, and the measured contract (official id in → real
+completion; short id in → empty 200) is recorded here and in both READMEs as
+the reason never to reintroduce a truncated id.

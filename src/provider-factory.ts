@@ -58,7 +58,6 @@ import {
 } from "./fetch-models.ts";
 import { resolveOpenAICompletionsApi, resolveTypesafeSystemOneApi } from "./pi-ai-loader.ts";
 import { sanitizeOpenAICompatPayload } from "./openai-compat-sanitizer.ts";
-import { aliasIdOf, QDIV0_VIRTUAL_MODEL_IDS } from "./virtual-models.ts";
 
 export interface OpenAICompatibleProviderConfig {
 	/** Provider id as registered in pi, e.g. "qdiv0". */
@@ -82,14 +81,6 @@ export interface Qdiv0CompatibleProviderOptions {
 	responseRaySink?: ResponseRaySink;
 	/** Sink for the HTTP attempt sidecar (issue #49); defaults to the agent-dir JSONL file. */
 	httpAttemptSink?: HttpAttemptSink;
-	/**
-	 * Serve each mapped short id (`QDIV0_VIRTUAL_MODEL_IDS`) as a plain provider
-	 * model next to its physical catalog entry — the PI WEB fallback for pi's
-	 * rejected `registerVirtualModel` (jmfederico/pi-web#549). Aliases follow
-	 * their physical twin everywhere: live-verified keys only (filterModels),
-	 * live context windows, attribution strip, stale-catalog overlay.
-	 */
-	shortIdAliases?: boolean;
 	/** Directory for issue #79 oversize spill files; defaults to `<workspace>/.qdiv0/spill`. */
 	spillDir?: string;
 }
@@ -140,38 +131,22 @@ function modelSendsMaxCompletionTokens(model: unknown): boolean {
 }
 
 /**
- * The physical gateway id behind a host-facing model selection. The PI WEB
- * alias fallback (jmfederico/pi-web#549) serves short ids as plain provider
- * models, and pi-ai builds the wire payload from the selected id — without
- * this mapping the gateway would receive the short id, which it does not
- * serve (empty 200s, measured 2026-12-15). Unknown or absent ids map to
- * undefined: the payload's model field is left untouched, so physical
- * selections and the bare-pi path never change.
+ * The physical gateway id behind a host-facing model selection. Retired
+ * 2026-12-15 with the whole short-id/alias layer: the catalog serves only the
+ * physical ids, so the wire and the selection are always the same id and no
+ * rewrite is needed. Kept removed — see the unit ledger
+ * docs/fix/pi-web-alias-wire-model-id for the measured history of the
+ * short-id empty-200 wedge.
  */
-function wireModelIdFor(
-	model: unknown,
-	wireModelIds: Readonly<Record<string, string>> | undefined,
-): string | undefined {
-	if (wireModelIds === undefined || !isObject(model)) return undefined;
-	const id = (model as { id?: unknown }).id;
-	if (typeof id !== "string" || id.length === 0) return undefined;
-	return wireModelIds[id];
-}
-
-export function wrapApiForStrictSanitization(
-	api: ProviderStreams,
-	wireModelIds?: Readonly<Record<string, string>>,
-): ProviderStreams {
+export function wrapApiForStrictSanitization(api: ProviderStreams): ProviderStreams {
 	const withSanitizer = <TOptions extends object | undefined>(options: TOptions): TOptions => {
 		const userOnPayload = isObject(options) ? (options.onPayload as unknown) : undefined;
 		return {
 			...((options ?? {}) as Record<string, unknown>),
 			onPayload: async (payload: unknown, model: unknown) => {
-				const wireModelId = wireModelIdFor(model, wireModelIds);
 				const sanitized = sanitizeOpenAICompatPayload(payload, {
 					preserveStreamOptions: modelSupportsUsageInStreaming(model),
 					preserveMaxCompletionTokens: modelSendsMaxCompletionTokens(model),
-					...(wireModelId !== undefined ? { wireModelId } : {}),
 				});
 				if (typeof userOnPayload === "function") {
 					const userResult = await (userOnPayload as (p: unknown, m: unknown) => unknown)(sanitized, model);
@@ -232,43 +207,12 @@ function withStaleCatalogOverlay(
 export interface ServedSetDeps {
 	/** Attribution privacy gate, evaluated fresh on every read. */
 	attributionEnabled(): boolean;
-	/** PI WEB alias rows (jmfederico/pi-web#549): enabled only for this package's providers. */
-	aliasIdOf(modelId: string): string | undefined;
 }
 
 const DEFAULT_SERVED_SET_DEPS: ServedSetDeps = {
 	attributionEnabled: providerAttributionEnabled,
-	aliasIdOf: () => undefined,
 };
 
-/**
- * Append the PI WEB alias rows to a served set (jmfederico/pi-web#549). One
- * alias per physical model present in the set, placed after the physical rows
- * so the picker reads physical-first. The alias copies every served field of
- * its twin — id, name, live-applied contextWindow, headers, cost — so both
- * entries always agree on what the gateway will answer.
- */
-function withAliasRows<T extends ServedModel>(
-	base: readonly T[],
-	deps: Pick<ServedSetDeps, "aliasIdOf">,
-): T[] {
-	const physicalIds = new Set<string>();
-	for (const model of base) {
-		if (deps.aliasIdOf(model.id) !== undefined) physicalIds.add(model.id);
-	}
-	if (physicalIds.size === 0) return base as T[];
-
-	const out: T[] = [...base];
-	for (const model of base) {
-		const shortId = deps.aliasIdOf(model.id);
-		if (!shortId) continue;
-		if (!physicalIds.has(model.id)) continue; // twin not served: no alias row
-		if (base.some((entry) => entry.id === shortId)) continue; // user already defines this id
-		if (out.some((entry) => entry.id === shortId)) continue;
-		out.push({ ...model, id: shortId });
-	}
-	return out;
-}
 
 /** Served entry shape: every served model carries at least these. */
 type ServedModel = { id: string; api: string; type?: string } & {
@@ -328,14 +272,7 @@ export function createServedSetComposer(
 		}
 
 		// Nothing changed: hand back the provider's own array (issue #65, C2).
-		const composed = out ?? (base as T[]);
-		// Alias stage only when a real resolver is installed: absent (older deps
-		// shapes) or the default noop both mean the healthy allocation-free path.
-		const aliasIdOf = deps.aliasIdOf;
-		if (typeof aliasIdOf !== "function" || aliasIdOf === DEFAULT_SERVED_SET_DEPS.aliasIdOf) {
-			return composed;
-		}
-		return withAliasRows(composed, { aliasIdOf });
+		return out ?? (base as T[]);
 	};
 }
 
@@ -372,13 +309,6 @@ export async function createQdiv0CompatibleProvider(
 	let liveIds: Set<string> | undefined;
 
 	const overlayMap = buildOverlayMap(source, QDIV0_GENERATED_MODELS);
-	// PI WEB fallback (jmfederico/pi-web#549): when the option is on, the served
-	// set carries each mapped short id next to its physical entry. The resolver
-	// is the shared mapping, but a custom ServedSetDeps.aliasIdOf keeps the
-	// alias rows OFF unless the factory created this provider.
-	const servedSetDeps: ServedSetDeps = options.shortIdAliases
-		? { ...DEFAULT_SERVED_SET_DEPS, aliasIdOf }
-		: DEFAULT_SERVED_SET_DEPS;
 
 	// The classifier catalog (the System One decider) rides the same provider:
 	// pi serves classifier entries through `getAllModels()`/`findOfType`, and
@@ -414,15 +344,6 @@ export async function createQdiv0CompatibleProvider(
 				// Snapshot: TS can't prove `liveIds` unchanged across the closure boundary.
 				const current = liveIds;
 				if (!current) return models;
-				if (options.shortIdAliases) {
-					// PI WEB aliases (jmfederico/pi-web#549): an alias row survives when
-					// its physical twin is live-verified — the key decides, an alias
-					// never widens what the key can call.
-					return models.filter((model) => {
-						const physical = QDIV0_VIRTUAL_MODEL_IDS[model.id];
-						return current.has(model.id) || (physical !== undefined && current.has(physical));
-					});
-				}
 				return models.filter((model) => current.has(model.id));
 			},
 			// Composition order, outermost → innermost:
@@ -467,7 +388,7 @@ export async function createQdiv0CompatibleProvider(
 						withContextCeilingGuard(
 							withCacheAnomalyCapture(
 								withContextOverflowClassification(
-									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory(), QDIV0_VIRTUAL_MODEL_IDS)),
+									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
 								),
 								{
 									sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
@@ -483,6 +404,5 @@ export async function createQdiv0CompatibleProvider(
 			...(classifierFactory ? { classifiers: { "typesafe-system-one": classifierFactory } } : {}),
 		}),
 		overlayMap,
-		servedSetDeps,
 	);
 }

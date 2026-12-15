@@ -1,6 +1,6 @@
 # pi-qdiv0-unlimited
 
-Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) para [pi](https://pi.dev): registra los cinco modelos del **tier unlimited** con cada valor de capacidad medido contra el gateway en vivo, expone ids cortos de modelo mediante modelos virtuales, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
+Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) para [pi](https://pi.dev): registra el tier unlimited con cada valor de capacidad medido contra el gateway en vivo — la selección usa siempre los ids oficiales `unlimited:*` / `subscription:*` —, informa de tu pool de AI Credits y añade las platform tools y el modo paranoico del gateway tras gates de entorno.
 
 > English: [README.md](./README.md) — mirror of this file with the same structure.
 
@@ -16,7 +16,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | **Tools multimodales nativas** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — medido 2026-12-12: 22,275 / 74,746 créditos a 746k px) y `qdiv0_generate_video` (H3 Lite — medido: un clip de 4 s a 480p cuesta 63,889 créditos) más `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV preparados como parte `file` del chat; 10 ficheros / 50 MiB por petición, límite de 4 MiB de Markdown extraído). Las tools de gasto son deferred (descubribles, nunca en el system prompt); la preparación de documentos es direct. |
 | **Refresco de capacidades en vivo** | Las filas de `GET /v1/models` llevan `context_length` y un array `capabilities`; el `context_length` del endpoint siempre gana sobre el snapshot en tiempo de lectura, y las filas sin `completion` (embedding, rerank, audio, decision) se clasifican no-chat y nunca se registran. |
 | **Ámbito del catálogo** | Los ids en vivo fuera del catálogo del plan (el tier `public:` pay-as-you-go, lanzamientos nuevos) se informan, nunca se registran — un modelo placeholder fabricaría capacidades que el endpoint nunca declaró. El límite del plan es la lista de modelos del endpoint de créditos. |
-| **Ids cortos vía modelos virtuales** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … enrutan 1:1 a los ids físicos `unlimited:*` (pi ≥ 0.99); el wire conserva el id del gateway. |
+| **Solo ids oficiales** | el catálogo sirve exactamente los ids del plan (`unlimited:fusion`, `unlimited:qwen/*`, `subscription:*`, …); sin alias cortos, sin modelos virtuales — el wire lleva el mismo id que seleccionas. |
 | **Informe de AI Credits** | `/qdiv0-usage` renderiza el pool desde `GET /v1/billing/subscriptions/credits`: allowance, disponible, reservado, período de renovación, las filas unlimited de coste 0 y las tarifas por modelo. |
 | **Clasificador de sobre-contexto** | QDivZero responde a una petición fuera de ventana con HTTP 400 "GPU selection or capacity is unavailable." (medido); el clasificador lo reescribe como overflow reconocible por pi para que la sesión compacte en vez de atascarse. |
 | **Sanitizador estricto de payload** | Cada body de `/chat/completions` se reconcilia antes de salir de pi — ids de tool-call vacíos, resultados huérfanos y el rename `max_completion_tokens` → `max_tokens`, con gate por modelo. |
@@ -73,28 +73,36 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 
 Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 medido el 2026-12-12: paridad de protocolo System One con clef-flash (choice → confianza + probabilidades; bool → `noul` en el wire), ventana 65536 de la fila en vivo.
 
-### Short ids (modelos virtuales)
+### Ids de modelo
 
-| short id | id físico |
+El catálogo sirve SOLO los ids oficiales del plan — las mismas cadenas que usan
+el gateway y la página de suscripción:
+
+| id de modelo | tier |
 | --- | --- |
-| `qdiv0/fusion` | `unlimited:fusion` |
-| `qdiv0/qwen-3.8-27b` | `unlimited:qwen/qwen-3.8-27b` |
-| `qdiv0/qwen3.6-35b` | `unlimited:qwen/qwen3.6-35b` |
-| `qdiv0/qwen4-35b` | `unlimited:qwen/qwen4-35b` |
-| `qdiv0/glm-5.3-flash` | `unlimited:z.ai/glm-5.3-flash` |
-| `qdiv0/glm-5.3` | `subscription:z.ai/glm-5.3` |
-| `qdiv0/deepseek-v4.1-flash` | `subscription:deepseek/deepseek-v4.1-flash` |
-| `qdiv0/deepseek-v4-flash-0731` | `subscription:deepseek/deepseek-v4-flash-0731` |
-| `qdiv0/deepseek-v4.1-flash-1017` | `subscription:deepseek/deepseek-v4.1-flash-1017` |
-| `qdiv0/kimi-k3` | `subscription:moonshotai/kimi-k3` |
-| `qdiv0/kimi-k3.1-pro` | `subscription:moonshotai/kimi-k3.1-pro` |
-| `qdiv0/gpt-6.1-sol` | `subscription:openai/gpt-6.1-sol` |
-| `qdiv0/gpt-6.1-terra` | `subscription:openai/gpt-6.1-terra` |
-| `qdiv0/gpt-6-astra` | `subscription:openai/gpt-6-astra` |
-| `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
-| `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
+| `unlimited:fusion` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen-3.8-27b` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen3.6-35b` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen4-35b` | unlimited (0 créditos) |
+| `unlimited:z.ai/glm-5.3-flash` | unlimited (0 créditos) |
+| `subscription:z.ai/glm-5.3` | subscription (por créditos) |
+| `subscription:deepseek/deepseek-v4.1-flash` | subscription (por créditos) |
+| `subscription:deepseek/deepseek-v4-flash-0731` | subscription (por créditos) |
+| `subscription:deepseek/deepseek-v4.1-flash-1017` | subscription (por créditos) |
+| `subscription:moonshotai/kimi-k3` | subscription (por créditos) |
+| `subscription:moonshotai/kimi-k3.1-pro` | subscription (por créditos) |
+| `subscription:openai/gpt-6.1-sol` | subscription (por créditos) |
+| `subscription:openai/gpt-6.1-terra` | subscription (por créditos) |
+| `subscription:openai/gpt-6-astra` | subscription (por créditos) |
+| `subscription:openai/gpt-6-luna` | subscription (por créditos) |
+| `subscription:amazon/ergo-1.0` | subscription (por créditos) |
 
-**Fallback PI WEB.** PI WEB rechaza el registro de modelos virtuales por política ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); allí los mismos ids cortos se sirven como modelos alias del proveedor — cada uno 1:1 con su entrada física, añadidos tras las filas físicas, y filtrados/actualizados exactamente como sus gemelos. `registerQdiv0VirtualModels` elige el mecanismo leyendo el marcador de host `PI_WEB_SESSION`. Dado que pi-ai construye el payload del cable desde el id de la fila seleccionada, el sanitizer alias reescribe `model` de vuelta al id físico del gateway — el gateway nunca ve el id corto (responde a las peticiones con id corto con 200 vacíos, medido el 2026-12-15).
+Nunca los acortes: un id truncado (`qwen4-35b`, `kimi-k3.1-pro`) no es un id
+del gateway — el comportamiento medido es un HTTP 200 con completion vacía
+(usage a cero), no un error (registrado el 2026-12-15 en
+docs/fix/pi-web-alias-wire-model-id). Selecciona con `pi --provider qdiv0
+--model 'unlimited:qwen/qwen4-35b'`, o elige en `/model`, que lista exactly
+estas filas.
 
 ## 🔧 Commands
 
@@ -135,7 +143,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 
 ### Enrutador de decisiones (`qdiv0/auto`)
 
-`pi-qdiv0-config.json` (se busca desde el workspace hasta la raíz del sistema y luego en `~/.pi/agent/`; gana el primer fichero) configura el modelo virtual `qdiv0/auto` — un enrutador que clasifica el prompt inicial UNA vez por sesión con el decisor System One del plan (`subscription:cloudflare/clef-flash`, facturado por ejecución, ~0,07 créditos por decisión de 150 ms) y reparte el trabajo complejo a un modelo potente y el estándar a uno barato.
+`pi-qdiv0-config.json` (se busca desde el workspace hasta la raíz del sistema y luego en `~/.pi/agent/`; gana el primer fichero) configura el modelo virtual `qdiv0/auto` — un enrutador que clasifica el prompt inicial UNA vez por sesión con el decisor System One del plan (`subscription:cloudflare/clef-flash`, facturado por ejecución, ~0,07 créditos por decisión de 150 ms) y reparte el trabajo complejo a un modelo potente y el estándar a uno barato. Los objetivos de routing son siempre los ids oficiales del catálogo (ver la tabla de Ids de modelo de arriba).
 
 **Sin coste en créditos por defecto** (orden del propietario 2026-12-10): el router no gasta AI Credits salvo que el propietario fije un objetivo con coste. Los defaults sin configurar resuelven en tiempo de ruta el modelo `unlimited:*` más potente DISPONIBLE — la lista live de `/models` decide, así que una clave Pro obtiene GLM 5.3 Flash para trabajo complejo y una Basic el Qwen más fuerte — y el estándar prefiere Qwen4 35B-A3B. El decisor sigue siendo `clef-flash`, el caso normal: su coste es tiempo de ejecución (~0,07 créditos por decisión), no tokens de modelo.
 
@@ -161,7 +169,7 @@ Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayloa
 | `router.routing.standard` | sin valor por defecto | el modelo físico para trabajo estándar. Sin valor resuelve: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
 | `router.classifyTimeoutMs` | por defecto `20000` | plazo de la clasificación; un timeout, un decisor ausente o una respuesta no parseable caen al modelo `complex` sin bloquear el turno. |
 
-Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están shadoweados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
+Fichero ausente, JSON no parseable o valores desconocidos caen a los valores por defecto con un aviso de una línea — el router nunca bloquea el arranque. En un host PI WEB el router no se registra (los modelos virtuales están rechazados allí, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); fija los objetivos de routing del router con los ids completos de la tabla de arriba.
 
 ## 🔍 Parameter discovery and probing
 
@@ -180,7 +188,6 @@ Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con 
 
 - `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → guard de inactividad → guard de tamaño → guard de techo de contexto → captura cache-anomaly → clasificación de sobre-contexto → platform features → sanitizador estricto.
 - `src/fetch-models.ts` — parse del `/models` en vivo (`context_length`, `capabilities`), merge con ámbito de catálogo y overlay de catálogo obsoleto en tiempo de lectura (patrón issue #19).
-- `src/virtual-models.ts` — registro de ids cortos mediante modelos virtuales de pi; en un host PI WEB delega en las filas alias del proveedor (marcador `PI_WEB_SESSION`, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + headers paranoicos.
 - `src/usage.ts` — el cliente del endpoint de créditos y `/qdiv0-usage`.
 - `src/context-overflow-classifier.ts` — el rewrite 400 de sobre-capacidad → overflow de pi, más la rama del 503 HTML de capacidad.

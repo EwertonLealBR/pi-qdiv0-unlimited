@@ -1,6 +1,6 @@
 # pi-qdiv0-unlimited
 
-QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) provider for [pi](https://pi.dev): registers the five **unlimited-tier** models with every capability value measured against the live gateway, exposes short model ids through virtual models, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
+QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoMCewVD5UWar_q0unuKwE2fZt1zJV9iDh_Wk)) provider for [pi](https://pi.dev): registers the unlimited tier with every capability value measured against the live gateway — selection always uses the official `unlimited:*` / `subscription:*` ids, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
 > Español: [README.es.md](./README.es.md) — mirror of this file with the same structure.
 
@@ -16,7 +16,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=rUMABxtoM
 | **Native multimodal tools** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — measured 2026-12-12: 22.275 / 74.746 credits at 746k px) and `qdiv0_generate_video` (H3 Lite — measured: a 4 s 480p clip costs 63.889 credits) plus `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV staged as the gateway's chat `file` part; 10 files / 50 MiB per request, 4 MiB extracted-Markdown cap). The spend tools are deferred (discoverable, never in the system prompt); document staging is direct. |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
 | **Catalog scope** | Live ids outside the plan catalog (the `public:` pay-as-you-go tier, brand-new launches) are reported, never registered — a placeholder model would fabricate capability claims the endpoint never made. The plan boundary is the credits endpoint's model list. |
-| **Short ids via virtual models** | `qdiv0/fusion`, `qdiv0/qwen4-35b`, … route 1:1 to the physical `unlimited:*` ids (pi ≥ 0.99); the wire keeps the gateway id. |
+| **Official ids only** | the catalog serves exactly the plan's ids (`unlimited:fusion`, `unlimited:qwen/*`, `subscription:*`, …); no short aliases, no virtual models — the wire carries the same id you select. |
 | **AI Credits reporting** | `/qdiv0-usage` renders the pool from `GET /v1/billing/subscriptions/credits`: allowance, available, reserved, renewal period, the zero-cost unlimited rows and per-model rates. |
 | **Over-context classifier** | QDivZero answers an over-window request with HTTP 400 "GPU selection or capacity is unavailable." (measured); the classifier rewrites it into a pi-recognizable overflow so the session compacts instead of wedging. |
 | **Strict payload sanitizer** | Every `/chat/completions` body is reconciled before it leaves pi — empty tool-call ids, orphan results and the `max_completion_tokens` → `max_tokens` rename, gated per model. |
@@ -73,28 +73,36 @@ Measured notes: the OpenAI family never emitted `reasoning_content` in the probe
 
 These are the decision router's deciders: `public:clef-2` (Clef 2, launched 2026-12-12) is preferred, and the plan's `clef-flash` answers whenever clef-2 is not registered/configured — `DECIDER_MODEL_CANDIDATES` in `src/decision-router.ts`. Pin either id through `router.decider.model`. They are served under the classifier type through the provider's pi-ai `classify` implementation — they do not chat, are never selectable in `/model`, and codemode scripts reach them via `models.getAvailableOfType("classifier")`. Clef 2 measured 2026-12-12: System One protocol parity with clef-flash (choice → confidence + probabilities; bool → wire `noul`), window 65536 from the live row.
 
-### Short ids (virtual models)
+### Model ids
 
-| short id | physical id |
+The catalog serves ONLY the plan's official ids — the same strings the gateway
+and the subscription page use:
+
+| model id | tier |
 | --- | --- |
-| `qdiv0/fusion` | `unlimited:fusion` |
-| `qdiv0/qwen-3.8-27b` | `unlimited:qwen/qwen-3.8-27b` |
-| `qdiv0/qwen3.6-35b` | `unlimited:qwen/qwen3.6-35b` |
-| `qdiv0/qwen4-35b` | `unlimited:qwen/qwen4-35b` |
-| `qdiv0/glm-5.3-flash` | `unlimited:z.ai/glm-5.3-flash` |
-| `qdiv0/glm-5.3` | `subscription:z.ai/glm-5.3` |
-| `qdiv0/deepseek-v4.1-flash` | `subscription:deepseek/deepseek-v4.1-flash` |
-| `qdiv0/deepseek-v4-flash-0731` | `subscription:deepseek/deepseek-v4-flash-0731` |
-| `qdiv0/deepseek-v4.1-flash-1017` | `subscription:deepseek/deepseek-v4.1-flash-1017` |
-| `qdiv0/kimi-k3` | `subscription:moonshotai/kimi-k3` |
-| `qdiv0/kimi-k3.1-pro` | `subscription:moonshotai/kimi-k3.1-pro` |
-| `qdiv0/gpt-6.1-sol` | `subscription:openai/gpt-6.1-sol` |
-| `qdiv0/gpt-6.1-terra` | `subscription:openai/gpt-6.1-terra` |
-| `qdiv0/gpt-6-astra` | `subscription:openai/gpt-6-astra` |
-| `qdiv0/gpt-6-luna` | `subscription:openai/gpt-6-luna` |
-| `qdiv0/ergo-1.0` | `subscription:amazon/ergo-1.0` |
+| `unlimited:fusion` | unlimited (0 credits) |
+| `unlimited:qwen/qwen-3.8-27b` | unlimited (0 credits) |
+| `unlimited:qwen/qwen3.6-35b` | unlimited (0 credits) |
+| `unlimited:qwen/qwen4-35b` | unlimited (0 credits) |
+| `unlimited:z.ai/glm-5.3-flash` | unlimited (0 credits) |
+| `subscription:z.ai/glm-5.3` | subscription (credit-priced) |
+| `subscription:deepseek/deepseek-v4.1-flash` | subscription (credit-priced) |
+| `subscription:deepseek/deepseek-v4-flash-0731` | subscription (credit-priced) |
+| `subscription:deepseek/deepseek-v4.1-flash-1017` | subscription (credit-priced) |
+| `subscription:moonshotai/kimi-k3` | subscription (credit-priced) |
+| `subscription:moonshotai/kimi-k3.1-pro` | subscription (credit-priced) |
+| `subscription:openai/gpt-6.1-sol` | subscription (credit-priced) |
+| `subscription:openai/gpt-6.1-terra` | subscription (credit-priced) |
+| `subscription:openai/gpt-6-astra` | subscription (credit-priced) |
+| `subscription:openai/gpt-6-luna` | subscription (credit-priced) |
+| `subscription:amazon/ergo-1.0` | subscription (credit-priced) |
 
-**PI WEB fallback.** PI WEB rejects virtual-model registration by policy ([jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); there the same short ids are served as plain provider alias models — each 1:1 to its physical entry, appended after the physical rows, filtered and refreshed exactly like their twins. `registerQdiv0VirtualModels` picks the mechanism from the `PI_WEB_SESSION` host marker. Since pi-ai builds the wire payload from the selected row's id, the alias sanitizer rewrites `model` back to the physical gateway id — the gateway never sees the short id (it answers short-id requests with empty 200s, measured 2026-12-15).
+Never shorten these: a truncated id (`qwen4-35b`, `kimi-k3.1-pro`) is not a
+gateway id — the measured behaviour is an HTTP 200 with an empty completion
+(zero usage), not an error (recorded 2026-12-15 in
+docs/fix/pi-web-alias-wire-model-id). Select with `pi --provider qdiv0 --model
+'unlimited:qwen/qwen4-35b'`, or pick from `/model`, which lists exactly these
+rows.
 
 ## 🔧 Commands
 
@@ -136,7 +144,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 
 ### Decision router (`qdiv0/auto`)
 
-`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with a System One decider and routes complex work to a strong model and standard work to a cheap one. The preferred decider is `public:clef-2` (Clef 2, 2026-12-12; billed per input token, 220.8 credits/Mtok); the plan's execution-priced `clef-flash` (~0.07 credits per 150 ms decision) answers whenever clef-2 is unavailable.
+`pi-qdiv0-config.json` (searched from the workspace up to the filesystem root, then `~/.pi/agent/`; first file wins) configures the `qdiv0/auto` virtual model — a decision router that classifies the opening prompt ONCE per session with a System One decider and routes complex work to a strong model and standard work to a cheap one. Routing targets are always the official catalog ids (see the Model ids table above). The preferred decider is `public:clef-2` (Clef 2, 2026-12-12; billed per input token, 220.8 credits/Mtok); the plan's execution-priced `clef-flash` (~0.07 credits per 150 ms decision) answers whenever clef-2 is unavailable.
 
 **Credit-free by default** (owner order 2026-12-10): the router never spends AI Credits unless the owner pins a credit-priced target. The unset routing defaults resolve the strongest AVAILABLE `unlimited:*` chat model at route time — the live `/models` list decides, so a Pro key gets GLM 5.3 Flash for complex work and a Basic key gets the strongest Qwen — and standard work prefers Qwen4 35B-A3B.
 
@@ -162,7 +170,7 @@ Both are OFF by default. Platform tools are appended in an `onPayload` hook *ins
 | `router.routing.standard` | unset by default | the physical model for standard work. Unset resolves: `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`. |
 | `router.classifyTimeoutMs` | default `20000` | classify deadline; a timeout, a missing decider or an unparsable answer all fall back to the `complex` model without blocking the turn. |
 
-Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are shadowed there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)).
+Missing file, unparsable JSON or unknown values fall back to the defaults with a one-line warning — the router never blocks startup. On a PI WEB host the router is not registered (virtual models are rejected there, [jmfederico/pi-web#549](https://github.com/jmfederico/pi-web/issues/549)); pin the router's routing targets with the full ids from the table above.
 
 ## 🔍 Parameter discovery and probing
 
@@ -181,7 +189,6 @@ Provenance discipline: every value lives in `scripts/manual-overrides.ts` with a
 
 - `src/provider-factory.ts` — the shared pi-ai provider factory. Wrapper chain (outermost → innermost): HTTP attempt tap → idle guard → size guard → context-ceiling guard → cache-anomaly capture → over-context classification → platform features → strict sanitizer.
 - `src/fetch-models.ts` — live `/models` parse (`context_length`, `capabilities`), catalog-scoped merge, read-time stale-catalog overlay (issue #19 pattern).
-- `src/virtual-models.ts` — short-id registration through pi virtual models; on a PI WEB host it defers to the provider's alias rows (`PI_WEB_SESSION` marker, jmfederico/pi-web#549).
 - `src/platform-features.ts` — platform tools + paranoid headers, and the attachment chat path (staged `file` parts onto the last user message).
 - `src/qdiv0-tools.ts` + `src/qdiv0-tool-defs.ts` — the native multimodal tools (image generation/edit, video, document staging) registered through `pi.registerTool()`.
 - `src/usage.ts` — the credits endpoint client and `/qdiv0-usage`.

@@ -233,9 +233,9 @@ bun run generate-models
   pattern): root export when present, else resolve from the host process
   entrypoint. Failure is loud (`PiAiStreamingApiResolutionError`).
 - pi awaits extension factories, so the extension entrypoint may be async.
-- pi ≥ 0.99 supports virtual models (`pi.registerVirtualModel`, api
-  `pi-virtual`): `src/virtual-models.ts` registers the short ids and routes 1:1
-  via `ctx.modelRegistry.find` — no state stickiness.
+- The short-id/alias layer (virtual models + PI WEB alias rows) was retired on
+  2026-12-15 (owner order: "deja solo los nombres originales"); the catalog
+  serves only the official `unlimited:*` / `subscription:*` ids.
 - `ProviderRequestOptions.headers` exists on 1.8.0: `src/platform-features.ts`
   rides the paranoid headers there.
 - `pi.registerProvider` accepts a complete pi-ai `Provider`; `fetchModels`
