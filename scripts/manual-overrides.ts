@@ -231,8 +231,7 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 	// model (max_tokens 32); vision = red-PNG probe; non-chat plan endpoints
 	// (embedding, whisper, clef-flash) stay out - they are not chat models.
 	// `subscription:z.ai/glm-5.3-flash` is the SAME model as the unlimited id
-	// under a different tier key, so its catalog data mirrors that entry and
-	// is excluded from the short-id virtual layer.
+	// under a different tier key, so its catalog data mirrors that entry.
 
 	"subscription:z.ai/glm-5.3-flash": {
 		name: "GLM 5.3 Flash (subscription)",
