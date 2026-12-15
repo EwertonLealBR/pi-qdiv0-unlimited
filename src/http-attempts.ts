@@ -238,6 +238,11 @@ function keepHeader(name: string): boolean {
  * Accepts a `Headers` instance (undici/bun) or a plain record (injected test
  * fetches); anything else yields an empty record.
  */
+interface ReadableStreamReadResult<T> {
+	done: boolean;
+	value?: T;
+}
+
 export function pickResponseHeaders(headers: unknown): Record<string, string> {
 	const kept: Record<string, string> = {};
 	const add = (rawName: string, rawValue: unknown): void => {
@@ -255,8 +260,28 @@ export function pickResponseHeaders(headers: unknown): Record<string, string> {
 	return Object.fromEntries(Object.entries(kept).sort(([a], [b]) => a.localeCompare(b)));
 }
 
+/** Resolve the error-body read bound: env override, else the default. */
+function resolveErrorBodyReadTimeoutMs(): number {
+	const raw = process.env[QDIV0_ERROR_BODY_READ_TIMEOUT_MS_ENV];
+	if (raw !== undefined && raw !== "") {
+		const parsed = Number(raw);
+		if (Number.isFinite(parsed) && parsed >= 0) return parsed;
+	}
+	return DEFAULT_ERROR_BODY_READ_TIMEOUT_MS;
+}
+
 /** Cap on the error body read; gateway error bodies are small, this bounds memory. */
-const MAX_ERROR_BODY_BYTES = 8_192;
+export const MAX_ERROR_BODY_BYTES = 8_192;
+
+/**
+ * Upper bound for reading a non-2xx error body at all. `readGatewayErrorFields`
+ * races the body read against this deadline so a response whose error body
+ * never closes (or whose tee sibling cannot be cancelled) can never hang the
+ * tap — the attempt row is recorded and the response handed back instead.
+ * Values <= 0 disable the bound (not recommended; tests only).
+ */
+export const DEFAULT_ERROR_BODY_READ_TIMEOUT_MS = 2_000;
+export const QDIV0_ERROR_BODY_READ_TIMEOUT_MS_ENV = "QDIV0_ERROR_BODY_READ_TIMEOUT_MS";
 
 /**
  * Read only the `type`/`code` of a non-2xx gateway error body. The response is
@@ -264,7 +289,7 @@ const MAX_ERROR_BODY_BYTES = 8_192;
  * error message, the body and any user content are never stored. Returns nulls
  * when the body is not a JSON error or cannot be read.
  */
-async function readGatewayErrorFields(response: Response): Promise<{ type: string | null; code: string | null }> {
+async function readGatewayErrorFields(response: Response, readTimeoutMs: number): Promise<{ type: string | null; code: string | null }> {
 	const empty = { type: null, code: null };
 	const body = response.clone().body;
 	if (!body) return empty;
@@ -273,15 +298,25 @@ async function readGatewayErrorFields(response: Response): Promise<{ type: strin
 	try {
 		const reader = body.getReader();
 		const decoder = new TextDecoder();
+		// Time-bounded: an error body that never closes (or a tee branch whose
+		// cancel never settles) must not hang the tap — the fields degrade to
+		// nulls and the attempt row still records status + timing.
+		const deadline =
+			readTimeoutMs > 0 ? new Promise<never>((_, reject) => {
+				setTimeout(() => reject(new Error("error-body-read-timeout")), readTimeoutMs).unref?.();
+			}) : undefined;
+		const readStep = () => (deadline ? Promise.race([reader.read(), deadline]) : reader.read());
 		for (;;) {
-			const { done, value } = await reader.read();
+			const { done, value } = (await readStep()) as ReadableStreamReadResult<Uint8Array>;
 			if (done) break;
 			if (value) {
 				bytes += value.byteLength;
 				text += decoder.decode(value, { stream: true });
 			}
 			if (bytes >= MAX_ERROR_BODY_BYTES) {
-				await reader.cancel().catch(() => undefined);
+				// Never await the cancel: a tee branch whose sibling cannot be
+				// cancelled keeps the whole tap waiting otherwise.
+				void reader.cancel().catch(() => undefined);
 				break;
 			}
 		}
@@ -374,6 +409,9 @@ const START_WINDOW_MS = 60_000;
 export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemptCaptureOptions): ProviderStreams {
 	const now = options.now ?? (() => new Date());
 	const nextRequestId = options.requestId ?? (() => randomUUID());
+	// The error-body read is instrumentation, not the response path: bound it so
+	// a gateway error body that never closes cannot hang the tap (2026-12-15).
+	const errorBodyReadTimeoutMs = resolveErrorBodyReadTimeoutMs();
 	const open: OpenAttempt[] = [];
 	const starts: Array<{ model: string; at: number }> = [];
 
@@ -534,7 +572,8 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 			try {
 				const response = await baseFetch(input, init);
 				const headerMs = now().getTime();
-				const gatewayError = response.status >= 400 ? await readGatewayErrorFields(response) : null;
+				const gatewayError =
+					response.status >= 400 ? await readGatewayErrorFields(response, errorBodyReadTimeoutMs) : null;
 				record(
 					headerMs,
 					response.status,

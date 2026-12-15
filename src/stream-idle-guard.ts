@@ -89,16 +89,23 @@ function guardResponse(response: Response, idleTimeoutMs: number, signal?: Abort
 	const reader = response.body.getReader();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let idleError: Error | null = null;
-	// Resolved to `true` when the timer fires while a read is parked.
-	let idleKick: (() => void) | null = null;
+	// Rejector for the currently parked `read()`, set by pull, fired by the timer.
+	let idleKick: ((error: Error) => void) | null = null;
 	let closed = false;
 
 	const arm = () => {
 		clearTimeoutImpl(timer);
 		timer = setTimeoutImpl(() => {
 			if (closed || idleError) return;
-			idleError = new Error(STREAM_IDLE_ABORT_MESSAGE);
-			idleKick?.();
+			const error = new Error(STREAM_IDLE_ABORT_MESSAGE);
+			idleError = error;
+			const kick = idleKick;
+			idleKick = null;
+			// Reject a parked read now; if none is parked (the buffered-chunk
+			// case: the consumer has not pulled yet), the next pull observes
+			// `idleError` and fails immediately — a timed-out guard never waits
+			// on the silent source again.
+			kick?.(error);
 		}, idleTimeoutMs);
 	};
 	const settle = () => {
@@ -106,52 +113,98 @@ function guardResponse(response: Response, idleTimeoutMs: number, signal?: Abort
 		clearTimeoutImpl(timer);
 	};
 
-	// Honour a caller abort too (belt: pi-ai also links its own signal).
-	signal?.addEventListener("abort", settle, { once: true });
+	/**
+	 * Cancel the underlying reader without ever awaiting it: a delegate whose
+		 * cancel never settles (measured on tee'd streams, where the sibling
+		 * branch holds the lock) kept the terminal close parked forever. The
+		 * idle timer bounds any residual silence instead.
+		 */
+	const cancelUnderlying = (reason: unknown): void => {
+		void reader.cancel(reason).catch(() => undefined);
+	};
+
+	// Honour a caller abort too (belt: pi-ai also links its own signal). A
+	// pending read must not survive the abort: settle the guard and reject the
+	// parked read with the idle wording so the caller never hangs on a dead
+	// stream (the underlying source may ignore the abort entirely).
+	signal?.addEventListener(
+		"abort",
+		() => {
+			settle();
+			const error = new Error(STREAM_IDLE_ABORT_MESSAGE);
+			const kick = idleKick;
+			idleKick = null;
+			kick?.(error);
+		},
+		{ once: true },
+	);
 
 	arm();
 
 	const guarded = new ReadableStream<Uint8Array>({
-		async pull(controller) {
+		pull(controller) {
+			// A timeout that fired while no pull was parked (buffered chunk) must
+			// surface HERE: fail immediately instead of waiting on the silent
+			// source forever.
+			if (idleError) {
+				const error = idleError;
+				settle();
+				cancelUnderlying(error);
+				controller.error(error);
+				return;
+			}
 			// Read and race the idle kicker so a timeout fires even while this
 			// pull is parked on a silent source.
-			let kick: Promise<never> | undefined;
 			const read = reader.read();
-			if (!idleError) {
-				kick = new Promise<never>((_, reject) => {
-					idleKick = () => {
-						reject(idleError!);
-					};
-				});
-				// Never surface this promise's rejection unhandled on settlement
-				// paths — it resolves only by firing, which pull handles below.
-				void kick.catch(() => {});
-			}
-			let step: ReadableStreamReadResult<Uint8Array>;
-			try {
-				step = (await Promise.race(kick ? [read, kick] : [read])) as ReadableStreamReadResult<Uint8Array>;
-			} catch (error) {
-				settle();
-				controller.error(error instanceof Error ? error : new Error(String(error)));
-				return;
-			}
-			idleKick = null;
-			if (step.done) {
-				settle();
-				controller.close();
-				return;
-			}
-			if (idleError) {
-				settle();
-				controller.error(idleError);
-				return;
-			}
-			arm();
-			controller.enqueue(step.value);
+			const kick = new Promise<never>((_, reject) => {
+				idleKick = (error: Error) => {
+					reject(error);
+				};
+			});
+			// Never surface this promise's rejection unhandled on settlement
+			// paths — it resolves only by firing, which the async body handles.
+			void kick.catch(() => {});
+			void (async () => {
+				let step: ReadableStreamReadResult<Uint8Array>;
+				try {
+					step = (await Promise.race([read, kick])) as ReadableStreamReadResult<Uint8Array>;
+				} catch (error) {
+					settle();
+					cancelUnderlying(error);
+					controller.error(error instanceof Error ? error : new Error(String(error)));
+					return;
+				}
+				idleKick = null;
+				if (step.done) {
+					settle();
+					// The terminal close must not block on the delegate's cancel:
+					// an uncancellable source kept whole turns parked here. Close
+					// the guarded stream now; the delegate cancel runs unawaited.
+					cancelUnderlying(undefined);
+					// The pull may have been superseded (a concurrent abort/timeout
+					// settled the stream): closing an already-closed controller is
+					// a no-op error in Bun — tolerate it.
+					try {
+						controller.close();
+					} catch {
+						/* already closed by a competing settlement path */
+					}
+					return;
+				}
+				if (idleError) {
+					const error = idleError;
+					settle();
+					cancelUnderlying(error);
+					controller.error(error);
+					return;
+				}
+				arm();
+				controller.enqueue(step.value);
+			})();
 		},
 		cancel(reason) {
 			settle();
-			return reader.cancel(reason);
+			cancelUnderlying(reason);
 		},
 	});
 

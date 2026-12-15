@@ -22,6 +22,7 @@ import type { AssistantMessage, ProviderStreams } from "@earendil-works/pi-ai";
 import {
 	HTTP_ATTEMPTS_FILE,
 	HTTP_ATTEMPTS_MAX_LINES,
+	MAX_ERROR_BODY_BYTES,
 	createHttpAttemptFileSink,
 	pickResponseHeaders,
 	readHttpAttempts,
@@ -33,6 +34,11 @@ import {
 } from "../src/http-attempts.ts";
 
 const NOW = new Date("2026-11-24T12:00:00.000Z");
+
+/** Cast a minimal arrow to typeof fetch (bun-types' fetch carries preconnect). */
+function asFetch(fn: () => Response | Promise<Response>): typeof fetch {
+	return fn as unknown as typeof fetch;
+}
 
 let scratchDirs: string[] = [];
 function scratch(): string {
@@ -319,6 +325,64 @@ describe("issue #49 — attempt tap (O1, O2, O3)", () => {
 		expect(responses).toHaveLength(1);
 		expect(responses[0]!.attempts).toBe(3);
 		expect(responses[0]!.status).toBe(200);
+	});
+});
+
+describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-path patch)", () => {
+	test("an error response whose body never closes records its attempt and returns the response instead of hanging forever", async () => {
+		const { entries, sink } = recordedSink();
+		const neverBody = new Response(
+			new ReadableStream<Uint8Array>({
+				start() {
+					/* opens, never enqueues, never closes */
+				},
+			}),
+			{ status: 503, headers: { "content-type": "text/html" } },
+		);
+		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), { sink, now: () => NOW });
+		const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
+			fetch: asFetch(() => neverBody),
+		});
+		await Promise.race([
+			stream.result().catch(() => undefined),
+			Bun.sleep(4000).then(() => {
+			throw new Error("HANG-OF-TEST: the tap never returned the error response");
+		}),
+		]);
+		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
+		expect(attempt).toBeDefined();
+		expect(attempt!.status).toBe(503);
+		expect(attempt!.error_type).toBeNull();
+		expect(attempt!.transport_error).toBeNull();
+	});
+
+	test("an over-cap error body whose tee sibling cannot be cancelled must not block the tap either", async () => {
+		const { entries, sink } = recordedSink();
+		const big = "x".repeat(MAX_ERROR_BODY_BYTES + 64);
+		const uncancellable = new Response(
+			new ReadableStream<Uint8Array>({
+				start(controller) {
+					controller.enqueue(new TextEncoder().encode(big));
+				},
+				cancel() {
+					return new Promise<never>(() => {}); // tee sibling never settles
+				},
+			}),
+			{ status: 500, headers: { "content-type": "text/html" } },
+		);
+		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), { sink, now: () => NOW });
+		const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
+			fetch: asFetch(() => uncancellable),
+		});
+		await Promise.race([
+			stream.result().catch(() => undefined),
+			Bun.sleep(4000).then(() => {
+			throw new Error("HANG-OF-TEST: the tap never returned the error response");
+		}),
+		]);
+		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
+		expect(attempt).toBeDefined();
+		expect(attempt!.status).toBe(500);
 	});
 });
 

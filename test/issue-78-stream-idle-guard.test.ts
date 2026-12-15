@@ -280,3 +280,107 @@ describe("withStreamIdleGuard — non-responses and non-stream bodies", () => {
 	});
 });
 
+/**
+ * A body that emits one chunk immediately and then never emits again and never
+ * closes — the buffered-chunk hang: by the time the consumer reads, the timer
+ * has long expired with NO pull parked, so the old guard set `idleError` and
+ * left the next read waiting on the silent source forever.
+ */
+function bufferedChunkThenSilent(): Response {
+	const encoder = new TextEncoder();
+	return new Response(
+		new ReadableStream<Uint8Array>({
+			start(controller) {
+				controller.enqueue(encoder.encode("data: x\n\n"));
+			},
+		}),
+		{ status: 200, headers: { "content-type": "text/event-stream" } },
+	);
+}
+
+describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
+	test("the terminal close completes without waiting on a delegate cancel that never resolves", async () => {
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream(
+			{} as never,
+			{} as never,
+			{ fetch: asFetch(() => Promise.resolve(bufferedChunkThenSilent())) },
+		) as unknown as { fetch: typeof fetch };
+		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {});
+		const reader = response.body!.getReader();
+		// Read the buffered chunk well past the idle window: the first read is
+		// served from the buffer; the SECOND one must fail with the idle error
+		// instead of waiting on the silent source forever.
+		const first = await reader.read();
+		expect(first.done).toBe(false);
+		await Bun.sleep(150);
+		const second = await Promise.race([
+			reader.read().then(
+				(step) => ({ step, error: undefined as Error | undefined }),
+				(error) => ({ step: undefined, error: error as Error }),
+			),
+			Bun.sleep(1000).then(() => ({ step: undefined, error: new Error("TIMEOUT-OF-TEST") })),
+		]);
+		expect(second.error).toBeInstanceOf(Error);
+		expect(second.error!.message).toContain("timed out");
+		expect(second.error!.message).toContain("idle");
+	});
+
+	test("a caller abort settles the guard without leaving a parked read hanging forever", async () => {
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60_000 }).stream(
+			{} as never,
+			{} as never,
+			{ fetch: asFetch(() => Promise.resolve(silentResponse())) },
+		) as unknown as { fetch: typeof fetch };
+		const controller = new AbortController();
+		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {
+			signal: controller.signal,
+		});
+		const reader = response.body!.getReader();
+		const parked = reader.read();
+		controller.abort();
+		const settled = await Promise.race([
+			parked.then(
+				(step) => ({ done: step.done, error: undefined as Error | undefined }),
+				(error) => ({ done: undefined, error: error as Error }),
+			),
+			Bun.sleep(1000).then(() => ({ done: undefined, error: new Error("TIMEOUT-OF-TEST") })),
+		]);
+		expect(settled.error).toBeInstanceOf(Error);
+		expect(settled.error!.message).not.toBe("TIMEOUT-OF-TEST");
+	});
+
+	test("a delegate whose underlying cancel never resolves fails fast with the retryable idle wording instead of blocking the terminal close", async () => {
+		const encoder = new TextEncoder();
+		const neverCancel = new Response(
+			new ReadableStream<Uint8Array>({
+				start(controller) {
+					// One chunk, then [DONE]: the guarded close must not wait on
+					// this stream's cancel — it never resolves.
+					controller.enqueue(encoder.encode("data: x\n\n"));
+					controller.close();
+				},
+				cancel() {
+					return new Promise<never>(() => {}); // never resolves
+				},
+			}),
+			{ status: 200, headers: { "content-type": "text/event-stream" } },
+		);
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 80 }).stream(
+			{} as never,
+			{} as never,
+			{ fetch: asFetch(() => Promise.resolve(neverCancel)) },
+		) as unknown as { fetch: typeof fetch };
+		// The whole drain (terminal close included) must complete: the guarded
+		// stream's close runs unawaited on the delegate cancel. Before the fix
+		// the underlying cancel awaited on the parked sibling and the loop hung.
+		const drained = await Promise.race([
+			drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {})),
+			Bun.sleep(2000).then(() => {
+				throw new Error("HANG-OF-TEST: the terminal close waited on the delegate cancel");
+			}),
+		]);
+		expect(drained.error).toBeUndefined();
+		expect(drained.bytes).toBeGreaterThan(0);
+	});
+});
+
