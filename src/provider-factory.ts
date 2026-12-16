@@ -36,6 +36,7 @@ import type {
 } from "@earendil-works/pi-ai";
 import { providerAttributionEnabled, stripProviderAttribution } from "./attribution.ts";
 import { withContextOverflowClassification } from "./context-overflow-classifier.ts";
+import { withColdJumpRetry } from "./cold-jump-retry.ts";
 import { isObject } from "./value-utils.ts";
 import { createCacheAnomalyFileSink, withCacheAnomalyCapture, type CacheAnomalySink } from "./cache-anomaly.ts";
 import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays.ts";
@@ -353,6 +354,15 @@ export async function createQdiv0CompatibleProvider(
 			// Composition order, outermost → innermost:
 			// - HTTP attempt tap (issue #49): injects `options.fetch` and observes
 			//   every attempt, including retries and errors that never reach onResponse.
+			// - Cold-jump retry guard (2026-12-16): the gateway rejects the FIRST
+			//   request of a fresh big session — cold, no cache prefix — with an
+			//   instant 400 "no public diagnostic": a GPU-pool capacity rejection
+			//   pi-ai never retries (a 400 is terminal). It re-invokes the inner
+			//   stream up to twice with backoff when the terminal message matches
+			//   the measured signature (error stop + no-public-diagnostic body +
+			//   zero usage). It sits OUTSIDE the attempt tap so the evidence
+			//   records every attempt; its re-invocation re-enters the same inner
+			//   chain, never a bypass.
 			// - Streaming idle guard (issue #78): wraps the body of every response so
 			//   a gateway 200 that never emits a byte cannot wedge the turn; it sits
 			//   INSIDE the attempt tap so evidence still records the raw attempts, and
@@ -387,20 +397,22 @@ export async function createQdiv0CompatibleProvider(
 			//   there; on a PI WEB host it keeps the short host-facing ids off the wire
 			//   (the gateway answers those with empty 200s — measured 2026-12-15).
 			api: withHttpAttemptCapture(
-				withStreamIdleGuard(
-					withRequestSizeGuard(
-						withContextCeilingGuard(
-							withCacheAnomalyCapture(
-								withContextOverflowClassification(
-									withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+				withColdJumpRetry(
+					withStreamIdleGuard(
+						withRequestSizeGuard(
+							withContextCeilingGuard(
+								withCacheAnomalyCapture(
+									withContextOverflowClassification(
+										withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+									),
+									{
+										sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
+										raySink: options.responseRaySink ?? createResponseRayFileSink(),
+									},
 								),
-								{
-									sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),
-									raySink: options.responseRaySink ?? createResponseRayFileSink(),
-								},
 							),
+							{ spillDir: options.spillDir },
 						),
-						{ spillDir: options.spillDir },
 					),
 				),
 				{ sink: options.httpAttemptSink ?? createHttpAttemptFileSink() },
