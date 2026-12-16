@@ -61,7 +61,14 @@ function baseTerminal(overrides: Partial<AssistantMessage> = {}): AssistantMessa
 		api: "openai-completions",
 		model: "unlimited:z.ai/glm-5.3-flash",
 		content: [],
-		usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+		usage: {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		},
 		stopReason: "stop",
 		timestamp: 1,
 		...overrides,
@@ -71,7 +78,11 @@ function baseTerminal(overrides: Partial<AssistantMessage> = {}): AssistantMessa
 /** A payload whose serialized size round-trips to the given estimated tokens at chars/3.47. */
 function payloadOfEstimatedTokens(tokens: number): Record<string, unknown> {
 	const text = "x".repeat(Math.round(tokens * 3.47));
-	return { model: "m", stream: true, messages: [{ role: "user", content: text }] };
+	return {
+		model: "m",
+		stream: true,
+		messages: [{ role: "user", content: text }],
+	};
 }
 
 /**
@@ -98,7 +109,10 @@ function scriptedApi(feed: Record<string, unknown>): {
 			const response = await fetchImpl!("https://api.qdiv0.com/v1/chat/completions", { method: "POST", body: "{}" });
 			fetchCount += 1;
 			if (response.status >= 400) throw new Error(GATEWAY_503_HTML_MESSAGE);
-			return baseTerminal({ responseId: "chatcmpl-ok", content: [{ type: "text", text: "ok" } as never] });
+			return baseTerminal({
+				responseId: "chatcmpl-ok",
+				content: [{ type: "text", text: "ok" } as never],
+			});
 		} catch (error) {
 			return baseTerminal({
 				stopReason: "error",
@@ -117,7 +131,9 @@ function scriptedApi(feed: Record<string, unknown>): {
 			} as never;
 		},
 		streamSimple: (_model: unknown, _context: unknown, streamOptions: unknown) =>
-			({ result: () => run(streamOptions as Record<string, unknown>) }) as never,
+			({
+				result: () => run(streamOptions as Record<string, unknown>),
+			}) as never,
 	} as unknown as ProviderStreams;
 	return { api, payloadSeen: () => payloadSeen, fetchCount: () => fetchCount };
 }
@@ -131,12 +147,23 @@ async function terminalOf(
 	feed: Record<string, unknown>,
 	model: { contextWindow?: number } | undefined,
 	options: ContextCeilingGuardOptions = {},
-): Promise<{ terminal: AssistantMessage; fetchCount: number; payloadSeen: unknown }> {
+): Promise<{
+	terminal: AssistantMessage;
+	fetchCount: number;
+	payloadSeen: unknown;
+}> {
 	const { api, payloadSeen, fetchCount } = scriptedApi(feed);
-	const guarded = withContextCeilingGuard(api, { defaultContextWindow: options.defaultContextWindow ?? WINDOW, ...options });
-	const stream = guarded.stream(model as never, {} as never, {
-		fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch,
-	} as never);
+	const guarded = withContextCeilingGuard(api, {
+		defaultContextWindow: options.defaultContextWindow ?? WINDOW,
+		...options,
+	});
+	const stream = guarded.stream(
+		model as never,
+		{} as never,
+		{
+			fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch,
+		} as never,
+	);
 	return {
 		terminal: await (stream as unknown as { result: () => Promise<AssistantMessage> }).result(),
 		fetchCount: fetchCount(),
@@ -270,7 +297,9 @@ describe("withContextCeilingGuard", () => {
 	});
 
 	test("a model without a window is passed through — the guard never guesses metadata", async () => {
-		const { terminal } = await terminalOf(payloadOfEstimatedTokens(900_000), undefined as never, { defaultContextWindow: undefined });
+		const { terminal } = await terminalOf(payloadOfEstimatedTokens(900_000), undefined as never, {
+			defaultContextWindow: undefined,
+		});
 		expect(terminal.stopReason).toBe("stop");
 	});
 
@@ -285,7 +314,9 @@ describe("withContextCeilingGuard", () => {
 
 	test("the env override drives the widened ceiling without touching the factory", async () => {
 		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "60";
-		const { terminal } = await terminalOf(payloadOfEstimatedTokens(599_000), { contextWindow: WINDOW });
+		const { terminal } = await terminalOf(payloadOfEstimatedTokens(599_000), {
+			contextWindow: WINDOW,
+		});
 		expect(terminal.stopReason).toBe("stop");
 	});
 

@@ -51,7 +51,13 @@ fi
 echo "pre-push: bun test"
 bun test
 
-echo "pre-push: bun run typecheck"
+echo "pre-push: bun run check (fast type check)"
+bun run check
+
+echo "pre-push: bun fmt --check"
+bun run fmt:check
+
+echo "pre-push: bun run typecheck (incremental tsc, full graph)"
 bun run typecheck
 
 echo "pre-push: OK — gates green"

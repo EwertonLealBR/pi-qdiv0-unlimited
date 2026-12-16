@@ -1,0 +1,6 @@
+# Markdown tables are hand-curated catalogs (provenance notes, long URLs);
+# padding them hurts readability and bloats diffs. Code and configs stay formatted.
+*.md
+# The generated catalog is emitted by scripts/generate-models.ts in its own
+# style; formatting it would fight the generator on every regeneration.
+scripts/models.generated.ts

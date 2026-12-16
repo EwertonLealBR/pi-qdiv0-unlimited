@@ -23,11 +23,7 @@ import { describe, expect, test } from "bun:test";
 import { Buffer } from "node:buffer";
 import { createHash } from "node:crypto";
 import { isContextOverflow } from "@earendil-works/pi-ai";
-import type {
-	AssistantMessage,
-	AssistantMessageEventStream,
-	ProviderStreams,
-} from "@earendil-works/pi-ai";
+import type { AssistantMessage, AssistantMessageEventStream, ProviderStreams } from "@earendil-works/pi-ai";
 
 import {
 	CACHE_ANOMALY_KIND,
@@ -80,7 +76,11 @@ function eventStream(message: AssistantMessage): AssistantMessageEventStream {
 function errorStream(message: AssistantMessage): AssistantMessageEventStream {
 	return {
 		[Symbol.asyncIterator]: async function* () {
-			yield { type: "error" as const, reason: "error" as const, error: message };
+			yield {
+				type: "error" as const,
+				reason: "error" as const,
+				error: message,
+			};
 		},
 		result: async () => message,
 	} as unknown as AssistantMessageEventStream;
@@ -101,7 +101,12 @@ interface ChunkReads {
 }
 
 function countedChunk(
-	fields: { id?: string; created?: number; finishReason?: string; error?: unknown },
+	fields: {
+		id?: string;
+		created?: number;
+		finishReason?: string;
+		error?: unknown;
+	},
 	reads: ChunkReads,
 ): Record<string, unknown> {
 	return {
@@ -128,7 +133,10 @@ function freshReads(): ChunkReads {
 	return { id: 0, created: 0, choices: 0, error: 0 };
 }
 
-const sha = (value: unknown): string => createHash("sha256").update(JSON.stringify(value) ?? "").digest("hex");
+const sha = (value: unknown): string =>
+	createHash("sha256")
+		.update(JSON.stringify(value) ?? "")
+		.digest("hex");
 
 // ── 1. cache-anomaly: lazy payload fingerprint (S4, S10) ──────────────────
 
@@ -145,7 +153,11 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 			...body,
 			toJSON() {
 				serializations.count += 1;
-				return { model: "qwen3.6", messages: [{ role: "user", content: "hello" }], ...body };
+				return {
+					model: "qwen3.6",
+					messages: [{ role: "user", content: "hello" }],
+					...body,
+				};
 			},
 		};
 	}
@@ -177,7 +189,10 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 		} as unknown as ProviderStreams;
 	}
 
-	function memorySink(): { sink: CacheAnomalySink; records: CacheAnomalyRecord[] } {
+	function memorySink(): {
+		sink: CacheAnomalySink;
+		records: CacheAnomalyRecord[];
+	} {
 		const records: CacheAnomalyRecord[] = [];
 		return { sink: { record: (record) => records.push(record) }, records };
 	}
@@ -188,8 +203,18 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 		const { sink, records } = memorySink();
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-a", created: 10, cfRay: "ray-a", payload: countedPayload(serializations, { turn: 1 }) },
-				{ id: "chatcmpl-b", created: 11, cfRay: "ray-b", payload: countedPayload(serializations, { turn: 2 }) },
+				{
+					id: "chatcmpl-a",
+					created: 10,
+					cfRay: "ray-a",
+					payload: countedPayload(serializations, { turn: 1 }),
+				},
+				{
+					id: "chatcmpl-b",
+					created: 11,
+					cfRay: "ray-b",
+					payload: countedPayload(serializations, { turn: 2 }),
+				},
 			]),
 			{
 				sink,
@@ -217,8 +242,18 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 		const second = countedPayload(serializations, { turn: 1 });
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-same", created: 1762778096, cfRay: "ray-1", payload: first },
-				{ id: "chatcmpl-same", created: 1762778096, cfRay: "ray-2", payload: second },
+				{
+					id: "chatcmpl-same",
+					created: 1762778096,
+					cfRay: "ray-1",
+					payload: first,
+				},
+				{
+					id: "chatcmpl-same",
+					created: 1762778096,
+					cfRay: "ray-2",
+					payload: second,
+				},
 			]),
 			{
 				sink,
@@ -253,8 +288,18 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 		const fingerprints: unknown[] = [];
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-x", created: 10, cfRay: "r1", payload: { prompt: "one" } },
-				{ id: "chatcmpl-x", created: 10, cfRay: "r2", payload: { prompt: "two" } },
+				{
+					id: "chatcmpl-x",
+					created: 10,
+					cfRay: "r1",
+					payload: { prompt: "one" },
+				},
+				{
+					id: "chatcmpl-x",
+					created: 10,
+					cfRay: "r2",
+					payload: { prompt: "two" },
+				},
 			]),
 			{
 				sink,
@@ -277,15 +322,16 @@ describe("issue #64 — cache-anomaly hashes only on the duplicate signature (O1
 describe("issue #64 — anomaly capture stops reading chunk fields once captured (O2)", () => {
 	test("id/created are read until the pair is captured, then never again", async () => {
 		const reads = [freshReads(), freshReads(), freshReads(), freshReads()];
-		const chunks = reads.map(
-			(chunkReads, index) =>
-				countedChunk({ id: "chatcmpl-a", created: index === 0 ? 10 : undefined }, chunkReads),
+		const chunks = reads.map((chunkReads, index) =>
+			countedChunk({ id: "chatcmpl-a", created: index === 0 ? 10 : undefined }, chunkReads),
 		);
 		const seen: number[] = [];
 		let index = 0;
 		const inner = {
 			stream: (_model: unknown, _context: unknown, options: unknown) => {
-				const opts = options as { onProviderStreamEvent?: (chunk: unknown, model: unknown) => Promise<unknown> };
+				const opts = options as {
+					onProviderStreamEvent?: (chunk: unknown, model: unknown) => Promise<unknown>;
+				};
 				const stream = {
 					[Symbol.asyncIterator]: async function* () {
 						for (const chunk of chunks) {
@@ -319,7 +365,11 @@ describe("issue #64 — anomaly capture stops reading chunk fields once captured
 
 describe("issue #64 — payload_bytes measured with Buffer.byteLength (O3)", () => {
 	test("records the utf8 byte length with no TextEncoder allocation", async () => {
-		const payload = { model: "qwen3.6", stream: true, messages: [{ role: "user", content: "ñandú 😀" }] };
+		const payload = {
+			model: "qwen3.6",
+			stream: true,
+			messages: [{ role: "user", content: "ñandú 😀" }],
+		};
 		const entries: HttpAttemptEntry[] = [];
 		const sink: HttpAttemptSink = { record: (entry) => entries.push(entry) };
 
@@ -348,13 +398,20 @@ describe("issue #64 — payload_bytes measured with Buffer.byteLength (O3)", () 
 						};
 						const result = (async () => {
 							await opts.onPayload?.(payload, { id: "qwen3.6" });
-							await opts.fetch?.("https://api.qdiv0.com/v1/chat/completions", { method: "POST", body: "{}" });
+							await opts.fetch?.("https://api.qdiv0.com/v1/chat/completions", {
+								method: "POST",
+								body: "{}",
+							});
 							await opts.onProviderStreamEvent?.({ id: "chatcmpl-1", created: 1, choices: [] }, { id: "qwen3.6" });
 							return message();
 						})();
 						return {
 							[Symbol.asyncIterator]: async function* () {
-								yield { type: "done" as const, reason: "stop", message: await result };
+								yield {
+									type: "done" as const,
+									reason: "stop",
+									message: await result,
+								};
 							},
 							result: () => result,
 						} as unknown as AssistantMessageEventStream;
@@ -363,9 +420,11 @@ describe("issue #64 — payload_bytes measured with Buffer.byteLength (O3)", () 
 				} as unknown as ProviderStreams,
 				{ sink, now: () => NOW, requestId: () => "req-1" },
 			);
-			await drain(api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
-				fetch: (async () => new Response(null, { status: 200 })) as unknown as typeof fetch,
-			}));
+			await drain(
+				api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
+					fetch: (async () => new Response(null, { status: 200 })) as unknown as typeof fetch,
+				}),
+			);
 		} finally {
 			if (original) Object.defineProperty(globalThis, "TextEncoder", original);
 			else delete (globalThis as { TextEncoder?: unknown }).TextEncoder;
@@ -377,9 +436,7 @@ describe("issue #64 — payload_bytes measured with Buffer.byteLength (O3)", () 
 			Buffer.byteLength(JSON.stringify(payload), "utf8"),
 		);
 		// Multi-byte characters count as bytes, not code units.
-		expect((attempt as { payload_bytes: number }).payload_bytes).toBeGreaterThan(
-			JSON.stringify(payload).length,
-		);
+		expect((attempt as { payload_bytes: number }).payload_bytes).toBeGreaterThan(JSON.stringify(payload).length);
 		expect(constructors).toBe(0);
 	});
 });
@@ -423,25 +480,44 @@ describe("issue #64 — token estimate only on terminal rewrite branches (O6)", 
 	test("a successful turn never serializes the transcript", async () => {
 		const counter: SerializationCounter = { count: 0 };
 		const api = withContextOverflowClassification(successApi());
-		await drain(api.stream({ id: "qwen3.6", contextWindow: WINDOW } as never, countedContext(counter, 10) as never, {}));
+		await drain(
+			api.stream({ id: "qwen3.6", contextWindow: WINDOW } as never, countedContext(counter, 10) as never, {}),
+		);
 		expect(counter.count).toBe(0);
 	});
 
 	test("a non-classifiable error never serializes the transcript", async () => {
 		const counter: SerializationCounter = { count: 0 };
 		const failing = {
-			stream: () => errorStream(message({ stopReason: "error", errorMessage: "500: upstream exploded" })),
-			streamSimple: () => errorStream(message({ stopReason: "error", errorMessage: "500: upstream exploded" })),
+			stream: () =>
+				errorStream(
+					message({
+						stopReason: "error",
+						errorMessage: "500: upstream exploded",
+					}),
+				),
+			streamSimple: () =>
+				errorStream(
+					message({
+						stopReason: "error",
+						errorMessage: "500: upstream exploded",
+					}),
+				),
 		} as unknown as ProviderStreams;
 		const api = withContextOverflowClassification(failing);
-		await drain(api.stream({ id: "qwen3.6", contextWindow: WINDOW } as never, countedContext(counter, 10) as never, {}));
+		await drain(
+			api.stream({ id: "qwen3.6", contextWindow: WINDOW } as never, countedContext(counter, 10) as never, {}),
+		);
 		expect(counter.count).toBe(0);
 	});
 
 	test("an over-window over-capacity 400 serializes once and rewrites into an overflow", async () => {
 		const counter: SerializationCounter = { count: 0 };
 		const context = countedContext(counter, 1_000_000);
-		const overWindow = message({ stopReason: "error", errorMessage: OVER_CONTEXT_400 });
+		const overWindow = message({
+			stopReason: "error",
+			errorMessage: OVER_CONTEXT_400,
+		});
 		const inner = {
 			stream: () => errorStream({ ...overWindow }),
 			streamSimple: () => errorStream({ ...overWindow }),
@@ -470,13 +546,15 @@ function chunkApi(
 	const run = (streamOptions: Record<string, unknown> | undefined) => {
 		calls += 1;
 		const onEvent = streamOptions?.onProviderStreamEvent as
-			| ((chunk: unknown, model: unknown) => Promise<unknown>)
-			| undefined;
+			((chunk: unknown, model: unknown) => Promise<unknown>) | undefined;
 		const onPayload = streamOptions?.onPayload as ((p: unknown, m: unknown) => Promise<unknown>) | undefined;
 		const fetchImpl = streamOptions?.fetch as typeof fetch | undefined;
 		const result = (async () => {
 			await onPayload?.({ model: "qwen3.6", messages: [], stream: true }, { id: "qwen3.6" });
-			await fetchImpl?.("https://api.qdiv0.com/v1/chat/completions", { method: "POST", body: "{}" });
+			await fetchImpl?.("https://api.qdiv0.com/v1/chat/completions", {
+				method: "POST",
+				body: "{}",
+			});
 			for (const chunk of chunks) {
 				await onEvent?.(chunk, { id: "qwen3.6" });
 				hookCalls.push(hookCalls.length);
@@ -509,9 +587,7 @@ describe("issue #64 — attempt tap early exit (O4)", () => {
 		const reads = [freshReads(), freshReads(), freshReads(), freshReads()];
 		const chunks = reads.map((chunkReads, index) =>
 			countedChunk(
-				index === 0
-					? { id: "chatcmpl-1", created: 7, finishReason: "stop" }
-					: { id: "chatcmpl-1", created: 7 },
+				index === 0 ? { id: "chatcmpl-1", created: 7, finishReason: "stop" } : { id: "chatcmpl-1", created: 7 },
 				chunkReads,
 			),
 		);
@@ -567,7 +643,11 @@ describe("issue #64 — attempt tap early exit (O4)", () => {
 			now: () => NOW,
 			requestId: () => "req-2",
 		});
-		await drain(api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, { fetch: okFetch }));
+		await drain(
+			api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
+				fetch: okFetch,
+			}),
+		);
 		const response = entries.find((entry) => entry.kind === "response");
 		expect(response).toMatchObject({
 			error_type: "rate_limit_error",
@@ -585,7 +665,10 @@ describe("issue #64 — the taps keep every chunk for the caller hook (O5)", () 
 			countedChunk({ id: "chatcmpl-1", created: 7 }, reads[2]!),
 		];
 		const fake = chunkApi(chunks, {
-			response: message({ stopReason: "length" as AssistantMessage["stopReason"], content: [] }),
+			response: message({
+				stopReason: "length" as AssistantMessage["stopReason"],
+				content: [],
+			}),
 		});
 		const entries: HttpAttemptEntry[] = [];
 		let seen = 0;
@@ -594,7 +677,11 @@ describe("issue #64 — the taps keep every chunk for the caller hook (O5)", () 
 				sink: { record: () => undefined },
 				now: () => NOW,
 			}),
-			{ sink: { record: (entry) => entries.push(entry) }, now: () => NOW, requestId: () => "req-3" },
+			{
+				sink: { record: (entry) => entries.push(entry) },
+				now: () => NOW,
+				requestId: () => "req-3",
+			},
 		);
 		const stream = api.stream({ id: "qdiv0" } as never, { messages: [] } as never, {
 			fetch: okFetch,

@@ -115,10 +115,10 @@ function guardResponse(response: Response, idleTimeoutMs: number, signal?: Abort
 
 	/**
 	 * Cancel the underlying reader without ever awaiting it: a delegate whose
-		 * cancel never settles (measured on tee'd streams, where the sibling
-		 * branch holds the lock) kept the terminal close parked forever. The
-		 * idle timer bounds any residual silence instead.
-		 */
+	 * cancel never settles (measured on tee'd streams, where the sibling
+	 * branch holds the lock) kept the terminal close parked forever. The
+	 * idle timer bounds any residual silence instead.
+	 */
 	const cancelUnderlying = (reason: unknown): void => {
 		void reader.cancel(reason).catch(() => undefined);
 	};

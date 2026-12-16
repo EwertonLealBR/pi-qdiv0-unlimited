@@ -49,8 +49,7 @@ const MODELS = [
 const LEVELS = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] as const;
 
 /** 1×1 red PNG — the vision probe payload. */
-const RED_PNG =
-	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const RED_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
 
 function requireKey(): string {
 	const key = process.env.QDIV0_API_KEY;
@@ -64,7 +63,10 @@ async function chat(
 ): Promise<{ status: number; data: Record<string, any> | null }> {
 	const res = await fetch(`${BASE}/v1/chat/completions`, {
 		method: "POST",
-		headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+		headers: {
+			Authorization: `Bearer ${key}`,
+			"Content-Type": "application/json",
+		},
 		body: JSON.stringify(body),
 	});
 	const data = (await res.json().catch(() => null)) as Record<string, any> | null;
@@ -72,7 +74,9 @@ async function chat(
 }
 
 async function models(key: string): Promise<void> {
-	const res = await fetch(`${BASE}/v1/models`, { headers: { Authorization: `Bearer ${key}` } });
+	const res = await fetch(`${BASE}/v1/models`, {
+		headers: { Authorization: `Bearer ${key}` },
+	});
 	const data = (await res.json()) as { data?: Array<Record<string, any>> };
 	console.log("HTTP", res.status, "rows:", data.data?.length);
 	for (const row of data.data ?? []) {
@@ -113,10 +117,14 @@ async function maxtok(key: string): Promise<void> {
 		const choice = data?.choices?.[0];
 		console.log(
 			model,
-			"-> HTTP", status,
-			"| finish_reason:", choice?.finish_reason,
-			"| completion_tokens:", data?.usage?.completion_tokens,
-			"| content:", JSON.stringify(choice?.message?.content ?? null).slice(0, 60),
+			"-> HTTP",
+			status,
+			"| finish_reason:",
+			choice?.finish_reason,
+			"| completion_tokens:",
+			data?.usage?.completion_tokens,
+			"| content:",
+			JSON.stringify(choice?.message?.content ?? null).slice(0, 60),
 		);
 	}
 }
@@ -142,14 +150,23 @@ async function vision(key: string): Promise<void> {
 					role: "user",
 					content: [
 						{ type: "text", text: "What color is this image? One word." },
-						{ type: "image_url", image_url: { url: `data:image/png;base64,${RED_PNG}` } },
+						{
+							type: "image_url",
+							image_url: { url: `data:image/png;base64,${RED_PNG}` },
+						},
 					],
 				},
 			],
 			max_tokens: 64,
 			reasoning_effort: "none",
 		});
-		console.log(model, "-> HTTP", status, "| answer:", JSON.stringify(data?.choices?.[0]?.message?.content ?? null).slice(0, 60));
+		console.log(
+			model,
+			"-> HTTP",
+			status,
+			"| answer:",
+			JSON.stringify(data?.choices?.[0]?.message?.content ?? null).slice(0, 60),
+		);
 	}
 }
 
@@ -160,7 +177,14 @@ async function credits(key: string): Promise<void> {
 	console.log("HTTP", res.status, JSON.stringify(await res.json()).slice(0, 800));
 }
 
-const STEPS: Record<string, (key: string) => Promise<void>> = { models, ladder, maxtok, ceiling, vision, credits };
+const STEPS: Record<string, (key: string) => Promise<void>> = {
+	models,
+	ladder,
+	maxtok,
+	ceiling,
+	vision,
+	credits,
+};
 
 const step = process.argv[2];
 if (!step || !Object.hasOwn(STEPS, step)) {

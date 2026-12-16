@@ -14,11 +14,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type {
-	AssistantMessage,
-	AssistantMessageEventStream,
-	ProviderStreams,
-} from "@earendil-works/pi-ai";
+import type { AssistantMessage, AssistantMessageEventStream, ProviderStreams } from "@earendil-works/pi-ai";
 
 import {
 	createCacheAnomalyFileSink,
@@ -89,10 +85,7 @@ function scriptedApi(script: ScriptedResponse[]): ProviderStreams {
 		const onResponse = options?.onResponse as ((r: unknown, m: unknown) => unknown) | undefined;
 		const onEvent = options?.onProviderStreamEvent as ((c: unknown, m: unknown) => unknown) | undefined;
 		if (onResponse) {
-			onResponse(
-				{ status: 200, headers: entry.cfRay ? { "cf-ray": entry.cfRay } : {} },
-				{ id: model },
-			);
+			onResponse({ status: 200, headers: entry.cfRay ? { "cf-ray": entry.cfRay } : {} }, { id: model });
 		}
 		if (onEvent && entry.id) {
 			onEvent({ id: entry.id, created: entry.created ?? 1, choices: [{ delta: {} }] }, { id: model });
@@ -102,10 +95,7 @@ function scriptedApi(script: ScriptedResponse[]): ProviderStreams {
 			[Symbol.asyncIterator]: async function* () {
 				yield { type: "done" as const, reason: message.stopReason, message };
 			},
-			result: () =>
-				entry.fail
-					? Promise.reject(new Error("stream failed after headers"))
-					: Promise.resolve(message),
+			result: () => (entry.fail ? Promise.reject(new Error("stream failed after headers")) : Promise.resolve(message)),
 		} as unknown as AssistantMessageEventStream;
 		return stream;
 	};
@@ -153,8 +143,18 @@ describe("issue #35 S11 — frozen failures: response-ray capture (C16)", () => 
 		await runStreams(api, 2);
 
 		expect(records).toEqual([
-			{ response_id: "chatcmpl-1", cf_ray: "ray-1", model: "qwen3.6", observed_at: NOW.toISOString() },
-			{ response_id: "chatcmpl-2", cf_ray: "ray-2", model: "qwen3.6", observed_at: NOW.toISOString() },
+			{
+				response_id: "chatcmpl-1",
+				cf_ray: "ray-1",
+				model: "qwen3.6",
+				observed_at: NOW.toISOString(),
+			},
+			{
+				response_id: "chatcmpl-2",
+				cf_ray: "ray-2",
+				model: "qwen3.6",
+				observed_at: NOW.toISOString(),
+			},
 		]);
 		// Distinct ids are ordinary traffic: the anomaly file must stay untouched.
 		expect(anomalies).toHaveLength(0);
@@ -182,7 +182,12 @@ describe("issue #35 S11 — frozen failures: response-ray capture (C16)", () => 
 		await expect(runStreams(api, 1)).resolves.toBeUndefined();
 
 		expect(records).toEqual([
-			{ response_id: "chatcmpl-err", cf_ray: "ray-err", model: "qwen3.6", observed_at: NOW.toISOString() },
+			{
+				response_id: "chatcmpl-err",
+				cf_ray: "ray-err",
+				model: "qwen3.6",
+				observed_at: NOW.toISOString(),
+			},
 		]);
 		expect(anomalies).toHaveLength(0);
 	});
@@ -205,7 +210,12 @@ describe("issue #35 S11 — frozen failures: response-ray capture (C16)", () => 
 		const path = join(scratch(), RESPONSE_RAYS_FILE);
 		const sink = createResponseRayFileSink(path, { maxLines: 3 });
 		for (let i = 1; i <= 5; i++) {
-			sink.record({ response_id: `r${i}`, cf_ray: `ray-${i}`, model: "qwen3.6", observed_at: NOW.toISOString() });
+			sink.record({
+				response_id: `r${i}`,
+				cf_ray: `ray-${i}`,
+				model: "qwen3.6",
+				observed_at: NOW.toISOString(),
+			});
 		}
 		const lines = readFileSync(path, "utf8").trim().split("\n");
 		expect(lines).toHaveLength(3);
@@ -218,7 +228,12 @@ describe("issue #35 S11 — frozen failures: response-ray capture (C16)", () => 
 		writeFileSync(notADir, "x");
 		const sink = createResponseRayFileSink(join(notADir, "nested", RESPONSE_RAYS_FILE));
 		expect(() =>
-			sink.record({ response_id: "r1", cf_ray: "ray-1", model: "qwen3.6", observed_at: NOW.toISOString() }),
+			sink.record({
+				response_id: "r1",
+				cf_ray: "ray-1",
+				model: "qwen3.6",
+				observed_at: NOW.toISOString(),
+			}),
 		).not.toThrow();
 	});
 });
@@ -229,7 +244,13 @@ function writeTurnSession(agentDir: string, responseIds: Array<string | null>): 
 	const dir = join(agentDir, "sessions", "--home-agent-project--");
 	mkdirSync(dir, { recursive: true });
 	const lines = [
-		JSON.stringify({ type: "session", version: 3, id: "s", cwd: "/home/agent/project", timestamp: "2026-11-10T09:00:00.000Z" }),
+		JSON.stringify({
+			type: "session",
+			version: 3,
+			id: "s",
+			cwd: "/home/agent/project",
+			timestamp: "2026-11-10T09:00:00.000Z",
+		}),
 	];
 	responseIds.forEach((responseId, index) => {
 		const timestamp = `2026-11-10T10:0${index}:00.000Z`;
@@ -238,7 +259,14 @@ function writeTurnSession(agentDir: string, responseIds: Array<string | null>): 
 			provider: "qdiv0",
 			api: "openai-completions",
 			model: "qwen3.6",
-			usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 2 },
+			usage: {
+				input: 1,
+				output: 1,
+				cacheRead: 0,
+				cacheWrite: 0,
+				reasoning: 0,
+				totalTokens: 2,
+			},
 			stopReason: "stop",
 			timestamp: Date.parse(timestamp),
 			content: [{ type: "text", text: "answer" }],
@@ -256,14 +284,28 @@ describe("issue #35 S11 — frozen failures: report join (C17)", () => {
 		writeFileSync(
 			join(agentDir, RESPONSE_RAYS_FILE),
 			[
-				JSON.stringify({ response_id: "chatcmpl-1", cf_ray: "ray-abc", model: "qwen3.6", observed_at: NOW.toISOString() }),
+				JSON.stringify({
+					response_id: "chatcmpl-1",
+					cf_ray: "ray-abc",
+					model: "qwen3.6",
+					observed_at: NOW.toISOString(),
+				}),
 				"not-json-line",
-				JSON.stringify({ response_id: "chatcmpl-1", cf_ray: "ray-newer", model: "qwen3.6", observed_at: NOW.toISOString() }),
+				JSON.stringify({
+					response_id: "chatcmpl-1",
+					cf_ray: "ray-newer",
+					model: "qwen3.6",
+					observed_at: NOW.toISOString(),
+				}),
 				"",
 			].join("\n"),
 		);
 
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		expect(report.turns).toHaveLength(2);
 		const withRay = report.turns.find((turn) => turn.response_id === "chatcmpl-1")!;
 		const withoutId = report.turns.find((turn) => turn.response_id === null)!;
@@ -279,7 +321,11 @@ describe("issue #35 S11 — frozen failures: report join (C17)", () => {
 	test("a missing sidecar leaves every row null and the report otherwise intact", async () => {
 		const agentDir = scratch();
 		writeTurnSession(agentDir, ["chatcmpl-1"]);
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		expect(report.turns).toHaveLength(1);
 		expect(report.turns[0]!.cf_ray).toBeNull();
 		const rendered = renderDebugReport(report);

@@ -75,7 +75,12 @@ function attempt(overrides: Partial<HttpAttemptRecord>): HttpAttemptRecord {
 		status: 200,
 		headers: {},
 		payload_bytes: 100,
-		request: { reasoning_effort: "low", max_tokens: 512, max_tokens_field: "max_tokens", stream: true },
+		request: {
+			reasoning_effort: "low",
+			max_tokens: 512,
+			max_tokens_field: "max_tokens",
+			stream: true,
+		},
 		inflight_process_at_start: 0,
 		inflight_same_model_at_start: 0,
 		starts_last_60s_process: 1,
@@ -98,8 +103,18 @@ function response(overrides: Partial<HttpResponseRecord>): HttpResponseRecord {
 		attempts: 2,
 		ended_at: "2026-11-24T09:59:59.900Z",
 		duration_ms: 3900,
-		request: { reasoning_effort: "low", max_tokens: 512, max_tokens_field: "max_tokens", stream: true },
-		usage: { prompt_tokens: 100, completion_tokens: 10, reasoning_tokens: 0, cache_read_tokens: 0 },
+		request: {
+			reasoning_effort: "low",
+			max_tokens: 512,
+			max_tokens_field: "max_tokens",
+			stream: true,
+		},
+		usage: {
+			prompt_tokens: 100,
+			completion_tokens: 10,
+			reasoning_tokens: 0,
+			cache_read_tokens: 0,
+		},
 		finish_reason: "stop",
 		error_type: null,
 		error_code: null,
@@ -118,8 +133,17 @@ function fixtureAgentDir(): string {
 	writeFileSync(
 		join(dir, "2026-11-24T09-59-00-000Z_a.jsonl"),
 		[
-			JSON.stringify({ type: "session", version: 3, id: "a", cwd: CWD_SECRET, timestamp: "2026-11-24T09:59:00.000Z" }),
-			JSON.stringify({ type: "message", message: { role: "user", content: PROMPT_LITERAL } }),
+			JSON.stringify({
+				type: "session",
+				version: 3,
+				id: "a",
+				cwd: CWD_SECRET,
+				timestamp: "2026-11-24T09:59:00.000Z",
+			}),
+			JSON.stringify({
+				type: "message",
+				message: { role: "user", content: PROMPT_LITERAL },
+			}),
 			turn(
 				{
 					role: "assistant",
@@ -127,13 +151,25 @@ function fixtureAgentDir(): string {
 					api: "openai-completions",
 					model: "qwen3.6",
 					responseId: "chatcmpl-1",
-					usage: { input: 100, output: 10, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 110 },
+					usage: {
+						input: 100,
+						output: 10,
+						cacheRead: 0,
+						cacheWrite: 0,
+						reasoning: 0,
+						totalTokens: 110,
+					},
 					stopReason: "stop",
 					timestamp: Date.parse("2026-11-24T10:00:00.000Z"),
 					durationMs: 2000,
 					content: [
 						{ type: "text", text: "final answer" },
-						{ type: "toolCall", id: "call-1", name: "bash", arguments: { command: TOOL_ARG_SECRET } },
+						{
+							type: "toolCall",
+							id: "call-1",
+							name: "bash",
+							arguments: { command: TOOL_ARG_SECRET },
+						},
 					],
 				},
 				"2026-11-24T10:00:00.000Z",
@@ -155,7 +191,14 @@ function fixtureAgentDir(): string {
 					provider: "qdiv0",
 					api: "openai-completions",
 					model: "glm5.3-flash",
-					usage: { input: 400, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 400 },
+					usage: {
+						input: 400,
+						output: 0,
+						cacheRead: 0,
+						cacheWrite: 0,
+						reasoning: 0,
+						totalTokens: 400,
+					},
 					stopReason: "error",
 					errorMessage: RATE_LIMIT_BODY,
 					timestamp: Date.parse("2026-11-24T10:05:00.000Z"),
@@ -169,7 +212,14 @@ function fixtureAgentDir(): string {
 					provider: "qdiv0",
 					api: "openai-completions",
 					model: "gemma4",
-					usage: { input: 400, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 400 },
+					usage: {
+						input: 400,
+						output: 0,
+						cacheRead: 0,
+						cacheWrite: 0,
+						reasoning: 0,
+						totalTokens: 400,
+					},
 					stopReason: "error",
 					errorMessage: `stream failed at ${"/home/agent/secret-transport"}/src/index.ts`,
 					timestamp: Date.parse("2026-11-24T10:06:00.000Z"),
@@ -181,59 +231,79 @@ function fixtureAgentDir(): string {
 		].join("\n"),
 	);
 
-	const requestParams = { reasoning_effort: "low" as const, max_tokens: 512, max_tokens_field: "max_tokens" as const, stream: true };
-	const rateParams = { reasoning_effort: "none" as const, max_tokens: 1024, max_tokens_field: "max_tokens" as const, stream: true };
+	const requestParams = {
+		reasoning_effort: "low" as const,
+		max_tokens: 512,
+		max_tokens_field: "max_tokens" as const,
+		stream: true,
+	};
+	const rateParams = {
+		reasoning_effort: "none" as const,
+		max_tokens: 1024,
+		max_tokens_field: "max_tokens" as const,
+		stream: true,
+	};
 	writeFileSync(
 		join(agentDir, HTTP_ATTEMPTS_FILE),
 		[
-			JSON.stringify(attempt({
-				attempt_n: 1,
-				status: 429,
-				headers: { "cf-ray": "ray-429-first", "retry-after": "2" },
-				request: requestParams,
-				started_at: "2026-11-24T09:59:56.000Z",
-				ended_at: "2026-11-24T09:59:56.200Z",
-			})),
-			JSON.stringify(attempt({
-				attempt_n: 2,
-				status: 200,
-				headers: { "cf-ray": "ray-200" },
-				request: requestParams,
-				started_at: "2026-11-24T09:59:58.000Z",
-				ended_at: "2026-11-24T09:59:59.900Z",
-			})),
+			JSON.stringify(
+				attempt({
+					attempt_n: 1,
+					status: 429,
+					headers: { "cf-ray": "ray-429-first", "retry-after": "2" },
+					request: requestParams,
+					started_at: "2026-11-24T09:59:56.000Z",
+					ended_at: "2026-11-24T09:59:56.200Z",
+				}),
+			),
+			JSON.stringify(
+				attempt({
+					attempt_n: 2,
+					status: 200,
+					headers: { "cf-ray": "ray-200" },
+					request: requestParams,
+					started_at: "2026-11-24T09:59:58.000Z",
+					ended_at: "2026-11-24T09:59:59.900Z",
+				}),
+			),
 			JSON.stringify(response({ request: requestParams })),
 			// A failed logical request: three rejected attempts, no response row.
-			JSON.stringify(attempt({
-				request_id: "req-2",
-				attempt_n: 1,
-				model: "glm5.3-flash",
-				status: 429,
-				headers: { "cf-ray": "ray-429-final-1" },
-				request: rateParams,
-				started_at: "2026-11-24T10:04:57.000Z",
-				ended_at: "2026-11-24T10:04:57.500Z",
-			})),
-			JSON.stringify(attempt({
-				request_id: "req-2",
-				attempt_n: 2,
-				model: "glm5.3-flash",
-				status: 429,
-				headers: { "cf-ray": "ray-429-final-2" },
-				request: rateParams,
-				started_at: "2026-11-24T10:04:58.500Z",
-				ended_at: "2026-11-24T10:04:58.900Z",
-			})),
-			JSON.stringify(attempt({
-				request_id: "req-2",
-				attempt_n: 3,
-				model: "glm5.3-flash",
-				status: 429,
-				headers: { "cf-ray": "ray-429-final" },
-				request: rateParams,
-				started_at: "2026-11-24T10:04:59.500Z",
-				ended_at: "2026-11-24T10:04:59.900Z",
-			})),
+			JSON.stringify(
+				attempt({
+					request_id: "req-2",
+					attempt_n: 1,
+					model: "glm5.3-flash",
+					status: 429,
+					headers: { "cf-ray": "ray-429-final-1" },
+					request: rateParams,
+					started_at: "2026-11-24T10:04:57.000Z",
+					ended_at: "2026-11-24T10:04:57.500Z",
+				}),
+			),
+			JSON.stringify(
+				attempt({
+					request_id: "req-2",
+					attempt_n: 2,
+					model: "glm5.3-flash",
+					status: 429,
+					headers: { "cf-ray": "ray-429-final-2" },
+					request: rateParams,
+					started_at: "2026-11-24T10:04:58.500Z",
+					ended_at: "2026-11-24T10:04:58.900Z",
+				}),
+			),
+			JSON.stringify(
+				attempt({
+					request_id: "req-2",
+					attempt_n: 3,
+					model: "glm5.3-flash",
+					status: 429,
+					headers: { "cf-ray": "ray-429-final" },
+					request: rateParams,
+					started_at: "2026-11-24T10:04:59.500Z",
+					ended_at: "2026-11-24T10:04:59.900Z",
+				}),
+			),
 			"",
 		].join("\n"),
 	);
@@ -243,7 +313,11 @@ function fixtureAgentDir(): string {
 describe("issue #49 — turns join (O9, O7)", () => {
 	test("a successful turn carries created, status, attempt_n and the request parameters", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const turn = report.turns.find((row) => row.response_id === "chatcmpl-1")!;
 
 		expect(turn.created).toBe(1763990000);
@@ -265,7 +339,11 @@ describe("issue #49 — turns join (O9, O7)", () => {
 
 	test("a turn with no attempt evidence keeps null instead of guessing", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const transportTurn = report.turns.find((row) => row.model === "gemma4")!;
 		expect(transportTurn.created).toBeNull();
 		expect(transportTurn.status).toBeNull();
@@ -277,7 +355,11 @@ describe("issue #49 — turns join (O9, O7)", () => {
 describe("issue #49 — errors join (O10, O20)", () => {
 	test("a gateway error carries status, cf_ray, attempt_n and the parsed OpenAI-style body", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const row = report.errors.find((entry) => entry.model === "glm5.3-flash")!;
 
 		expect(row.status).toBe(429);
@@ -290,7 +372,9 @@ describe("issue #49 — errors join (O10, O20)", () => {
 		expect(row.message_hash).toBe(md5Short(RATE_LIMIT_BODY));
 
 		const rendered = renderDebugReport(report);
-		const serialized = JSON.parse(rendered.files["errors.jsonl"]!.split("\n").find((line) => line.includes("glm5.3-flash"))!);
+		const serialized = JSON.parse(
+			rendered.files["errors.jsonl"]!.split("\n").find((line) => line.includes("glm5.3-flash"))!,
+		);
 		expect(serialized.status).toBe(429);
 		expect(serialized.cf_ray).toBe("ray-429-final");
 		expect(serialized.attempt_n).toBe(3);
@@ -325,7 +409,11 @@ describe("issue #49 — errors join (O10, O20)", () => {
 				"",
 			].join("\n"),
 		);
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const row = report.errors[0]!;
 		expect(row.error).toBe("rate_limited");
 		expect(row.error_type).toBe("rate_limit_error");
@@ -336,7 +424,11 @@ describe("issue #49 — errors join (O10, O20)", () => {
 
 	test("a transport error stores no message, hash, path or exception text", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const row = report.errors.find((entry) => entry.model === "gemma4")!;
 		expect(row.message_truncated).toBeNull();
 		expect(row.message_hash).toBeNull();
@@ -354,7 +446,12 @@ describe("issue #49 — errors join (O10, O20)", () => {
 		const dir = join(agentDir, "sessions", "--x--");
 		mkdirSync(dir, { recursive: true });
 		const body = JSON.stringify({
-			error: { message: `bad request in ${HOME_EMBEDDED_PATH}`, type: "invalid_request_error", code: "bad", param: "messages" },
+			error: {
+				message: `bad request in ${HOME_EMBEDDED_PATH}`,
+				type: "invalid_request_error",
+				code: "bad",
+				param: "messages",
+			},
 		});
 		writeFileSync(
 			join(dir, "2026-11-24T10-00-00-000Z_a.jsonl"),
@@ -374,7 +471,11 @@ describe("issue #49 — errors join (O10, O20)", () => {
 				"",
 			].join("\n"),
 		);
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const rendered = renderDebugReport(report);
 		expect(rendered.files["errors.jsonl"]).toContain("~/projects/x");
 		expect(rendered.files["errors.jsonl"]).not.toContain(HOME_DIR);
@@ -384,15 +485,27 @@ describe("issue #49 — errors join (O10, O20)", () => {
 describe("issue #49 — attempt summary (O11)", () => {
 	test("metadata carries status counts, per-model/hour 429 ratios and the longest streak", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const summary = (report.metadata as Record<string, any>).attempt_summary;
 
 		expect(summary.total).toBe(5);
 		expect(summary.by_status).toEqual({ "200": 1, "429": 4 });
 		const glm = summary.by_model.find((row: { model: string }) => row.model === "glm5.3-flash");
-		expect(glm).toMatchObject({ attempts: 3, rate_limited: 3, rate_limited_pct: 100 });
+		expect(glm).toMatchObject({
+			attempts: 3,
+			rate_limited: 3,
+			rate_limited_pct: 100,
+		});
 		const qwen = summary.by_model.find((row: { model: string }) => row.model === "qwen3.6");
-		expect(qwen).toMatchObject({ attempts: 2, rate_limited: 1, rate_limited_pct: 50 });
+		expect(qwen).toMatchObject({
+			attempts: 2,
+			rate_limited: 1,
+			rate_limited_pct: 50,
+		});
 		expect(summary.by_model_hour.length).toBeGreaterThanOrEqual(2);
 		expect(summary.longest_429_streak).toMatchObject({
 			model: "glm5.3-flash",
@@ -406,7 +519,12 @@ describe("issue #49 — attempt summary (O11)", () => {
 describe("issue #49 — default artifact has no content (O13, O14, O15)", () => {
 	test("the default file set has no sessions/, no prompt, no tool call and no tool output", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1, topic: "client-acme-migration" });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+			topic: "client-acme-migration",
+		});
 		const rendered = renderDebugReport(report, join(agentDir, "sessions"));
 
 		expect(Object.keys(rendered.files).sort()).toEqual([
@@ -429,7 +547,12 @@ describe("issue #49 — default artifact has no content (O13, O14, O15)", () => 
 	test("topic never appears in clear; a 16-char hash is carried", async () => {
 		const agentDir = fixtureAgentDir();
 		const topic = "client-acme-migration";
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1, topic });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+			topic,
+		});
 		const rendered = renderDebugReport(report, join(agentDir, "sessions"));
 		const all = Object.values(rendered.files).join("\n");
 		expect(all).not.toContain(topic);
@@ -438,7 +561,11 @@ describe("issue #49 — default artifact has no content (O13, O14, O15)", () => 
 
 	test("session and worktree labels are 16-char MD5 truncations", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		expect(report.rows).toHaveLength(3);
 		for (const row of report.rows) {
 			expect(row.session_id).toHaveLength(16);
@@ -450,8 +577,14 @@ describe("issue #49 — default artifact has no content (O13, O14, O15)", () => 
 describe("issue #49 — opt-in content flags (O13)", () => {
 	test("--include-prompts embeds the transcript with tool calls and tool results stripped", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
-		const rendered = renderDebugReport(report, join(agentDir, "sessions"), { includePrompts: true });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
+		const rendered = renderDebugReport(report, join(agentDir, "sessions"), {
+			includePrompts: true,
+		});
 
 		const sessionFiles = Object.entries(rendered.files).filter(([name]) => name.startsWith("sessions/"));
 		expect(sessionFiles).toHaveLength(1);
@@ -469,8 +602,14 @@ describe("issue #49 — opt-in content flags (O13)", () => {
 
 	test("--include-tools implies prompts and keeps tool calls/results", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
-		const rendered = renderDebugReport(report, join(agentDir, "sessions"), { includeTools: true });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
+		const rendered = renderDebugReport(report, join(agentDir, "sessions"), {
+			includeTools: true,
+		});
 		const transcript = Object.entries(rendered.files).find(([name]) => name.startsWith("sessions/"))![1];
 		expect(transcript).toContain(PROMPT_LITERAL);
 		expect(transcript).toContain(TOOL_ARG_SECRET);
@@ -479,8 +618,14 @@ describe("issue #49 — opt-in content flags (O13)", () => {
 
 	test("the artifact README scopes the never-collected claims around the opt-in transcripts", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
-		const rendered = renderDebugReport(report, join(agentDir, "sessions"), { includePrompts: true });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
+		const rendered = renderDebugReport(report, join(agentDir, "sessions"), {
+			includePrompts: true,
+		});
 		const transcript = Object.entries(rendered.files).find(([name]) => name.startsWith("sessions/"))![1];
 		const readme = rendered.files["README.md"]!;
 
@@ -498,12 +643,22 @@ describe("issue #49 — opt-in content flags (O13)", () => {
 		writeFileSync(
 			join(agentDir, HTTP_ATTEMPTS_FILE),
 			`${readFileSync(join(agentDir, HTTP_ATTEMPTS_FILE), "utf8")}${JSON.stringify(
-				attempt({ started_at: "2026-10-01T10:00:00.000Z", ended_at: "2026-10-01T10:00:00.100Z", status: 500 }),
+				attempt({
+					started_at: "2026-10-01T10:00:00.000Z",
+					ended_at: "2026-10-01T10:00:00.100Z",
+					status: 500,
+				}),
 			)}\n`,
 		);
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const rendered = renderDebugReport(report);
-		const rows = rendered.files["http_attempts.jsonl"]!.trim().split("\n").map((line) => JSON.parse(line));
+		const rows = rendered.files["http_attempts.jsonl"]!.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
 		expect(rows).toHaveLength(6);
 		expect(rendered.files["http_attempts.jsonl"]).not.toContain("2026-10-01");
 	});
@@ -519,7 +674,11 @@ describe("issue #49 — artifact naming and zip (O16, O21)", () => {
 
 	test("identical input produces byte-identical zips", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 1 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 1,
+		});
 		const rendered = renderDebugReport(report);
 
 		const zipA = join(scratch(), "a.zip");

@@ -35,7 +35,10 @@ import { baselineModels } from "../src/fetch-models.ts";
 import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 /**
  * A text/event-stream response that emits an assistant delta and then closes
@@ -68,11 +71,17 @@ interface TerminalEvent {
 }
 
 /** Drive one stream through the real provider and return its terminal event. */
-async function runTruncatedStream(model: Parameters<Awaited<ReturnType<typeof createQdiv0CompatibleProvider>>["stream"]>[0]): Promise<TerminalEvent> {
+async function runTruncatedStream(
+	model: Parameters<Awaited<ReturnType<typeof createQdiv0CompatibleProvider>>["stream"]>[0],
+): Promise<TerminalEvent> {
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: "You are a helper",
+			messages: [{ role: "user", content: "hi" }] as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: fetchTruncated },
 	);
 	const events: TerminalEvent[] = [];
@@ -105,7 +114,6 @@ describe("issue #2 — a truncated QDivZero stream is a retryable error, never a
 			expect(model.compat?.supportsFinishReason, model.id).toBe(true);
 		}
 	});
-
 });
 
 describe("issue #2 — the streaming-usage declaration matches the sanitizer", () => {
@@ -114,7 +122,6 @@ describe("issue #2 — the streaming-usage declaration matches the sanitizer", (
 			expect(model.compat?.supportsUsageInStreaming, model.id).toBe(true);
 		}
 	});
-
 
 	test("end-to-end: an outgoing request carries stream_options exactly when the flag says it does", async () => {
 		let body: Record<string, unknown> = {};
@@ -127,7 +134,11 @@ describe("issue #2 — the streaming-usage declaration matches the sanitizer", (
 		const model = baselineModels(SOURCE).find((candidate) => candidate.id === "unlimited:z.ai/glm-5.3-flash")!;
 		const stream = provider.stream(
 			model,
-			normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+			normalizeContext({
+				systemPrompt: "You are a helper",
+				messages: [{ role: "user", content: "hi" }] as never,
+				tools: [],
+			}),
 			{ apiKey: "sk-test", fetch: capturingFetch },
 		);
 		for await (const _event of stream) {

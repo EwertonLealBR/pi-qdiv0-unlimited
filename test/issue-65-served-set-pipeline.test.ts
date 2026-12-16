@@ -44,7 +44,10 @@ import {
 import { createQdiv0CompatibleProvider, createServedSetComposer, type ServedSetDeps } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 /** Served-model shape the composer touches. */
 type Served = Model<string>;
@@ -52,13 +55,8 @@ type Served = Model<string>;
 const overlayMap: OverlayMap = buildOverlayMap(SOURCE, QDIV0_GENERATED_MODELS);
 
 /** Pre-change chain, kept verbatim as the reference implementation (S9). */
-function legacyCompose(
-	base: readonly Served[],
-	overlay: OverlayMap,
-	deps: Required<ServedSetDeps>,
-): Served[] {
-	const isStoredNonChatChatEntry = (m: Served): boolean =>
-		NON_CHAT_MODEL_IDS[m.id] !== undefined;
+function legacyCompose(base: readonly Served[], overlay: OverlayMap, deps: Required<ServedSetDeps>): Served[] {
+	const isStoredNonChatChatEntry = (m: Served): boolean => NON_CHAT_MODEL_IDS[m.id] !== undefined;
 	const policy = <T extends { headers?: Record<string, string> }>(m: T): T =>
 		deps.attributionEnabled() ? m : stripProviderAttribution(m);
 	return base
@@ -114,7 +112,10 @@ function mixedSet(): Served[] {
 	return [
 		toModel(generatedEntry("unlimited:qwen/qwen4-35b"), SOURCE), // catalog chat, freshly built
 		staleChatEntry("unlimited:z.ai/glm-5.3-flash"), // stale stored chat, no cap data
-		staleChatEntry("unlimited:qwen/qwen4-35b", { contextWindow: 128_000, maxTokens: 4_096 }), // stale, same id as the fresh one
+		staleChatEntry("unlimited:qwen/qwen4-35b", {
+			contextWindow: 128_000,
+			maxTokens: 4_096,
+		}), // stale, same id as the fresh one
 		staleChatEntry("a-model-launched-today", { reasoning: false }), // uncatalogued live id
 	];
 }
@@ -240,7 +241,9 @@ describe("issue #65 — precedence keeps the strip last", () => {
 		const deps = countingDeps({ attributionEnabled: () => false }).deps;
 		const compose = createServedSetComposer(overlayMap, deps);
 		const base = [...baselineModels(SOURCE)] as Served[];
-		expect(base.every((m) => (m as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER])).toBe(true);
+		expect(base.every((m) => (m as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER])).toBe(
+			true,
+		);
 
 		const served = compose(base) as { headers?: Record<string, string> }[];
 
@@ -249,16 +252,15 @@ describe("issue #65 — precedence keeps the strip last", () => {
 	});
 
 	test("an entry rebuilt by the overlay is stripped too, not only untouched ones", () => {
-		const compose = createServedSetComposer(
-			overlayMap,
-			countingDeps({ attributionEnabled: () => false }).deps,
-		);
+		const compose = createServedSetComposer(overlayMap, countingDeps({ attributionEnabled: () => false }).deps);
 		// `unlimited:z.ai/glm-5.3-flash` is catalogued, so the overlay rebuilds
 		// it; the rebuild bakes a header only when the gate is on, which is
 		// exactly the case a strip that ran BEFORE the overlay would miss.
 		const baked = withProviderAttribution(toModel(generatedEntry("unlimited:z.ai/glm-5.3-flash"), SOURCE)) as Served;
 
-		const served = applyOverlay(baked as never, overlayMap) as { headers?: Record<string, string> };
+		const served = applyOverlay(baked as never, overlayMap) as {
+			headers?: Record<string, string>;
+		};
 		expect(served.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeDefined();
 
 		const [out] = compose([baked]) as { headers?: Record<string, string> }[];
@@ -276,13 +278,19 @@ describe("issue #65 — mid-session flips reach the next read", () => {
 		});
 		const base = [...baselineModels(SOURCE)] as Served[];
 
-		expect((compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeDefined();
+		expect(
+			(compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER],
+		).toBeDefined();
 
 		enabled = false;
-		expect((compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeUndefined();
+		expect(
+			(compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER],
+		).toBeUndefined();
 
 		enabled = true;
-		expect((compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeDefined();
+		expect(
+			(compose(base)[0] as { headers?: Record<string, string> }).headers?.[PROVIDER_ATTRIBUTION_HEADER],
+		).toBeDefined();
 	});
 
 	test("a live-caps change is applied on the next read", () => {

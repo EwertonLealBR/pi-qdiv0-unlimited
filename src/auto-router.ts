@@ -80,7 +80,11 @@ interface RoutableContext {
  * qualifies — the caller falls back without spending a credit.
  */
 function resolveDeciderFor(config: ResolvedRouterConfig, ctx: RoutableContext) {
-	return resolveDecider(ctx.modelRegistry as never, config, config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"]);
+	return resolveDecider(
+		ctx.modelRegistry as never,
+		config,
+		config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"],
+	);
 }
 
 export interface AutoRouterDeps {
@@ -97,10 +101,7 @@ export interface AutoRouterDeps {
  * virtual models (the short-id registration already warned once for that).
  * Returns the resolved config so the caller can report it.
  */
-export function registerQdiv0AutoRouter(
-	pi: ExtensionAPI,
-	deps: AutoRouterDeps = {},
-): ResolvedRouterConfig | undefined {
+export function registerQdiv0AutoRouter(pi: ExtensionAPI, deps: AutoRouterDeps = {}): ResolvedRouterConfig | undefined {
 	// PI WEB deliberately shadows registerVirtualModel (jmfederico/pi-web#549):
 	// a registration here would throw at bind time. The short-id layer warns
 	// and serves aliases instead; the router simply does not exist there.
@@ -131,7 +132,10 @@ export function registerQdiv0AutoRouter(
 		input: ["text", "image"],
 		async route(request: ModelRouteRequest<RouterState>, ctx: ExtensionContext): Promise<ModelRoute<RouterState>> {
 			const registry = ctx.modelRegistry as unknown as RoutableContext["modelRegistry"];
-			const phases = resolvePhaseModels(config, (providerId, modelId) => registry.find(providerId, modelId) as Model<"openai-completions"> | undefined);
+			const phases = resolvePhaseModels(
+				config,
+				(providerId, modelId) => registry.find(providerId, modelId) as Model<"openai-completions"> | undefined,
+			);
 			const existing = request.state;
 
 			// Requests outside the agent loop (compaction summaries, extension
@@ -142,7 +146,11 @@ export function registerQdiv0AutoRouter(
 				// complex model for stateless requests (`never` policy and
 				// `direct` requests both land here).
 				const model = existing ? (existing.phase === "complex" ? phases.complex : phases.standard) : phases.complex;
-				return { model, thinkingLevel: request.thinkingLevel, ...(existing ? {} : { state: undefined }) };
+				return {
+					model,
+					thinkingLevel: request.thinkingLevel,
+					...(existing ? {} : { state: undefined }),
+				};
 			}
 
 			let phase: RoutePhase | undefined;
@@ -173,7 +181,11 @@ export function registerQdiv0AutoRouter(
 			// the classification at most once even when it failed.
 			const chosen = phase ?? "complex";
 			const model = chosen === "complex" ? phases.complex : phases.standard;
-			return { model, thinkingLevel: request.thinkingLevel, state: { phase: chosen, model: model.id } };
+			return {
+				model,
+				thinkingLevel: request.thinkingLevel,
+				state: { phase: chosen, model: model.id },
+			};
 		},
 	});
 

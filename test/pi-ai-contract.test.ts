@@ -28,7 +28,10 @@ import { baselineModels } from "../src/fetch-models.ts";
 import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 function modelFor(id: string): ReturnType<typeof baselineModels>[number] {
 	const model = baselineModels(SOURCE).find((candidate) => candidate.id === id);
@@ -118,7 +121,11 @@ function sameChunkSse(reasoning: string, answer: string): Response {
 		choices: [
 			{
 				index: 0,
-				delta: { role: "assistant", reasoning_content: reasoning, content: answer },
+				delta: {
+					role: "assistant",
+					reasoning_content: reasoning,
+					content: answer,
+				},
 			},
 		],
 	};
@@ -142,17 +149,11 @@ function sameChunkSse(reasoning: string, answer: string): Response {
 describe("contract: reasoning + content in the same chunk stays ordered thinking-then-text (upstream #10926)", () => {
 	test("LiteLLM-style aggregated delta produces a thinking block BEFORE the text block", async () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
-		const messages: TestMessage[] = [
-			{ role: "user", content: [{ type: "text", text: "hi" }] },
-		];
-		const stream = provider.stream(
-			TARGET,
-			normalizeContext({ messages: messages as never }),
-			{
-				apiKey: "sk-test",
-				fetch: (async () => sameChunkSse("why I think so", "the visible answer")) as unknown as typeof fetch,
-			},
-		);
+		const messages: TestMessage[] = [{ role: "user", content: [{ type: "text", text: "hi" }] }];
+		const stream = provider.stream(TARGET, normalizeContext({ messages: messages as never }), {
+			apiKey: "sk-test",
+			fetch: (async () => sameChunkSse("why I think so", "the visible answer")) as unknown as typeof fetch,
+		});
 		const final = (await stream.result()) as unknown as {
 			content?: Array<{ type: string; thinking?: string; text?: string }>;
 		};

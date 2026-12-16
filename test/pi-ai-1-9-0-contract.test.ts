@@ -28,9 +28,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import {
-	PI_AI_VERSION,
-} from "@earendil-works/pi-ai";
+import { PI_AI_VERSION } from "@earendil-works/pi-ai";
 import { VERSION as PI_CODING_AGENT_VERSION } from "@earendil-works/pi-coding-agent";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
@@ -98,10 +96,16 @@ describe("pi-ai 1.9.0 contract — QDivZero retry invariants survive the Google 
 		// 1.8.0 must keep its verdict on 1.9.0 — no accidental capture either
 		// direction.
 		// Retryable-involving new pattern (regex: "reached (?:your monthly|today's)"):
-		expect(isRetryableAssistantError(failedAssistant("429 Too Many Requests: flashlight exceeded your monthly allowance for this model"))).toBe(true);
+		expect(
+			isRetryableAssistantError(
+				failedAssistant("429 Too Many Requests: flashlight exceeded your monthly allowance for this model"),
+			),
+		).toBe(true);
 		// Deliberately NON-retryable new literals (quota exhaustion, not transient):
 		expect(isRetryableAssistantError(failedAssistant("Monthly Google AI Ultra allowance reached"))).toBe(false);
-		expect(isRetryableAssistantError(failedAssistant("gemini-pro is not available on the Google AI Ultra plan"))).toBe(false);
+		expect(isRetryableAssistantError(failedAssistant("gemini-pro is not available on the Google AI Ultra plan"))).toBe(
+			false,
+		);
 		// The QDivZero invariants on both sides stay:
 		expect(isRetryableAssistantError(failedAssistant("upstream_error: upstream SSE stream failed"))).toBe(true);
 		expect(isRetryableAssistantError(failedAssistant("GPU selection or capacity is unavailable."))).toBe(false);

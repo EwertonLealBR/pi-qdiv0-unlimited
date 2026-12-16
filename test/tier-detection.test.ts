@@ -4,11 +4,17 @@ import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 import { baselineModels, type CatalogSource } from "../src/fetch-models.ts";
 
-const SOURCE: CatalogSource = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" };
+const SOURCE: CatalogSource = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+};
 
 function jsonFetch(body: unknown, status = 200): typeof fetch {
 	return (async () =>
-		new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } })) as unknown as typeof fetch;
+		new Response(JSON.stringify(body), {
+			status,
+			headers: { "Content-Type": "application/json" },
+		})) as unknown as typeof fetch;
 }
 
 function refreshContext(overrides: Record<string, unknown> = {}) {
@@ -32,27 +38,36 @@ describe("tier detection (filterModels driven by live /models)", () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
 			fetchImpl: jsonFetch({
 				data: [
-					{ id: "unlimited:qwen/qwen3.6-35b", context_length: 256_000, capabilities: ["completion"] },
-					{ id: "unlimited:fusion", context_length: 262_144, capabilities: ["completion"] },
+					{
+						id: "unlimited:qwen/qwen3.6-35b",
+						context_length: 256_000,
+						capabilities: ["completion"],
+					},
+					{
+						id: "unlimited:fusion",
+						context_length: 262_144,
+						capabilities: ["completion"],
+					},
 				],
 			}),
 		});
-		await provider.refreshModels!(
-			refreshContext({ credential: { type: "api_key", key: "sk-live" } }),
-		);
-		const available = provider.filterModels!(provider.getModels(), { type: "api_key", key: "sk-live" });
-		expect(available.map((model) => model.id).sort()).toEqual([
-			"unlimited:fusion",
-			"unlimited:qwen/qwen3.6-35b",
-		]);
+		await provider.refreshModels!(refreshContext({ credential: { type: "api_key", key: "sk-live" } }));
+		const available = provider.filterModels!(provider.getModels(), {
+			type: "api_key",
+			key: "sk-live",
+		});
+		expect(available.map((model) => model.id).sort()).toEqual(["unlimited:fusion", "unlimited:qwen/qwen3.6-35b"]);
 	});
 
 	test("without a successful live refresh, the full generated catalog stays available", async () => {
-		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, { fetchImpl: jsonFetch({}, 500) });
-		await provider.refreshModels!(
-			refreshContext({ credential: { type: "api_key", key: "sk-live" } }),
-		);
-		const available = provider.filterModels!(provider.getModels(), { type: "api_key", key: "sk-live" });
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl: jsonFetch({}, 500),
+		});
+		await provider.refreshModels!(refreshContext({ credential: { type: "api_key", key: "sk-live" } }));
+		const available = provider.filterModels!(provider.getModels(), {
+			type: "api_key",
+			key: "sk-live",
+		});
 		// Chat rows only: the classifier decider rides getAllModels, not the
 		// chat catalog this tier test covers.
 		const chatEntries = QDIV0_GENERATED_MODELS.filter((entry) => entry.type !== "classifier");

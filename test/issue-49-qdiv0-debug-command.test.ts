@@ -73,7 +73,10 @@ function fixtureAgentDir(): string {
 }
 
 function fakePi() {
-	const commands: Array<{ name: string; handler: (args: string, ctx: unknown) => Promise<void> }> = [];
+	const commands: Array<{
+		name: string;
+		handler: (args: string, ctx: unknown) => Promise<void>;
+	}> = [];
 	const pi = {
 		registerCommand: (name: string, definition: { handler: (args: string, ctx: unknown) => Promise<void> }) => {
 			commands.push({ name, ...definition });
@@ -210,7 +213,10 @@ describe("issue #49 — sharing preview and content flags (O13, O17, O18)", () =
 		registerQdiv0DebugCommand(pi, {
 			agentDir,
 			now: () => NOW,
-			fetchUsage: async () => ({ object: "usage.report", credits: { allowance: 100 } }),
+			fetchUsage: async () => ({
+				object: "usage.report",
+				credits: { allowance: 100 },
+			}),
 		});
 		const { ctx } = fakeCtx();
 
@@ -230,7 +236,10 @@ describe("issue #49 — sharing preview and content flags (O13, O17, O18)", () =
 		registerQdiv0DebugCommand(pi, {
 			agentDir,
 			now: () => NOW,
-			fetchUsage: async () => ({ object: "usage.report", credits: { allowance: 100 } }),
+			fetchUsage: async () => ({
+				object: "usage.report",
+				credits: { allowance: 100 },
+			}),
 		});
 		const { ctx } = fakeCtx();
 

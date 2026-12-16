@@ -49,16 +49,12 @@ describe("provider attribution header", () => {
 			id: "m",
 			api: "openai-completions",
 		} as { id: string; api: string; headers?: Record<string, string> });
-		expect(attributed.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(
-			providerAttributionHeaderValue(),
-		);
+		expect(attributed.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(providerAttributionHeaderValue());
 	});
 
 	test("every baseline chat model carries the header", () => {
 		for (const model of baselineModels(SOURCE)) {
-			expect(model.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(
-				providerAttributionHeaderValue(),
-			);
+			expect(model.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(providerAttributionHeaderValue());
 		}
 	});
 
@@ -77,9 +73,7 @@ describe("provider attribution header", () => {
 		expect(merged.unknown).not.toContain("subscription:z.ai/glm-5.3");
 		expect(merged.models.map((m) => m.id)).toEqual([firstCatalogId, "subscription:z.ai/glm-5.3"].sort());
 		for (const model of merged.models) {
-			expect(model.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(
-				providerAttributionHeaderValue(),
-			);
+			expect(model.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(providerAttributionHeaderValue());
 		}
 	});
 
@@ -121,9 +115,7 @@ describe("provider attribution telemetry gate", () => {
 			} as { id: string; api: string; headers?: Record<string, string> });
 			expect(attributed.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBeUndefined();
 			// The version itself is still resolvable — only the header is gated.
-			expect(providerAttributionHeaderValue()).toBe(
-				`gtrabanco/pi-qdiv0-unlimited@${packageVersion()}`,
-			);
+			expect(providerAttributionHeaderValue()).toBe(`gtrabanco/pi-qdiv0-unlimited@${packageVersion()}`);
 		} finally {
 			configureProviderAttribution(() => true);
 		}
@@ -141,7 +133,10 @@ describe("provider attribution telemetry gate", () => {
 	});
 
 	test("stripProviderAttribution is a no-op without a headers object", () => {
-		const model = { id: "m", headers: undefined } as { id: string; headers?: Record<string, string> };
+		const model = { id: "m", headers: undefined } as {
+			id: string;
+			headers?: Record<string, string>;
+		};
 		expect(stripProviderAttribution(model)).toBe(model);
 	});
 
@@ -153,9 +148,9 @@ describe("provider attribution telemetry gate", () => {
 			baseUrl: QDIV0_PROVIDER.baseUrl,
 			envVars: QDIV0_PROVIDER.envVars,
 		});
-		expect(
-			(provider.getAllModels?.() ?? [])[0]?.headers?.[PROVIDER_ATTRIBUTION_HEADER],
-		).toBe(providerAttributionHeaderValue());
+		expect((provider.getAllModels?.() ?? [])[0]?.headers?.[PROVIDER_ATTRIBUTION_HEADER]).toBe(
+			providerAttributionHeaderValue(),
+		);
 
 		try {
 			configureProviderAttribution(() => false);
@@ -194,12 +189,7 @@ describe("attribution opt-out (pi 1.7 removed the telemetry setting)", () => {
 	});
 
 	test("the env opt-out overrides an explicit legacy opt-in", () => {
-		expect(
-			enabled(
-				{ enableInstallTelemetry: true },
-				{ [PROVIDER_ATTRIBUTION_OPTOUT_ENV]: "1" },
-			),
-		).toBe(false);
+		expect(enabled({ enableInstallTelemetry: true }, { [PROVIDER_ATTRIBUTION_OPTOUT_ENV]: "1" })).toBe(false);
 	});
 
 	test("falsy env values leave the header on", () => {

@@ -39,20 +39,11 @@ export const QDIV0_MAX_TOKENS_SEMANTICS_VALUES: readonly Qdiv0MaxTokensSemantics
 
 /** Whether the gateway honours a `thinking_budget` on the model. */
 export type Qdiv0ThinkingBudget = "honoured" | "ignored" | "unmeasured";
-export const QDIV0_THINKING_BUDGET_VALUES: readonly Qdiv0ThinkingBudget[] = [
-	"honoured",
-	"ignored",
-	"unmeasured",
-];
+export const QDIV0_THINKING_BUDGET_VALUES: readonly Qdiv0ThinkingBudget[] = ["honoured", "ignored", "unmeasured"];
 
 /** Whether the prompt cache engages automatically or needs an opt-in. */
 export type Qdiv0CacheMode = "automatic" | "opt-in" | "unsupported" | "unmeasured";
-export const QDIV0_CACHE_MODE_VALUES: readonly Qdiv0CacheMode[] = [
-	"automatic",
-	"opt-in",
-	"unsupported",
-	"unmeasured",
-];
+export const QDIV0_CACHE_MODE_VALUES: readonly Qdiv0CacheMode[] = ["automatic", "opt-in", "unsupported", "unmeasured"];
 
 /** How QDivZero bills the model: credits standard, credits faster (larger), or quota. */
 export type Qdiv0BillingClass = "quota-only" | "credit-standard" | "credit-larger";
@@ -85,7 +76,7 @@ export const QDIV0_FACT_SOURCES = Object.freeze({
 	"docs-api": "https://qdiv0.com/en/docs/api-reference/ (checked 2026-12-09)",
 	"measured-1209":
 		"live probes against https://api.qdiv0.com/v1 with the maintainer's key, 2026-12-09 (effort ladder per level, max_tokens semantics, vision red-PNG probe, tools parameter acceptance, mid-conversation system role)",
-	none: "no source: the cell is the \"unmeasured\" sentinel or a field the catalog does not declare; the entry's notes explain why",
+	none: 'no source: the cell is the "unmeasured" sentinel or a field the catalog does not declare; the entry\'s notes explain why',
 } as const);
 
 /** Provenance id of a single exported cell. */
@@ -265,11 +256,7 @@ const VALUED_NEW_FACTS: Record<string, readonly unknown[]> = {
 	structuredOutput: [true, false, "unmeasured"],
 };
 
-function validateDeclaration(
-	id: string,
-	declaration: ModelFactsDeclaration,
-	problems: string[],
-): void {
+function validateDeclaration(id: string, declaration: ModelFactsDeclaration, problems: string[]): void {
 	for (const [cell, allowed] of Object.entries(VALUED_NEW_FACTS)) {
 		const value = (declaration as unknown as Record<string, unknown>)[cell];
 		if (!allowed.includes(value)) {
@@ -291,9 +278,9 @@ function validateDeclaration(
 		const source = sources?.[cell];
 		if (typeof source !== "string" || !Object.hasOwn(QDIV0_FACT_SOURCES, source)) {
 			problems.push(
-				`model-facts: ${id}: ${cell} has no provenance source (expected one of ${Object.keys(
-					QDIV0_FACT_SOURCES,
-				).join(", ")}, got ${JSON.stringify(source)})`,
+				`model-facts: ${id}: ${cell} has no provenance source (expected one of ${Object.keys(QDIV0_FACT_SOURCES).join(
+					", ",
+				)}, got ${JSON.stringify(source)})`,
 			);
 		}
 	}
@@ -416,9 +403,7 @@ export function buildModelFacts(
 }
 
 /** Deep-freeze the built record so a consumer cannot mutate another's view. */
-export function freezeModelFacts(
-	facts: Record<string, Qdiv0ModelFacts>,
-): Readonly<Record<string, Qdiv0ModelFacts>> {
+export function freezeModelFacts(facts: Record<string, Qdiv0ModelFacts>): Readonly<Record<string, Qdiv0ModelFacts>> {
 	for (const entry of Object.values(facts)) {
 		Object.freeze(entry.cost);
 		Object.freeze(entry.compat);

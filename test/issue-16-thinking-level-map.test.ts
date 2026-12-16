@@ -31,7 +31,10 @@ import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 /** A catalog model by id, optionally with extra fields applied. */
 function modelFor(id: string, extra?: Partial<Model<"openai-completions">>): Model<"openai-completions"> {
@@ -51,7 +54,7 @@ function capturingGateway() {
 		const chunks = [
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}\n\n',
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-			'data: [DONE]\n\n',
+			"data: [DONE]\n\n",
 		];
 		return new Response(
 			new ReadableStream({
@@ -76,7 +79,11 @@ async function runTurn(
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: "You are a helper",
+			messages: [{ role: "user", content: "hi" }] as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: gateway.fetchImpl, ...options },
 	);
 	for await (const _event of stream) {

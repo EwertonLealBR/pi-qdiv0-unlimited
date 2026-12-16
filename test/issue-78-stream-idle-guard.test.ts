@@ -52,7 +52,10 @@ async function drain(response: Promise<Response> | Response): Promise<{ bytes: n
 		}
 		return { bytes };
 	} catch (error) {
-		return { bytes, error: error instanceof Error ? error : new Error(String(error)) };
+		return {
+			bytes,
+			error: error instanceof Error ? error : new Error(String(error)),
+		};
 	}
 }
 
@@ -61,13 +64,18 @@ function makeApi(fetchImpl: typeof fetch): ProviderStreams {
 		stream: (_model: never, _context: never, options: never) => {
 			void _model;
 			void _context;
-			return { options, fetch: (options as { fetch?: typeof fetch }).fetch } as never;
+			return {
+				options,
+				fetch: (options as { fetch?: typeof fetch }).fetch,
+			} as never;
 		},
 	} as unknown as ProviderStreams;
 }
 
 /** Cast a minimal arrow to typeof fetch (bun-types' fetch carries preconnect). */
-function asFetch(fn: (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => Promise<Response> | Response): typeof fetch {
+function asFetch(
+	fn: (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => Promise<Response> | Response,
+): typeof fetch {
 	return fn as unknown as typeof fetch;
 }
 
@@ -137,11 +145,11 @@ describe("withStreamIdleGuard — healthy streams pass through", () => {
 			{ delayMs: 60, data: "e" },
 			{ delayMs: 60, data: "f" },
 		]);
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 120 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(paced)) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), {
+			timeoutMs: 120,
+		}).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(paced)),
+		}) as unknown as { fetch: typeof fetch };
 		const drained = await drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {}));
 		expect(drained.error).toBeUndefined();
 		expect(drained.bytes).toBe(6);
@@ -150,10 +158,7 @@ describe("withStreamIdleGuard — healthy streams pass through", () => {
 
 describe("withStreamIdleGuard — idle abort", () => {
 	test("a body that stays silent past the timeout rejects with a retryable, actionable error", async () => {
-		const delegating = withStreamIdleGuard(
-			piAiLikeApi(),
-			{ timeoutMs: 60 },
-		);
+		const delegating = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 });
 		const result = delegating.stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(silentResponse())),
 		}) as unknown as { fetch: typeof fetch };
@@ -167,22 +172,18 @@ describe("withStreamIdleGuard — idle abort", () => {
 	test("the abort fires even when the response headers already arrived", async () => {
 		// Regression for the measured hang: gateway answers 200 + headers, then
 		// the SSE body never emits a byte. The guard must still kill it.
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(silentResponse())) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(silentResponse())),
+		}) as unknown as { fetch: typeof fetch };
 		const drained = await drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {}));
 		expect(drained.error).toBeInstanceOf(Error);
 		expect(drained.error!.message).toContain("timed out");
 	});
 
 	test("disabling with timeoutMs: 0 leaves streams unguarded", async () => {
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 0 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(silentResponse())) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 0 }).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(silentResponse())),
+		}) as unknown as { fetch: typeof fetch };
 		const pending = drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {}));
 		// Still pending after well past where a 60ms guard would have fired.
 		await Bun.sleep(150);
@@ -195,7 +196,9 @@ describe("withStreamIdleGuard — idle abort", () => {
 describe("withStreamIdleGuard — caller cancellation", () => {
 	test("the caller's AbortSignal still aborts the fetch", async () => {
 		let observedSignal: AbortSignal | undefined;
-		const delegating = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60_000 });
+		const delegating = withStreamIdleGuard(piAiLikeApi(), {
+			timeoutMs: 60_000,
+		});
 		const result = delegating.stream({} as never, {} as never, {
 			fetch: asFetch((_url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
 				observedSignal = init?.signal ?? undefined;
@@ -219,11 +222,9 @@ describe("withStreamIdleGuard — delegation and configuration", () => {
 			delegateCalled = true;
 			return Promise.resolve(silentResponse());
 		});
-		const result = withStreamIdleGuard(makeApi(fetch), { timeoutMs: 60 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: delegate },
-		) as unknown as {
+		const result = withStreamIdleGuard(makeApi(fetch), {
+			timeoutMs: 60,
+		}).stream({} as never, {} as never, { fetch: delegate }) as unknown as {
 			fetch: typeof fetch;
 		};
 		void result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {});
@@ -232,7 +233,9 @@ describe("withStreamIdleGuard — delegation and configuration", () => {
 
 	test("falls back to global fetch when options carry none", () => {
 		const wrapped = withStreamIdleGuard(makeApi(fetch), { timeoutMs: 60 });
-		const result = wrapped.stream({} as never, {} as never, {}) as unknown as { fetch: typeof fetch };
+		const result = wrapped.stream({} as never, {} as never, {}) as unknown as {
+			fetch: typeof fetch;
+		};
 		expect(typeof result.fetch).toBe("function");
 	});
 
@@ -260,7 +263,9 @@ describe("withStreamIdleGuard — streamSimple parity", () => {
 	test("streamSimple injects the guarded fetch too", () => {
 		const inner = {
 			stream: () => ({}),
-			streamSimple: (_m: never, _c: never, o: never) => ({ fetch: (o as { fetch?: typeof fetch }).fetch }),
+			streamSimple: (_m: never, _c: never, o: never) => ({
+				fetch: (o as { fetch?: typeof fetch }).fetch,
+			}),
 		} as unknown as ProviderStreams;
 		const wrapped = withStreamIdleGuard(inner, { timeoutMs: 60 });
 		const result = wrapped.streamSimple({} as never, {} as never, {}) as unknown as { fetch: typeof fetch };
@@ -270,11 +275,9 @@ describe("withStreamIdleGuard — streamSimple parity", () => {
 
 describe("withStreamIdleGuard — non-responses and non-stream bodies", () => {
 	test("a delegate returning an opaque response passes through unguarded without crashing", async () => {
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(new Response(null, { status: 503 }))) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(new Response(null, { status: 503 }))),
+		}) as unknown as { fetch: typeof fetch };
 		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {});
 		expect(response.status).toBe(503);
 	});
@@ -300,11 +303,9 @@ function bufferedChunkThenSilent(): Response {
 
 describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 	test("the terminal close completes without waiting on a delegate cancel that never resolves", async () => {
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(bufferedChunkThenSilent())) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(bufferedChunkThenSilent())),
+		}) as unknown as { fetch: typeof fetch };
 		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {});
 		const reader = response.body!.getReader();
 		// Read the buffered chunk well past the idle window: the first read is
@@ -318,7 +319,10 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 				(step) => ({ step, error: undefined as Error | undefined }),
 				(error) => ({ step: undefined, error: error as Error }),
 			),
-			Bun.sleep(1000).then(() => ({ step: undefined, error: new Error("TIMEOUT-OF-TEST") })),
+			Bun.sleep(1000).then(() => ({
+				step: undefined,
+				error: new Error("TIMEOUT-OF-TEST"),
+			})),
 		]);
 		expect(second.error).toBeInstanceOf(Error);
 		expect(second.error!.message).toContain("timed out");
@@ -326,11 +330,11 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 	});
 
 	test("a caller abort settles the guard without leaving a parked read hanging forever", async () => {
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60_000 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(silentResponse())) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), {
+			timeoutMs: 60_000,
+		}).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(silentResponse())),
+		}) as unknown as { fetch: typeof fetch };
 		const controller = new AbortController();
 		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {
 			signal: controller.signal,
@@ -343,7 +347,10 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 				(step) => ({ done: step.done, error: undefined as Error | undefined }),
 				(error) => ({ done: undefined, error: error as Error }),
 			),
-			Bun.sleep(1000).then(() => ({ done: undefined, error: new Error("TIMEOUT-OF-TEST") })),
+			Bun.sleep(1000).then(() => ({
+				done: undefined,
+				error: new Error("TIMEOUT-OF-TEST"),
+			})),
 		]);
 		expect(settled.error).toBeInstanceOf(Error);
 		expect(settled.error!.message).not.toBe("TIMEOUT-OF-TEST");
@@ -365,11 +372,9 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 			}),
 			{ status: 200, headers: { "content-type": "text/event-stream" } },
 		);
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 80 }).stream(
-			{} as never,
-			{} as never,
-			{ fetch: asFetch(() => Promise.resolve(neverCancel)) },
-		) as unknown as { fetch: typeof fetch };
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 80 }).stream({} as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(neverCancel)),
+		}) as unknown as { fetch: typeof fetch };
 		// The whole drain (terminal close included) must complete: the guarded
 		// stream's close runs unawaited on the delegate cancel. Before the fix
 		// the underlying cancel awaited on the parked sibling and the loop hung.
@@ -383,4 +388,3 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 		expect(drained.bytes).toBeGreaterThan(0);
 	});
 });
-

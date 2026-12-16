@@ -39,7 +39,10 @@ import { QDIV0_PROVIDER } from "../src/providers.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 /** A stock catalog model, optionally with a user-style `models.json` override. */
 function modelFor(id: string, compat?: Model<"openai-completions">["compat"]): Model<"openai-completions"> {
@@ -99,7 +102,11 @@ async function runTurn(model: Model<"openai-completions">, gateway: UsageGateway
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: "You are a helper",
+			messages: [{ role: "user", content: "hi" }] as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: gateway.fetchImpl },
 	);
 	for await (const _event of stream) {
@@ -119,10 +126,7 @@ describe("issue #7 — chat models opt in to streaming usage by default", () => 
 	test("catalog contract: the provenance note records the 2026-12-09 measurement", () => {
 		expect(
 			GENERATED_CATALOG_META.notes.some(
-				(note) =>
-					note.includes("supportsUsageInStreaming") &&
-					note.includes("true") &&
-					note.includes("2026-12-09"),
+				(note) => note.includes("supportsUsageInStreaming") && note.includes("true") && note.includes("2026-12-09"),
 			),
 		).toBe(true);
 	});
@@ -142,12 +146,13 @@ describe("issue #7 — chat models opt in to streaming usage by default", () => 
 		expect(final.usage?.output).toBe(3);
 		expect(final.usage?.totalTokens).toBe(171);
 	});
-
 });
 
 describe("issue #7 — the conservative path stays available as an explicit opt-out", () => {
 	test("supportsUsageInStreaming false still strips stream_options and yields zero usage", async () => {
-		const model = modelFor("unlimited:qwen/qwen3.6-35b", { supportsUsageInStreaming: false });
+		const model = modelFor("unlimited:qwen/qwen3.6-35b", {
+			supportsUsageInStreaming: false,
+		});
 		const gateway = usageGateway();
 		const final = await runTurn(model, gateway);
 

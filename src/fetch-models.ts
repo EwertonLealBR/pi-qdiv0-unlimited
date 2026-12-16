@@ -58,7 +58,12 @@ export interface GeneratedModelEntry {
 	 */
 	type?: "chat" | "classifier";
 	input: ("text" | "image")[];
-	cost: { input: number; output: number; cacheRead: number; cacheWrite: number };
+	cost: {
+		input: number;
+		output: number;
+		cacheRead: number;
+		cacheWrite: number;
+	};
 	contextWindow: number;
 	maxTokens: number;
 	/**
@@ -175,9 +180,9 @@ export function baselineModels(source: CatalogSource): Model<"openai-completions
 	// untouched, so an uncapped build would answer with the snapshot where the
 	// pre-change chain applied `applyLiveCapabilities` on every read. With no
 	// caps in force this is a no-op (same objects).
-	return QDIV0_GENERATED_MODELS.filter(
-		(entry) => !NON_CHAT_MODEL_IDS[entry.id] && entry.type !== "classifier",
-	).map((entry) => markCatalogBuilt(applyLiveCapabilities(toModel(entry, source))));
+	return QDIV0_GENERATED_MODELS.filter((entry) => !NON_CHAT_MODEL_IDS[entry.id] && entry.type !== "classifier").map(
+		(entry) => markCatalogBuilt(applyLiveCapabilities(toModel(entry, source))),
+	);
 }
 
 /**
@@ -201,7 +206,10 @@ export function baselineClassifierModels(source: CatalogSource): ClassifierModel
 			input: [...entry.input],
 			cost: { ...entry.cost },
 			contextWindow: entry.contextWindow,
-			compat: { imageInput: QDIV0_DECIDER_IMAGE_INPUT, sendImageOptInHeader: false },
+			compat: {
+				imageInput: QDIV0_DECIDER_IMAGE_INPUT,
+				sendImageOptInHeader: false,
+			},
 		};
 		return markCatalogBuilt(withProviderAttribution(model));
 	});
@@ -280,9 +288,7 @@ function parseLiveRow(row: unknown): LiveModelCapabilities | undefined {
  * empty body — so callers fall back to the generated catalog instead of
  * failing startup.
  */
-export async function listLiveModels(
-	options: LiveModelListOptions,
-): Promise<LiveModelCapabilities[] | undefined> {
+export async function listLiveModels(options: LiveModelListOptions): Promise<LiveModelCapabilities[] | undefined> {
 	const { baseUrl, apiKey, timeoutMs = DEFAULT_MODELS_TIMEOUT_MS, fetchImpl = fetch } = options;
 
 	const url = `${baseUrl.replace(/\/+$/, "")}/models`;
@@ -292,7 +298,10 @@ export async function listLiveModels(
 	const controller = new AbortController();
 	const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 	try {
-		const response = await fetchImpl(url, { headers, signal: controller.signal });
+		const response = await fetchImpl(url, {
+			headers,
+			signal: controller.signal,
+		});
 		if (!response.ok) return undefined;
 
 		const payload = (await response.json()) as { data?: unknown };
@@ -484,7 +493,12 @@ export async function resolveCatalog(
 		if (!live) {
 			// A failed refresh must not leave stale limits behind.
 			resetLiveCapabilities();
-			return { models: baseline, liveIds: undefined, unknownIds: [], nonChatIds: [] };
+			return {
+				models: baseline,
+				liveIds: undefined,
+				unknownIds: [],
+				nonChatIds: [],
+			};
 		}
 		setLiveCapabilities(live);
 		const liveIds = live.map((model) => model.id);
@@ -497,7 +511,12 @@ export async function resolveCatalog(
 		};
 	} catch {
 		resetLiveCapabilities();
-		return { models: baseline, liveIds: undefined, unknownIds: [], nonChatIds: [] };
+		return {
+			models: baseline,
+			liveIds: undefined,
+			unknownIds: [],
+			nonChatIds: [],
+		};
 	}
 }
 
@@ -629,5 +648,5 @@ export function applyOverlay<T extends _ModelLike>(model: T, overlay: OverlayMap
 	const entry = overlay.get(model.id);
 	if (!entry || model.api !== QDIV0_COMPAT_API) return model;
 	if (isCatalogCurrent(model)) return model;
-	return applyLiveCapabilities((entry as unknown) as T);
+	return applyLiveCapabilities(entry as unknown as T);
 }

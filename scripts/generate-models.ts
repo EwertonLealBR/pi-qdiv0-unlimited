@@ -137,7 +137,12 @@ const QDIV0_COMPAT = {
  * a confirmed per-token price can still override it through
  * MANUAL_OVERRIDES.cost.
  */
-const QDIV0_CATALOG_COST = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } as const;
+const QDIV0_CATALOG_COST = {
+	input: 0,
+	output: 0,
+	cacheRead: 0,
+	cacheWrite: 0,
+} as const;
 
 const QDIV0_COST_NOTE =
 	"cost 0 on every catalog model, measured: QDivZero bills AI Credits from a pool, not per-token USD, and the unlimited tier costs 0 credits — GET /v1/billing/subscriptions/credits (2026-12-09) lists every unlimited:* id with 0 cost under membership fair use, while subscription/public models carry per-Mtok credit rates there (rendered by /qdiv0-usage, not by pi's cost estimate). A confirmed per-token price overrides this through MANUAL_OVERRIDES.cost (delete QDIV0_CATALOG_COST in scripts/generate-models.ts to adopt it).";
@@ -192,12 +197,7 @@ function buildEntry(modelId: string, override: ManualModelOverride): GeneratedMo
 			: {}),
 		...(override.thinkingLevelMap ? { thinkingLevelMap: { ...override.thinkingLevelMap } } : {}),
 		compat: buildCompat(override),
-		notes: [
-			QDIV0_COMPAT_NOTE,
-			QDIV0_COST_NOTE,
-			...(detail ? [`detail: "${modelId}" — ${detail}`] : []),
-			override.note,
-		],
+		notes: [QDIV0_COMPAT_NOTE, QDIV0_COST_NOTE, ...(detail ? [`detail: "${modelId}" — ${detail}`] : []), override.note],
 	};
 }
 

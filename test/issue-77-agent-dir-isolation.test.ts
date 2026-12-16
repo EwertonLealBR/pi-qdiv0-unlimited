@@ -81,11 +81,18 @@ describe("issue #77 — the suite owns its agent dir", () => {
 	});
 
 	test("a provider turn in a child process writes into the isolation, never the real sidecars", () => {
-		const child = spawnSync("bun", ["--preload", "./test/agent-dir-isolation.ts", "./test/fixtures/qdiv0-wire-turn.ts"], {
-			cwd: REPO_ROOT,
-			encoding: "utf8",
+		const child = spawnSync(
+			"bun",
+			["--preload", "./test/agent-dir-isolation.ts", "./test/fixtures/qdiv0-wire-turn.ts"],
+			{
+				cwd: REPO_ROOT,
+				encoding: "utf8",
+			},
+		);
+		expect({ status: child.status, stderr: child.stderr }).toEqual({
+			status: 0,
+			stderr: "",
 		});
-		expect({ status: child.status, stderr: child.stderr }).toEqual({ status: 0, stderr: "" });
 
 		const reported = JSON.parse(child.stdout.trim().split("\n").at(-1)!) as {
 			agentDir: string;

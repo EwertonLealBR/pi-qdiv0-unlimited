@@ -67,7 +67,11 @@ const REQUEST_SIZE_LIMIT_MARKER = "exceeds QDivZero gateway limit";
  * 5xx codes and pi-ai's `formatProviderError` prepends statuses — so the
  * message speaks of bytes, never of statuses.
  */
-export function requestSizeLimitErrorMessage(payloadBytes: number, limitBytes: number, spill?: SpillResult | null): string {
+export function requestSizeLimitErrorMessage(
+	payloadBytes: number,
+	limitBytes: number,
+	spill?: SpillResult | null,
+): string {
 	const base =
 		`request ${REQUEST_SIZE_LIMIT_MARKER} (${payloadBytes} bytes > ${limitBytes}). ` +
 		"Compact or truncate the request; blind retries always fail at this size.";
@@ -152,7 +156,10 @@ export interface SpillResult {
  */
 function spillLabel(sessionId: string | undefined): string {
 	const raw = sessionId && sessionId.trim().length > 0 ? sessionId.trim() : "session";
-	const sanitized = raw.slice(0, 80).replace(/[^\w.-]/g, "_").replace(/[0-9]{3,}/g, "n");
+	const sanitized = raw
+		.slice(0, 80)
+		.replace(/[^\w.-]/g, "_")
+		.replace(/[0-9]{3,}/g, "n");
 	return sanitized.length > 0 ? sanitized : "session";
 }
 

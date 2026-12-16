@@ -65,7 +65,9 @@ interface FakeClock {
 }
 
 /** Tick-sized stepping clock: `tick(ms)` advances in 30 s slices, firing due timers. */
-function fakeClock(): FakeClock & { timers: Array<{ fireAt: number; period: number; fn: () => void }> } {
+function fakeClock(): FakeClock & {
+	timers: Array<{ fireAt: number; period: number; fn: () => void }>;
+} {
 	let t = 0;
 	const timers: Array<{ fireAt: number; period: number; fn: () => void }> = [];
 	const clock = {
@@ -105,7 +107,13 @@ function startDog(clock: ReturnType<typeof fakeClock>) {
 	return { dog, rows };
 }
 
-function makeCtx(overrides: Partial<{ isIdle: () => boolean; abort: () => void; model: unknown }> = {}) {
+function makeCtx(
+	overrides: Partial<{
+		isIdle: () => boolean;
+		abort: () => void;
+		model: unknown;
+	}> = {},
+) {
 	const aborts: number[] = [];
 	const ctx = {
 		isIdle: overrides.isIdle ?? (() => false),
@@ -126,8 +134,13 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const clock = fakeClock();
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
-		const { ctx, aborts } = makeCtx({ model: { provider: "qdiv0", id: "unlimited:fusion" } });
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: ctx as never });
+		const { ctx, aborts } = makeCtx({
+			model: { provider: "qdiv0", id: "unlimited:fusion" },
+		});
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: ctx as never,
+		});
 		await pi.emit("agent_start", {}, ctx);
 		clock.tick(FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual(["abort", "kick", "report"]);
@@ -139,8 +152,13 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const clock = fakeClock();
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
-		const { ctx, aborts } = makeCtx({ model: { provider: "anthropic", id: "claude-x" } });
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: ctx as never });
+		const { ctx, aborts } = makeCtx({
+			model: { provider: "anthropic", id: "claude-x" },
+		});
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: ctx as never,
+		});
 		await pi.emit("agent_start", {}, ctx);
 		clock.tick(2 * FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual([]);
@@ -153,7 +171,10 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
 		const { ctx, aborts } = makeCtx({});
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: ctx as never });
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: ctx as never,
+		});
 		await pi.emit("agent_start", {}, ctx);
 		clock.tick(FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual(["abort", "kick", "report"]);
@@ -166,7 +187,10 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
 		const ctx = { isIdle: () => false, abort: () => {} };
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: ctx as never });
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: ctx as never,
+		});
 		await pi.emit("agent_start", {}, ctx);
 		clock.tick(FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual(["abort", "kick", "report"]);
@@ -178,7 +202,10 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
 		const { ctx, aborts } = makeCtx({ model: { id: "orphan" } });
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: ctx as never });
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: ctx as never,
+		});
 		await pi.emit("agent_start", {}, ctx);
 		clock.tick(2 * FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual([]);
@@ -190,8 +217,13 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		const clock = fakeClock();
 		const pi = fakePi();
 		const { dog, rows } = startDog(clock);
-		const qdiv0 = makeCtx({ model: { provider: "qdiv0", id: "unlimited:fusion" } });
-		registerQdiv0IdleWatchdog(pi as never, { watchdog: dog as never, ctxOverride: qdiv0.ctx as never });
+		const qdiv0 = makeCtx({
+			model: { provider: "qdiv0", id: "unlimited:fusion" },
+		});
+		registerQdiv0IdleWatchdog(pi as never, {
+			watchdog: dog as never,
+			ctxOverride: qdiv0.ctx as never,
+		});
 		await pi.emit("agent_start", {}, qdiv0.ctx);
 		clock.tick(30_000); // window opens, nothing fired yet
 		// The user switches the session to a foreign provider: the next event
@@ -203,7 +235,9 @@ describe("idle watchdog provider gate (qdiv0-only intercession)", () => {
 		expect(qdiv0.aborts).toEqual([]);
 		expect(rows).toEqual([]);
 		// ...and switching back re-arms the ladder on the next window.
-		const back = makeCtx({ model: { provider: "qdiv0", id: "unlimited:qwen4-35b" } });
+		const back = makeCtx({
+			model: { provider: "qdiv0", id: "unlimited:qwen4-35b" },
+		});
 		await pi.emit("message_update", {}, back.ctx);
 		clock.tick(FULL_LADDER_MS);
 		expect(dog.firedLevels()).toEqual(["abort", "kick", "report"]);

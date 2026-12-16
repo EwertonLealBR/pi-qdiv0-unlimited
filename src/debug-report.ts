@@ -172,10 +172,17 @@ export function parseDebugArgs(input: string): ParseDebugArgsResult {
 		}
 		if (token === "--window") {
 			const value = tokens[i + 1];
-			if (value === undefined) return { ok: false, error: `--window needs a day count (1-${MAX_DEBUG_WINDOW_DAYS}). ${DEBUG_USAGE_LINE}` };
+			if (value === undefined)
+				return {
+					ok: false,
+					error: `--window needs a day count (1-${MAX_DEBUG_WINDOW_DAYS}). ${DEBUG_USAGE_LINE}`,
+				};
 			i += 1;
 			if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > MAX_DEBUG_WINDOW_DAYS) {
-				return { ok: false, error: `Invalid --window "${value}". ${DEBUG_USAGE_LINE}` };
+				return {
+					ok: false,
+					error: `Invalid --window "${value}". ${DEBUG_USAGE_LINE}`,
+				};
 			}
 			args.windowDays = Number(value);
 			args.windowProvided = true;
@@ -194,40 +201,75 @@ export function parseDebugArgs(input: string): ParseDebugArgsResult {
 			if (parts.length === 0) {
 				const next = tokens[i + 1];
 				return next === undefined
-					? { ok: false, error: `--interval needs a time description. ${DEBUG_USAGE_LINE}` }
-					: { ok: false, error: `--interval needs a time description (got "${next}"). ${DEBUG_USAGE_LINE}` };
+					? {
+							ok: false,
+							error: `--interval needs a time description. ${DEBUG_USAGE_LINE}`,
+						}
+					: {
+							ok: false,
+							error: `--interval needs a time description (got "${next}"). ${DEBUG_USAGE_LINE}`,
+						};
 			}
 			i = j - 1;
 			let value = parts.join(" ");
 			// Strip one layer of surrounding quotes (`--interval " - 2026-11-10"`).
-			if (value.length > 1 && ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))) {
+			if (
+				value.length > 1 &&
+				((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'")))
+			) {
 				value = value.slice(1, -1).trim();
 			}
-			if (value.length === 0) return { ok: false, error: `--interval needs a time description. ${DEBUG_USAGE_LINE}` };
+			if (value.length === 0)
+				return {
+					ok: false,
+					error: `--interval needs a time description. ${DEBUG_USAGE_LINE}`,
+				};
 			args.interval = value;
 			continue;
 		}
 		if (token === "--out") {
 			const value = tokens[i + 1];
-			if (value === undefined || value.length === 0) return { ok: false, error: `--out needs a file or directory path. ${DEBUG_USAGE_LINE}` };
+			if (value === undefined || value.length === 0)
+				return {
+					ok: false,
+					error: `--out needs a file or directory path. ${DEBUG_USAGE_LINE}`,
+				};
 			// A flag token here is a missing value, not a path: consuming `--emit` or
 			// `--window` as the value would silently drop an explicit option (EV-2026-11-11 A1).
-			if (value.startsWith("--")) return { ok: false, error: `--out needs a file or directory path (got "${value}"). ${DEBUG_USAGE_LINE}` };
+			if (value.startsWith("--"))
+				return {
+					ok: false,
+					error: `--out needs a file or directory path (got "${value}"). ${DEBUG_USAGE_LINE}`,
+				};
 			i += 1;
 			args.out = value;
 			continue;
 		}
-		if (token.startsWith("--")) return { ok: false, error: `Unknown option "${token}". ${DEBUG_USAGE_LINE}` };
-		if (args.topic !== undefined) return { ok: false, error: `Unexpected argument "${token}". ${DEBUG_USAGE_LINE}` };
+		if (token.startsWith("--"))
+			return {
+				ok: false,
+				error: `Unknown option "${token}". ${DEBUG_USAGE_LINE}`,
+			};
+		if (args.topic !== undefined)
+			return {
+				ok: false,
+				error: `Unexpected argument "${token}". ${DEBUG_USAGE_LINE}`,
+			};
 		if (!TOPIC_PATTERN.test(token)) {
-			return { ok: false, error: `Invalid topic "${token}" (use 1-32 chars: letters, digits, "_" or "-"). ${DEBUG_USAGE_LINE}` };
+			return {
+				ok: false,
+				error: `Invalid topic "${token}" (use 1-32 chars: letters, digits, "_" or "-"). ${DEBUG_USAGE_LINE}`,
+			};
 		}
 		args.topic = token;
 	}
 
 	// --window and --interval are mutually exclusive
 	if (args.windowProvided && args.interval) {
-		return { ok: false, error: `Cannot use --window and --interval together. --window expects a day count; --interval accepts flexible time descriptions. ${DEBUG_USAGE_LINE}` };
+		return {
+			ok: false,
+			error: `Cannot use --window and --interval together. --window expects a day count; --interval accepts flexible time descriptions. ${DEBUG_USAGE_LINE}`,
+		};
 	}
 
 	return { ok: true, args };
@@ -326,7 +368,11 @@ function dateToISO(d: Date): string {
  */
 export function parseFlexibleTime(input: string, now: Date): DebugWindow | { ok: false; error: string } {
 	const trimmed = input.trim();
-	if (trimmed.length === 0) return { ok: false, error: `--interval requires a time description. ${DEBUG_USAGE_LINE}` };
+	if (trimmed.length === 0)
+		return {
+			ok: false,
+			error: `--interval requires a time description. ${DEBUG_USAGE_LINE}`,
+		};
 
 	// 1. Try relative span: "5min", "2h", "3d", "1mes"
 	const relative = tryParseRelativeSpan(trimmed);
@@ -346,13 +392,24 @@ export function parseFlexibleTime(input: string, now: Date): DebugWindow | { ok:
 		const right = openLeft[1].trim();
 		const end = parseTimeToken(right, now, false);
 		if (!end) {
-			return { ok: false, error: `Cannot parse interval "${trimmed}". Use "- 2026-11-10" to run from the default window's start until a date.` };
+			return {
+				ok: false,
+				error: `Cannot parse interval "${trimmed}". Use "- 2026-11-10" to run from the default window's start until a date.`,
+			};
 		}
 		const start = new Date(`${rollingWindow(DEFAULT_DEBUG_WINDOW_DAYS, now).start}T00:00:00.000Z`);
 		const spanMs = end.getTime() - start.getTime();
-		if (spanMs <= 0) return { ok: false, error: `Start (${dateToISO(start)}) must be before end (${right}).` };
+		if (spanMs <= 0)
+			return {
+				ok: false,
+				error: `Start (${dateToISO(start)}) must be before end (${right}).`,
+			};
 		if (spanMs > MAX_INTERVAL_MS) return { ok: false, error: `Interval too large (max 90 days).` };
-		return { start: dateToISO(start), end: dateToISO(end), days: Math.max(1, Math.round(spanMs / 86_400_000)) };
+		return {
+			start: dateToISO(start),
+			end: dateToISO(end),
+			days: Math.max(1, Math.round(spanMs / 86_400_000)),
+		};
 	}
 
 	// 3. Try range: split on " - " (dash with spaces)
@@ -370,12 +427,19 @@ export function parseFlexibleTime(input: string, now: Date): DebugWindow | { ok:
 		const left = openRight[1].trim();
 		const start = parseTimeToken(left, now, true);
 		if (!start) {
-			return { ok: false, error: `Cannot parse interval "${trimmed}". Use "2026-11-10 -" to run from a date until now.` };
+			return {
+				ok: false,
+				error: `Cannot parse interval "${trimmed}". Use "2026-11-10 -" to run from a date until now.`,
+			};
 		}
 		const spanMs = now.getTime() - start.getTime();
 		if (spanMs <= 0) return { ok: false, error: `Start (${left}) must be before now.` };
 		if (spanMs > MAX_INTERVAL_MS) return { ok: false, error: `Interval too large (max 90 days).` };
-		return { start: dateToISO(start), end: dateToISO(now), days: Math.max(1, Math.round(spanMs / 86_400_000)) };
+		return {
+			start: dateToISO(start),
+			end: dateToISO(now),
+			days: Math.max(1, Math.round(spanMs / 86_400_000)),
+		};
 	}
 
 	// 5. Try single date/time: parse as a single point, default end to now
@@ -389,7 +453,10 @@ export function parseFlexibleTime(input: string, now: Date): DebugWindow | { ok:
 		};
 	}
 
-	return { ok: false, error: `Cannot parse interval "${trimmed}". Use relative (5min, 2h, 3d), date ranges (2026-11-10 - 2026-11-11 17:30), or single dates.` };
+	return {
+		ok: false,
+		error: `Cannot parse interval "${trimmed}". Use relative (5min, 2h, 3d), date ranges (2026-11-10 - 2026-11-11 17:30), or single dates.`,
+	};
 }
 
 /**
@@ -401,7 +468,10 @@ function parseRange(left: string, right: string, now: Date): DebugWindow | { ok:
 	const end = parseTimeToken(right, now, false);
 
 	if (!start || !end) {
-		return { ok: false, error: `Cannot parse range "${left} - ${right}". Use dates (2026-11-10), times (10:30 - 11:00), or both.` } as const;
+		return {
+			ok: false,
+			error: `Cannot parse range "${left} - ${right}". Use dates (2026-11-10), times (10:30 - 11:00), or both.`,
+		} as const;
 	}
 
 	// Cross-midnight detection: time-only tokens fall back to `now`'s calendar
@@ -410,9 +480,10 @@ function parseRange(left: string, right: string, now: Date): DebugWindow | { ok:
 	// 23:00 → 01:00 next day. Everything reads UTC (EV-2026-11-18 A4: the
 	// local-time variant of this check was dead code, outcome-identical).
 	if (end.getTime() < start.getTime()) {
-		const sameCalendarDay = start.getUTCFullYear() === end.getUTCFullYear()
-			&& start.getUTCMonth() === end.getUTCMonth()
-			&& start.getUTCDate() === end.getUTCDate();
+		const sameCalendarDay =
+			start.getUTCFullYear() === end.getUTCFullYear() &&
+			start.getUTCMonth() === end.getUTCMonth() &&
+			start.getUTCDate() === end.getUTCDate();
 		if (sameCalendarDay) {
 			end.setUTCDate(end.getUTCDate() + 1);
 		}
@@ -420,7 +491,10 @@ function parseRange(left: string, right: string, now: Date): DebugWindow | { ok:
 
 	const spanMs = end.getTime() - start.getTime();
 	if (spanMs <= 0) {
-		return { ok: false, error: `Start (${left}) must be before end (${right}).` };
+		return {
+			ok: false,
+			error: `Start (${left}) must be before end (${right}).`,
+		};
 	}
 	if (spanMs > MAX_INTERVAL_MS) {
 		return { ok: false, error: `Interval too large (max 90 days).` };
@@ -465,14 +539,20 @@ function parseTimeToken(token: string, fallbackDate: Date, _isStart: boolean): D
 export type DebugErrorClass = "overflow" | "rate_limited" | "size_limit" | "invalid_request" | "transport" | "other";
 
 const ERROR_PATTERNS: ReadonlyArray<readonly [DebugErrorClass, RegExp]> = [
-	["overflow", /context (?:overflow|window|length)|prompt is too long|maximum context|too many tokens|exceeds? (?:the )?(?:model'?s )?context|origin_response_timeout|\b524\b/i],
+	[
+		"overflow",
+		/context (?:overflow|window|length)|prompt is too long|maximum context|too many tokens|exceeds? (?:the )?(?:model'?s )?context|origin_response_timeout|\b524\b/i,
+	],
 	// Issue #79: this package's own request-size guard wording (checked before
 	// the transport class — the message intentionally carries no transport or
 	// status wording, but "limit" alone would read as rate limiting).
 	["size_limit", /exceeds QDivZero gateway limit/i],
 	["rate_limited", /rate.?limit|too many requests|\b429\b/i],
 	["invalid_request", /invalid request|check your request parameters|\b400\b/i],
-	["transport", /timed? ?out|timeout|aborted|abort|network|fetch failed|econn|etimedout|socket|stream ended|ended without|reasoning-only stream (?:guard|repeated)/i],
+	[
+		"transport",
+		/timed? ?out|timeout|aborted|abort|network|fetch failed|econn|etimedout|socket|stream ended|ended without|reasoning-only stream (?:guard|repeated)/i,
+	],
 ];
 
 /**
@@ -721,7 +801,10 @@ interface RawAssistantEntry {
  * Read one session file: its cwd and the assistant turns. Only the fields the
  * report needs are extracted; `message.content` is never touched.
  */
-function readSession(file: string): { cwd: string; turns: Array<{ raw: RawAssistantEntry; message: Record<string, unknown> }> } {
+function readSession(file: string): {
+	cwd: string;
+	turns: Array<{ raw: RawAssistantEntry; message: Record<string, unknown> }>;
+} {
 	let text: string;
 	try {
 		text = readFileSync(file, "utf8");
@@ -729,7 +812,10 @@ function readSession(file: string): { cwd: string; turns: Array<{ raw: RawAssist
 		return { cwd: "", turns: [] };
 	}
 	let header: SessionHeader = {};
-	const turns: Array<{ raw: RawAssistantEntry; message: Record<string, unknown> }> = [];
+	const turns: Array<{
+		raw: RawAssistantEntry;
+		message: Record<string, unknown>;
+	}> = [];
 	for (const line of text.split("\n")) {
 		if (line.trim().length === 0) continue;
 		let entry: Record<string, unknown>;
@@ -861,7 +947,12 @@ export function findTerminalAttempt(
 interface AttemptSummary {
 	total: number;
 	by_status: Record<string, number>;
-	by_model: Array<{ model: string; attempts: number; rate_limited: number; rate_limited_pct: number }>;
+	by_model: Array<{
+		model: string;
+		attempts: number;
+		rate_limited: number;
+		rate_limited_pct: number;
+	}>;
 	by_model_hour: Array<{
 		model: string;
 		hour: string;
@@ -869,7 +960,12 @@ interface AttemptSummary {
 		rate_limited: number;
 		rate_limited_pct: number;
 	}>;
-	longest_429_streak: { model: string; length: number; started_at: string; ended_at: string } | null;
+	longest_429_streak: {
+		model: string;
+		length: number;
+		started_at: string;
+		ended_at: string;
+	} | null;
 }
 
 function pct(part: number, total: number): number {
@@ -886,14 +982,22 @@ export function summarizeAttempts(attempts: readonly HttpAttemptRecord[]): Attem
 	for (const attempt of ordered) {
 		const statusKey = attempt.status === null ? "null" : String(attempt.status);
 		byStatus[statusKey] = (byStatus[statusKey] ?? 0) + 1;
-		const model = perModel.get(attempt.model) ?? { attempts: 0, rateLimited: 0 };
+		const model = perModel.get(attempt.model) ?? {
+			attempts: 0,
+			rateLimited: 0,
+		};
 		model.attempts += 1;
 		if (attempt.status === 429) model.rateLimited += 1;
 		perModel.set(attempt.model, model);
 
 		const hour = attempt.started_at.slice(0, 13);
 		const key = `${attempt.model}\u0000${hour}`;
-		const bucket = perModelHour.get(key) ?? { model: attempt.model, hour, attempts: 0, rateLimited: 0 };
+		const bucket = perModelHour.get(key) ?? {
+			model: attempt.model,
+			hour,
+			attempts: 0,
+			rateLimited: 0,
+		};
 		bucket.attempts += 1;
 		if (attempt.status === 429) bucket.rateLimited += 1;
 		perModelHour.set(key, bucket);
@@ -901,14 +1005,24 @@ export function summarizeAttempts(attempts: readonly HttpAttemptRecord[]): Attem
 
 	// Longest run of consecutive 429s per model, in start order.
 	let streak: AttemptSummary["longest_429_streak"] = null;
-	let current: { model: string; length: number; started_at: string; ended_at: string } | null = null;
+	let current: {
+		model: string;
+		length: number;
+		started_at: string;
+		ended_at: string;
+	} | null = null;
 	for (const attempt of ordered) {
 		if (attempt.status === 429) {
 			if (current && current.model === attempt.model) {
 				current.length += 1;
 				current.ended_at = attempt.ended_at;
 			} else {
-				current = { model: attempt.model, length: 1, started_at: attempt.started_at, ended_at: attempt.ended_at };
+				current = {
+					model: attempt.model,
+					length: 1,
+					started_at: attempt.started_at,
+					ended_at: attempt.ended_at,
+				};
 			}
 			if (!streak || current.length > streak.length) streak = { ...current };
 		} else {
@@ -957,7 +1071,8 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 		window = rollingWindow(options.windowDays ?? DEFAULT_DEBUG_WINDOW_DAYS, now);
 	}
 	const sessionsDir = options.sessionsDir ?? join(agentDir, "sessions");
-	const anomalyFile = options.anomalyFile ?? (options.agentDir ? join(agentDir, CACHE_ANOMALY_FILE) : defaultCacheAnomalyPath());
+	const anomalyFile =
+		options.anomalyFile ?? (options.agentDir ? join(agentDir, CACHE_ANOMALY_FILE) : defaultCacheAnomalyPath());
 	// Per-response cf-ray sidecar (issue #35 S11): joined onto turns below.
 	const rayByResponseId = readResponseRays(options.raysFile ?? join(agentDir, RESPONSE_RAYS_FILE));
 
@@ -1020,7 +1135,10 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 
 		rawTurns.forEach(({ raw, message }, index) => {
 			const model = typeof message.model === "string" ? message.model : "unknown";
-			const usage = (typeof message.usage === "object" && message.usage !== null ? message.usage : {}) as Record<string, unknown>;
+			const usage = (typeof message.usage === "object" && message.usage !== null ? message.usage : {}) as Record<
+				string,
+				unknown
+			>;
 			const stopReason = typeof message.stopReason === "string" ? message.stopReason : "unknown";
 			const responseId = typeof message.responseId === "string" ? message.responseId : null;
 			const errorMessage = typeof message.errorMessage === "string" ? message.errorMessage : undefined;
@@ -1028,9 +1146,7 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 			if (isReasoningOnlyStreamError(errorMessage)) reasoningOnlyCount += 1;
 			if (errorClass === "overflow") contextOverflowCount += 1;
 			const timestamp =
-				typeof raw.timestamp === "string"
-					? raw.timestamp
-					: new Date(numberOrZero(message.timestamp)).toISOString();
+				typeof raw.timestamp === "string" ? raw.timestamp : new Date(numberOrZero(message.timestamp)).toISOString();
 			const dateOfTurn = isoDateOf(timestamp) ?? date;
 			const durationMs = numberOrZero(message.durationMs);
 
@@ -1151,7 +1267,11 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 	}
 
 	const generatedAt = now.toISOString();
-	const versions = { provider: packageVersion(), pi_ai: PI_AI_VERSION, pi: PI_VERSION };
+	const versions = {
+		provider: packageVersion(),
+		pi_ai: PI_AI_VERSION,
+		pi: PI_VERSION,
+	};
 	const metadata: Record<string, unknown> = {
 		generated_at: generatedAt,
 		// Free text: hashed so a descriptive topic cannot name a client or project
@@ -1207,12 +1327,16 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 
 	if (options.includeUsage && options.fetchUsage) {
 		if (!options.apiKey) {
-			report.usageWindow = { error: "no API key resolved — usage window skipped" };
+			report.usageWindow = {
+				error: "no API key resolved — usage window skipped",
+			};
 		} else {
 			try {
 				report.usageWindow = await options.fetchUsage(window, options.apiKey);
 			} catch (error) {
-				report.usageWindow = { error: error instanceof Error ? error.message : String(error) };
+				report.usageWindow = {
+					error: error instanceof Error ? error.message : String(error),
+				};
 			}
 		}
 		if (report.usageWindow !== undefined) {
@@ -1254,7 +1378,7 @@ function renderReadme(report: DebugReport, versions: Record<string, string>): st
 		"- `anonymized_usage.jsonl` — one aggregated row per date/session/model: token counters, turn count, stop-reason counts, cache-hit rate, anomaly signatures.",
 		"- `turns.jsonl` — one row per assistant turn: model, usage counters, stop reason, classified error, response id, `cf_ray` (Cloudflare trace id, null when uncaptured), gateway `created`, terminal `status`, `attempt_n`, and the request parameters (`reasoning_effort`, `max_tokens`, the field actually sent, `stream`).",
 		"- `errors.jsonl` — one row per errored turn: class, `status`, `cf_ray`, `attempt_n`, the parsed gateway body (`error_type`, `error_code`, `error_param`), its message (200 chars max) and the MD5 hash of the full message. Transport errors carry no message, hash or path. A failed request has no response id, so those three attempt cells are correlated by model and the turn's own span; with concurrent requests to the same model treat them as best-effort — `http_attempts.jsonl` is the authoritative per-attempt record.",
-		"- `http_attempts.jsonl` — one `kind: \"attempt\"` row per HTTP attempt: `status`, the gateway `error_type`/`error_code` parsed from a non-2xx body, whitelisted response headers, `started_at`/`ended_at`/`time_to_header_ms` (start → headers: the early-rejection signal, not the body read), `attempt_n`, `payload_bytes`, request parameters and the process-scoped inflight/60 s counters. `transport_error` is the fetch-rejection class (`TypeError`, `AbortError`, …), never its message. One `kind: \"response\"` row per completed request carries the gateway `response_id`/`created`, the terminal `status`, the attempt count, `duration_ms` (first attempt start → completion, retries included), the token `usage` (`prompt_tokens`/`completion_tokens`/`reasoning_tokens`/`cache_read_tokens`) and the raw `finish_reason`. Retries pi-ai hides from the transcript are rows here.",
+		'- `http_attempts.jsonl` — one `kind: "attempt"` row per HTTP attempt: `status`, the gateway `error_type`/`error_code` parsed from a non-2xx body, whitelisted response headers, `started_at`/`ended_at`/`time_to_header_ms` (start → headers: the early-rejection signal, not the body read), `attempt_n`, `payload_bytes`, request parameters and the process-scoped inflight/60 s counters. `transport_error` is the fetch-rejection class (`TypeError`, `AbortError`, …), never its message. One `kind: "response"` row per completed request carries the gateway `response_id`/`created`, the terminal `status`, the attempt count, `duration_ms` (first attempt start → completion, retries included), the token `usage` (`prompt_tokens`/`completion_tokens`/`reasoning_tokens`/`cache_read_tokens`) and the raw `finish_reason`. Retries pi-ai hides from the transcript are rows here.',
 		"- `anomalies.jsonl` — duplicate `id`/`created` pairs captured by the provider, with both `cf-ray` values (see issue #35).",
 		"- `metadata.json` — versions, catalog provenance, window, `topic_hash`, redaction counters and `attempt_summary` (status counts, 429 ratio per model and per model-hour, longest 429 streak).",
 		"",
@@ -1316,9 +1440,7 @@ function scrubSessionTranscript(text: string, includeTools: boolean): string {
 			const message = entry.message;
 			if (message.role === "toolResult") continue;
 			if (Array.isArray(message.content)) {
-				message.content = message.content.filter(
-					(block) => !(isObject(block) && block.type === "toolCall"),
-				);
+				message.content = message.content.filter((block) => !(isObject(block) && block.type === "toolCall"));
 			}
 		}
 		kept.push(JSON.stringify(entry));
@@ -1344,11 +1466,15 @@ export function renderDebugReport(
 
 	const files: Record<string, string> = {
 		"README.md": renderReadme(report, versions),
-		"anonymized_usage.jsonl": report.rows.map((row) => JSON.stringify(row)).join("\n") + (report.rows.length > 0 ? "\n" : ""),
+		"anonymized_usage.jsonl":
+			report.rows.map((row) => JSON.stringify(row)).join("\n") + (report.rows.length > 0 ? "\n" : ""),
 		"turns.jsonl": report.turns.map((turn) => JSON.stringify(turn)).join("\n") + (report.turns.length > 0 ? "\n" : ""),
 		"errors.jsonl": report.errors.map((err) => JSON.stringify(err)).join("\n") + (report.errors.length > 0 ? "\n" : ""),
-		"http_attempts.jsonl": report.httpAttempts.map((entry) => JSON.stringify(entry)).join("\n") + (report.httpAttempts.length > 0 ? "\n" : ""),
-		"anomalies.jsonl": report.anomalies.map((record) => JSON.stringify(record)).join("\n") + (report.anomalies.length > 0 ? "\n" : ""),
+		"http_attempts.jsonl":
+			report.httpAttempts.map((entry) => JSON.stringify(entry)).join("\n") +
+			(report.httpAttempts.length > 0 ? "\n" : ""),
+		"anomalies.jsonl":
+			report.anomalies.map((record) => JSON.stringify(record)).join("\n") + (report.anomalies.length > 0 ? "\n" : ""),
 		"metadata.json": `${JSON.stringify(metadata, null, 2)}\n`,
 	};
 	if (report.usageWindow !== undefined) {
@@ -1379,7 +1505,10 @@ export function renderDebugReport(
 			totals.turns += row.turns;
 			totals.tokens += row.total_tokens;
 		} else {
-			totalsByModel.set(row.model, { turns: row.turns, tokens: row.total_tokens });
+			totalsByModel.set(row.model, {
+				turns: row.turns,
+				tokens: row.total_tokens,
+			});
 		}
 	}
 
@@ -1398,8 +1527,11 @@ export function renderDebugReport(
 		.map(([kind, count]) => `${kind}: ${count}`)
 		.join(" · ");
 
-	const attemptSummary = (report.metadata as { attempt_summary?: { total: number; by_status: Record<string, number> } })
-		.attempt_summary;
+	const attemptSummary = (
+		report.metadata as {
+			attempt_summary?: { total: number; by_status: Record<string, number> };
+		}
+	).attempt_summary;
 	const attempt429 = attemptSummary?.by_status["429"] ?? 0;
 	const attempt5xx = Object.entries(attemptSummary?.by_status ?? {})
 		.filter(([status]) => Number(status) >= 500)
@@ -1459,4 +1591,3 @@ export async function fetchDebugUsageWindow(_window: DebugWindow, apiKey: string
 	if (!result.ok) return { error: result.error };
 	return result.report;
 }
-

@@ -37,7 +37,10 @@ import { QDIV0_PROVIDER } from "../src/providers.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 /** A catalog model, optionally with a user-style `compat` override applied. */
 function modelFor(id: string, compat?: Model<"openai-completions">["compat"]): Model<"openai-completions"> {
@@ -110,7 +113,11 @@ async function runTurn(model: Model<"openai-completions">, gateway: UsageGateway
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: "You are a helper",
+			messages: [{ role: "user", content: "hi" }] as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: gateway.fetchImpl },
 	);
 	for await (const _event of stream) {
@@ -121,7 +128,9 @@ async function runTurn(model: Model<"openai-completions">, gateway: UsageGateway
 
 describe("issue #4 — an opted-in model reports real token usage instead of zeros", () => {
 	test("THE ISSUE: compat.supportsUsageInStreaming true keeps stream_options and yields non-zero usage", async () => {
-		const model = modelFor("unlimited:qwen/qwen3.6-35b", { supportsUsageInStreaming: true });
+		const model = modelFor("unlimited:qwen/qwen3.6-35b", {
+			supportsUsageInStreaming: true,
+		});
 		const gateway = usageGateway();
 		const final = await runTurn(model, gateway);
 
@@ -136,7 +145,9 @@ describe("issue #4 — an opted-in model reports real token usage instead of zer
 	});
 
 	test("opt-in does not resurrect `store` (still absent from QDivZero's schema)", async () => {
-		const model = modelFor("unlimited:qwen/qwen3.6-35b", { supportsUsageInStreaming: true });
+		const model = modelFor("unlimited:qwen/qwen3.6-35b", {
+			supportsUsageInStreaming: true,
+		});
 		const gateway = usageGateway();
 		await runTurn(model, gateway);
 		expect("store" in gateway.lastBody()).toBe(false);
@@ -147,7 +158,9 @@ describe("issue #4 — the sanitizer gates streaming usage on the model's effect
 	test("an explicit opt-out override strips stream_options and no usage chunk is requested", async () => {
 		// The catalog default is now `true` (issue #7); the conservative path
 		// remains reachable as a per-model `models.json` opt-out.
-		const model = modelFor("unlimited:qwen/qwen3.6-35b", { supportsUsageInStreaming: false });
+		const model = modelFor("unlimited:qwen/qwen3.6-35b", {
+			supportsUsageInStreaming: false,
+		});
 		expect(model.compat?.supportsUsageInStreaming).toBe(false);
 
 		const gateway = usageGateway();
@@ -172,7 +185,9 @@ describe("issue #4 — the sanitizer gates streaming usage on the model's effect
 		expect("store" in defaultOut).toBe(false);
 
 		// Opt-in: stream_options survives, store still does not.
-		const optInOut = sanitizeOpenAICompatPayload(payload, { preserveStreamOptions: true }) as Json;
+		const optInOut = sanitizeOpenAICompatPayload(payload, {
+			preserveStreamOptions: true,
+		}) as Json;
 		expect(optInOut.stream_options).toEqual({ include_usage: true });
 		expect("store" in optInOut).toBe(false);
 	});

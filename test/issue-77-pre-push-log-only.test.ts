@@ -38,7 +38,11 @@ interface HookResult {
 }
 
 function runHook(cwd: string, refs: string): HookResult {
-	const result = spawnSync("sh", [HOOK], { cwd, input: refs, encoding: "utf8" });
+	const result = spawnSync("sh", [HOOK], {
+		cwd,
+		input: refs,
+		encoding: "utf8",
+	});
 	return { status: result.status, output: `${result.stdout}${result.stderr}` };
 }
 
@@ -93,7 +97,10 @@ describe("issue #77 — log-only push skips the gate", () => {
 		const next = commit({ "docs/LOGS.md": "# Log\n\n- session entry\n" }, "docs(log): session entry");
 		const { status, output } = hook(`refs/heads/main ${next} refs/heads/main ${base}\n`);
 
-		expect({ status, output }).toEqual({ status: 0, output: expect.stringContaining("log-only") });
+		expect({ status, output }).toEqual({
+			status: 0,
+			output: expect.stringContaining("log-only"),
+		});
 		expect(output).not.toContain("generate-models");
 	});
 
@@ -104,7 +111,10 @@ describe("issue #77 — log-only push skips the gate", () => {
 			`refs/heads/main ${next} refs/heads/main ${base}\n` + `refs/heads/journal ${next} refs/heads/journal ${base}\n`;
 		const { status, output } = hook(refs);
 
-		expect({ status, output }).toEqual({ status: 0, output: expect.stringContaining("log-only") });
+		expect({ status, output }).toEqual({
+			status: 0,
+			output: expect.stringContaining("log-only"),
+		});
 	});
 });
 

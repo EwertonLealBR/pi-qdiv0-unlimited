@@ -74,9 +74,7 @@ export function registerQdiv0DebugCommand(pi: ExtensionAPI, deps: Qdiv0DebugComm
 			const now = deps.now?.() ?? new Date();
 			const agentDir = deps.agentDir ?? getAgentDir();
 			const sessionsDir = join(agentDir, "sessions");
-			const apiKey = parsed.args.windowProvided
-				? await (deps.resolveApiKey ?? defaultResolveApiKey)(ctx)
-				: undefined;
+			const apiKey = parsed.args.windowProvided ? await (deps.resolveApiKey ?? defaultResolveApiKey)(ctx) : undefined;
 
 			let rendered;
 			try {
@@ -103,18 +101,24 @@ export function registerQdiv0DebugCommand(pi: ExtensionAPI, deps: Qdiv0DebugComm
 				return;
 			}
 
-			const explicitZipTarget = parsed.args.out ? expandHomePath(parsed.args.out, deps.homedir ?? osHomedir()) : undefined;
+			const explicitZipTarget = parsed.args.out
+				? expandHomePath(parsed.args.out, deps.homedir ?? osHomedir())
+				: undefined;
 			const explicitZip = explicitZipTarget?.endsWith(".zip") ? explicitZipTarget : undefined;
 			// Default names carry the emission timestamp (UTC) so consecutive runs
 			// never overwrite each other; an explicit `--out` is respected verbatim.
 			const outDir = explicitZip
 				? explicitZip.replace(/\.zip$/, "")
 				: (explicitZipTarget ?? join(agentDir, debugReportDirName(now)));
-			const zipPath = explicitZip ?? (explicitZipTarget ? `${explicitZipTarget}.zip` : join(agentDir, debugReportZipName(now)));
+			const zipPath =
+				explicitZip ?? (explicitZipTarget ? `${explicitZipTarget}.zip` : join(agentDir, debugReportZipName(now)));
 
 			try {
 				writeDebugReport(rendered.files, outDir);
-				if (parsed.args.emit) writeDebugZip(rendered.files, zipPath, { includeUsageWindow: parsed.args.all });
+				if (parsed.args.emit)
+					writeDebugZip(rendered.files, zipPath, {
+						includeUsageWindow: parsed.args.all,
+					});
 			} catch (error) {
 				ctx.ui.notify(
 					`qdiv0-debug wrote nothing: ${error instanceof Error ? error.message : String(error)}`,

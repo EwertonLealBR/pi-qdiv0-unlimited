@@ -25,7 +25,10 @@ import { MANUAL_OVERRIDES } from "../scripts/manual-overrides.ts";
 import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 import { baselineModels, mergeLiveWithGenerated, toModel } from "../src/fetch-models.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 
@@ -53,12 +56,13 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 	});
 
 	test("a live context_length overrides the snapshot instead of being refused", () => {
-		const merged = mergeLiveWithGenerated(
-			["unlimited:qwen/qwen4-35b"],
-			SOURCE,
-			QDIV0_GENERATED_MODELS,
-			[{ id: "unlimited:qwen/qwen4-35b", mode: "chat", contextWindow: 512_000 }],
-		);
+		const merged = mergeLiveWithGenerated(["unlimited:qwen/qwen4-35b"], SOURCE, QDIV0_GENERATED_MODELS, [
+			{
+				id: "unlimited:qwen/qwen4-35b",
+				mode: "chat",
+				contextWindow: 512_000,
+			},
+		]);
 		const model = merged.models[0]!;
 		expect(model.contextWindow).toBe(512_000);
 		// The snapshot's maxTokens survives: the endpoint publishes no answer

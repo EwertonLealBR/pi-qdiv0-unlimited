@@ -18,11 +18,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type {
-	AssistantMessage,
-	AssistantMessageEventStream,
-	ProviderStreams,
-} from "@earendil-works/pi-ai";
+import type { AssistantMessage, AssistantMessageEventStream, ProviderStreams } from "@earendil-works/pi-ai";
 
 import {
 	CACHE_ANOMALY_FILE,
@@ -124,7 +120,10 @@ function scriptedApi(script: ScriptedResponse[], observed: string[] = []): Provi
 	} as ProviderStreams;
 }
 
-function memorySink(): { sink: CacheAnomalySink; records: CacheAnomalyRecord[] } {
+function memorySink(): {
+	sink: CacheAnomalySink;
+	records: CacheAnomalyRecord[];
+} {
 	const records: CacheAnomalyRecord[] = [];
 	return { sink: { record: (record) => records.push(record) }, records };
 }
@@ -158,8 +157,18 @@ describe("issue #35 — duplicate id/created detection", () => {
 		const { sink, records } = memorySink();
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-same", created: 1762778096, cfRay: "8a1b2c3d4e5f-AKL", payload: { a: 1 } },
-				{ id: "chatcmpl-same", created: 1762778096, cfRay: "8a1b2c3d4e5f-FRA", payload: { a: 1 } },
+				{
+					id: "chatcmpl-same",
+					created: 1762778096,
+					cfRay: "8a1b2c3d4e5f-AKL",
+					payload: { a: 1 },
+				},
+				{
+					id: "chatcmpl-same",
+					created: 1762778096,
+					cfRay: "8a1b2c3d4e5f-FRA",
+					payload: { a: 1 },
+				},
 			]),
 			{ sink, now: () => NOW },
 		);
@@ -185,8 +194,18 @@ describe("issue #35 — duplicate id/created detection", () => {
 		const { sink, records } = memorySink();
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-x", created: 10, cfRay: "ray-1", payload: { prompt: "one" } },
-				{ id: "chatcmpl-x", created: 10, cfRay: "ray-2", payload: { prompt: "two" } },
+				{
+					id: "chatcmpl-x",
+					created: 10,
+					cfRay: "ray-1",
+					payload: { prompt: "one" },
+				},
+				{
+					id: "chatcmpl-x",
+					created: 10,
+					cfRay: "ray-2",
+					payload: { prompt: "two" },
+				},
 			]),
 			{ sink, now: () => NOW },
 		);
@@ -355,8 +374,18 @@ describe("issue #35 — local persistence", () => {
 		const prompt = "PROMPT-LITERAL-MUST-NOT-LEAK";
 		const api = withCacheAnomalyCapture(
 			scriptedApi([
-				{ id: "chatcmpl-same", created: 10, cfRay: "r1", payload: { messages: [{ content: prompt }], apiKey: secret } },
-				{ id: "chatcmpl-same", created: 10, cfRay: "r2", payload: { messages: [{ content: prompt }], apiKey: secret } },
+				{
+					id: "chatcmpl-same",
+					created: 10,
+					cfRay: "r1",
+					payload: { messages: [{ content: prompt }], apiKey: secret },
+				},
+				{
+					id: "chatcmpl-same",
+					created: 10,
+					cfRay: "r2",
+					payload: { messages: [{ content: prompt }], apiKey: secret },
+				},
 			]),
 			{ sink, now: () => NOW },
 		);
@@ -393,17 +422,26 @@ describe("issue #35 — real pi-ai adapter wiring", () => {
 						controller.close();
 					},
 				}),
-				{ status: 200, headers: { "content-type": "text/event-stream", "cf-ray": ray } },
+				{
+					status: 200,
+					headers: { "content-type": "text/event-stream", "cf-ray": ray },
+				},
 			);
 		}) as unknown as typeof fetch;
 
 		const { sink, records } = memorySink();
-		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, { fetchImpl, cacheAnomalySink: sink });
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl,
+			cacheAnomalySink: sink,
+		});
 		const model = provider.getModels().find((m) => m.id === "unlimited:z.ai/glm-5.3-flash")!;
 		for (let i = 0; i < 2; i++) {
 			const stream = provider.stream(
 				model,
-				normalizeContext({ messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+				normalizeContext({
+					messages: [{ role: "user", content: "hi" }] as never,
+					tools: [],
+				}),
 				{ apiKey: "sk-test", fetch: fetchImpl },
 			);
 			for await (const _event of stream) {
@@ -453,7 +491,10 @@ describe("issue #35 — pi 1.7 reports each attempt, so the terminal response ow
 					id: "chatcmpl-retry",
 					created: 10,
 					cfRay: "ray-ok",
-					failedAttempts: [{ status: 429, cfRay: "ray-429" }, { status: 503, cfRay: "ray-503" }],
+					failedAttempts: [
+						{ status: 429, cfRay: "ray-429" },
+						{ status: 503, cfRay: "ray-503" },
+					],
 				},
 			]),
 			{ sink, now: () => NOW },

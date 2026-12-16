@@ -79,7 +79,11 @@ function assistantLine(turn: Turn): string {
 	};
 	if (turn.responseId !== null) message.responseId = turn.responseId ?? "chatcmpl-1";
 	if (turn.errorMessage) message.errorMessage = turn.errorMessage;
-	return JSON.stringify({ type: "message", timestamp: turn.timestamp ?? "2026-11-10T10:00:00.000Z", message });
+	return JSON.stringify({
+		type: "message",
+		timestamp: turn.timestamp ?? "2026-11-10T10:00:00.000Z",
+		message,
+	});
 }
 
 function writeSession(agentDir: string, dirName: string, fileName: string, cwd: string, turns: Turn[]): string {
@@ -87,8 +91,17 @@ function writeSession(agentDir: string, dirName: string, fileName: string, cwd: 
 	mkdirSync(dir, { recursive: true });
 	const file = join(dir, fileName);
 	const lines = [
-		JSON.stringify({ type: "session", version: 3, id: fileName, cwd, timestamp: "2026-11-10T09:59:00.000Z" }),
-		JSON.stringify({ type: "message", message: { role: "user", content: "PROMPT-LITERAL" } }),
+		JSON.stringify({
+			type: "session",
+			version: 3,
+			id: fileName,
+			cwd,
+			timestamp: "2026-11-10T09:59:00.000Z",
+		}),
+		JSON.stringify({
+			type: "message",
+			message: { role: "user", content: "PROMPT-LITERAL" },
+		}),
 		...turns.map(assistantLine),
 	];
 	writeFileSync(file, `${lines.join("\n")}\n`);
@@ -110,34 +123,64 @@ function anomalyRecord(detectedAt: string, cfRays: [string, string]): CacheAnoma
 	};
 }
 
-function fixtureAgentDir(): { agentDir: string; sessionA: string; sessionB: string } {
+function fixtureAgentDir(): {
+	agentDir: string;
+	sessionA: string;
+	sessionB: string;
+} {
 	const agentDir = scratch();
-	const sessionA = writeSession(agentDir, "--home-agent-project--", "2026-11-10T10-00-00-000Z_a.jsonl", "/home/agent/project", [
-		{ model: "qwen3.8-flash", input: 100, output: 10, cacheRead: 50, total: 160, responseId: "chatcmpl-1" },
-		{
-			model: "qwen3.8-flash",
-			input: 200,
-			output: 0,
-			cacheRead: 0,
-			total: 200,
-			stopReason: "error",
-			responseId: "chatcmpl-2",
-			errorMessage:
-				"QDivZero timed out the stream before any answer content (reasoning-only stream guard: the 420 s / 45,000-reasoning-character limit).",
-		},
-	]);
-	const sessionB = writeSession(agentDir, "--home-agent-project--", "2026-11-11T11-00-00-000Z_b.jsonl", "/home/agent/project", [
-		{ model: "glm5.3-flash", input: 300, output: 30, cacheRead: 0, total: 330, responseId: null },
-		{
-			model: "glm5.3-flash",
-			input: 400,
-			output: 0,
-			total: 400,
-			stopReason: "error",
-			responseId: "chatcmpl-4",
-			errorMessage: "Invalid request. Check your request parameters.",
-		},
-	]);
+	const sessionA = writeSession(
+		agentDir,
+		"--home-agent-project--",
+		"2026-11-10T10-00-00-000Z_a.jsonl",
+		"/home/agent/project",
+		[
+			{
+				model: "qwen3.8-flash",
+				input: 100,
+				output: 10,
+				cacheRead: 50,
+				total: 160,
+				responseId: "chatcmpl-1",
+			},
+			{
+				model: "qwen3.8-flash",
+				input: 200,
+				output: 0,
+				cacheRead: 0,
+				total: 200,
+				stopReason: "error",
+				responseId: "chatcmpl-2",
+				errorMessage:
+					"QDivZero timed out the stream before any answer content (reasoning-only stream guard: the 420 s / 45,000-reasoning-character limit).",
+			},
+		],
+	);
+	const sessionB = writeSession(
+		agentDir,
+		"--home-agent-project--",
+		"2026-11-11T11-00-00-000Z_b.jsonl",
+		"/home/agent/project",
+		[
+			{
+				model: "glm5.3-flash",
+				input: 300,
+				output: 30,
+				cacheRead: 0,
+				total: 330,
+				responseId: null,
+			},
+			{
+				model: "glm5.3-flash",
+				input: 400,
+				output: 0,
+				total: 400,
+				stopReason: "error",
+				responseId: "chatcmpl-4",
+				errorMessage: "Invalid request. Check your request parameters.",
+			},
+		],
+	);
 	// Out-of-window session: must not contribute a row.
 	writeSession(agentDir, "--home-agent-project--", "2026-10-01T10-00-00-000Z_old.jsonl", "/home/agent/project", [
 		{ model: "qwen3.6" },
@@ -164,9 +207,17 @@ describe("issue #35 — error classification", () => {
 describe("issue #35 — report rows and metadata", () => {
 	test("collects per-turn usage into redacted session/model rows inside the window", async () => {
 		const { agentDir, sessionA, sessionB } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
 
-		expect(report.window).toEqual({ start: "2026-11-10", end: "2026-11-11", days: 2 });
+		expect(report.window).toEqual({
+			start: "2026-11-10",
+			end: "2026-11-11",
+			days: 2,
+		});
 		expect(report.rows).toHaveLength(2);
 		expect(report.counts.sessions).toBe(2);
 		expect(report.counts.turns).toBe(4);
@@ -203,7 +254,12 @@ describe("issue #35 — report rows and metadata", () => {
 
 	test("metadata carries package, pi-ai, pi versions and catalog provenance", async () => {
 		const { agentDir } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2, topic: "cache" });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+			topic: "cache",
+		});
 		const metadata = report.metadata as Record<string, any>;
 
 		// Issue #49 S25: free-text topic is hashed in the artifact.
@@ -219,18 +275,28 @@ describe("issue #35 — report rows and metadata", () => {
 
 	test("anomalies are filtered to the window and keep the cf-ray pair", async () => {
 		const { agentDir } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
 		expect(report.anomalies).toHaveLength(1);
 		expect(report.anomalies[0]!.requests.map((r) => r.cf_ray)).toEqual(["ray-a", "ray-b"]);
 	});
 
 	test("the rendered preview has the documented shape and the emit hint", async () => {
 		const { agentDir } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
 		const rendered = renderDebugReport(report);
 		expect(rendered.preview).toContain("qdiv0-debug report — 2026-11-10 → 2026-11-11 (window: 2d)");
 		expect(rendered.preview).toContain("sessions: 2 · turns: 4 · models: 2");
-		expect(rendered.preview).toContain("anomalies: 1 duplicate id/created pairs · 1 reasoning-only stream · 0 context overflow");
+		expect(rendered.preview).toContain(
+			"anomalies: 1 duplicate id/created pairs · 1 reasoning-only stream · 0 context overflow",
+		);
 		expect(rendered.preview).toContain("prompt/response bytes collected");
 		// Issue #49: the emit target is the emission-timestamped zip.
 		expect(rendered.preview).toContain("Run with --emit to write qdiv0-debug-report-<timestamp>.zip");
@@ -238,7 +304,11 @@ describe("issue #35 — report rows and metadata", () => {
 
 	test("no prompt/response content or raw paths in any rendered file", async () => {
 		const { agentDir } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
 		const rendered = renderDebugReport(report);
 		const all = Object.values(rendered.files).join("\n");
 		expect(all).not.toContain("PROMPT-OR-ANSWER-LITERAL");
@@ -250,7 +320,11 @@ describe("issue #35 — report rows and metadata", () => {
 	test("default window is 7 days and the rendered report files follow the declared layout", async () => {
 		const { agentDir } = fixtureAgentDir();
 		expect(DEFAULT_DEBUG_WINDOW_DAYS).toBe(7);
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: DEFAULT_DEBUG_WINDOW_DAYS });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: DEFAULT_DEBUG_WINDOW_DAYS,
+		});
 		const rendered = renderDebugReport(report, join(agentDir, "sessions"));
 		const names = Object.keys(rendered.files);
 		for (const name of [
@@ -269,8 +343,14 @@ describe("issue #35 — report rows and metadata", () => {
 
 		// Opt-in: `sessions/` carries the window-filtered raw transcripts (the
 		// 2026-10-01 fixture session stays out), with only the `cwd` header hashed.
-		const withPrompts = renderDebugReport(report, join(agentDir, "sessions"), { includePrompts: true });
-		expect(Object.keys(withPrompts.files).filter((name) => name.startsWith("sessions/")).sort()).toEqual([
+		const withPrompts = renderDebugReport(report, join(agentDir, "sessions"), {
+			includePrompts: true,
+		});
+		expect(
+			Object.keys(withPrompts.files)
+				.filter((name) => name.startsWith("sessions/"))
+				.sort(),
+		).toEqual([
 			"sessions/--home-agent-project--/2026-11-10T10-00-00-000Z_a.jsonl",
 			"sessions/--home-agent-project--/2026-11-11T11-00-00-000Z_b.jsonl",
 		]);
@@ -282,7 +362,11 @@ describe("issue #35 — report rows and metadata", () => {
 describe("issue #35 — deterministic zip", () => {
 	test("writes the report files and produces byte-identical zips for identical input", async () => {
 		const { agentDir } = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
 		const rendered = renderDebugReport(report);
 
 		const outDir = scratch();

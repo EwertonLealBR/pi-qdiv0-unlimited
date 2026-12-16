@@ -82,8 +82,7 @@ function writeCompatEntry(pkgDir: string, tag: string): void {
 	writeFileSync(join(pkgDir, "compat.js"), fixtureSource(tag));
 }
 
-const realImport = (url: string): Promise<ModuleNamespace> =>
-	import(url) as Promise<ModuleNamespace>;
+const realImport = (url: string): Promise<ModuleNamespace> => import(url) as Promise<ModuleNamespace>;
 
 function recordingImport(): {
 	importModule: (url: string) => Promise<ModuleNamespace>;
@@ -223,13 +222,14 @@ describe("issue #8 — host-anchored specifier resolution", () => {
 			},
 		});
 
-		expect(resolved).toBe(
-			"file:///host/global/node_modules/@earendil-works/pi-ai/dist/index.js",
-		);
+		expect(resolved).toBe("file:///host/global/node_modules/@earendil-works/pi-ai/dist/index.js");
 		// The anchor MUST be passed as the resolver parent; without it the resolve
 		// is extension-relative and returns the stale copy.
 		expect(calls).toEqual([
-			{ specifier: PI_AI_PACKAGE_SPECIFIER, parent: "file:///host/pi-web/dist/server/sessiond.js" },
+			{
+				specifier: PI_AI_PACKAGE_SPECIFIER,
+				parent: "file:///host/pi-web/dist/server/sessiond.js",
+			},
 		]);
 	});
 

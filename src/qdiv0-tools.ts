@@ -49,7 +49,8 @@ export const DEFAULT_TIMEOUT_MS = 300_000;
 /** Ceiling for any remote text that reaches the conversation. */
 export const MAX_REMOTE_TEXT_BYTES = 8 * 1024;
 /** Key that must exist locally per tool call, with the error the user sees. */
-const KEY_MISSING_ERROR = "QDivZero tool failed: no API key — set QDIV0_API_KEY or run /model login for the qdiv0 provider";
+const KEY_MISSING_ERROR =
+	"QDivZero tool failed: no API key — set QDIV0_API_KEY or run /model login for the qdiv0 provider";
 
 // ── environment ────────────────────────────────────────────────────────────
 
@@ -104,7 +105,10 @@ export async function qdiv0Json(request: JsonRequest): Promise<unknown> {
 	const apiKey = qdiv0ApiKey();
 	if (!apiKey) throw new Error(KEY_MISSING_ERROR);
 	const base = qdiv0BaseUrl();
-	const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: "application/json" };
+	const headers: Record<string, string> = {
+		Authorization: `Bearer ${apiKey}`,
+		Accept: "application/json",
+	};
 	let payload: FormData | string | undefined;
 	if (request.form) {
 		payload = request.form;
@@ -125,7 +129,9 @@ export async function qdiv0Json(request: JsonRequest): Promise<unknown> {
 		});
 		const text = await response.text();
 		if (!response.ok) {
-			throw new Error(`QDivZero tool failed: HTTP ${response.status} ${response.statusText} — ${text.slice(0, 400) || "(empty body)"}`);
+			throw new Error(
+				`QDivZero tool failed: HTTP ${response.status} ${response.statusText} — ${text.slice(0, 400) || "(empty body)"}`,
+			);
 		}
 		try {
 			return JSON.parse(text) as unknown;
@@ -138,7 +144,6 @@ export async function qdiv0Json(request: JsonRequest): Promise<unknown> {
 	}
 }
 
-
 /**
  * One authenticated request that answers BYTES (the measured `/v1/videos`
  * response: content-type video/mp4, no JSON envelope). Returns the raw body;
@@ -148,7 +153,10 @@ export async function qdiv0Bytes(request: Omit<JsonRequest, "form">): Promise<Ui
 	const apiKey = qdiv0ApiKey();
 	if (!apiKey) throw new Error(KEY_MISSING_ERROR);
 	const base = qdiv0BaseUrl();
-	const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, Accept: "*/*" };
+	const headers: Record<string, string> = {
+		Authorization: `Bearer ${apiKey}`,
+		Accept: "*/*",
+	};
 	let payload: string | undefined;
 	if (request.body !== undefined) {
 		headers["Content-Type"] = "application/json";
@@ -167,7 +175,9 @@ export async function qdiv0Bytes(request: Omit<JsonRequest, "form">): Promise<Ui
 		});
 		if (!response.ok) {
 			const text = await response.text();
-			throw new Error(`QDivZero tool failed: HTTP ${response.status} ${response.statusText} — ${text.slice(0, 400) || "(empty body)"}`);
+			throw new Error(
+				`QDivZero tool failed: HTTP ${response.status} ${response.statusText} — ${text.slice(0, 400) || "(empty body)"}`,
+			);
 		}
 		return new Uint8Array(await response.arrayBuffer());
 	} finally {
@@ -180,7 +190,9 @@ export async function qdiv0Bytes(request: Omit<JsonRequest, "form">): Promise<Ui
 
 /** Cap any text bound for the conversation (matches the nan-provider rule). */
 export function capText(text: string): string {
-	return Buffer.byteLength(text) <= MAX_REMOTE_TEXT_BYTES ? text : `${Buffer.from(text).subarray(0, MAX_REMOTE_TEXT_BYTES).toString("utf8")}… [truncated at ${MAX_REMOTE_TEXT_BYTES} bytes]`;
+	return Buffer.byteLength(text) <= MAX_REMOTE_TEXT_BYTES
+		? text
+		: `${Buffer.from(text).subarray(0, MAX_REMOTE_TEXT_BYTES).toString("utf8")}… [truncated at ${MAX_REMOTE_TEXT_BYTES} bytes]`;
 }
 
 /** Collision-safe binary write under QDIV0_OUTPUT_DIR; returns path and size. */
@@ -191,7 +203,8 @@ export function writeOutputBytes(prefix: string, ext: string, bytes: Uint8Array)
 	const path = join(dir, name);
 	// wx: never overwrite; a hash collision gets a -1 suffix instead.
 	let final = path;
-	for (let i = 1; statSyncSafe(final); i++) final = join(dir, `${prefix}-${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}-${i}.${ext}`);
+	for (let i = 1; statSyncSafe(final); i++)
+		final = join(dir, `${prefix}-${createHash("sha256").update(bytes).digest("hex").slice(0, 12)}-${i}.${ext}`);
 	writeFileSync(final, bytes, { flag: "wx", mode: 0o640 });
 	return { path: final, bytes: bytes.byteLength };
 }
@@ -213,7 +226,8 @@ export function readLocalFile(path: string, maxBytes: number): Uint8Array {
 	}
 	const stat = statSync(resolved);
 	if (!stat.isFile()) throw new Error(`QDivZero tool failed: "${path}" is not a regular file`);
-	if (stat.size > maxBytes) throw new Error(`QDivZero tool failed: "${path}" is ${stat.size} bytes, above the ${maxBytes} limit`);
+	if (stat.size > maxBytes)
+		throw new Error(`QDivZero tool failed: "${path}" is ${stat.size} bytes, above the ${maxBytes} limit`);
 	return new Uint8Array(readFileSync(resolved));
 }
 
@@ -236,17 +250,26 @@ export interface ImageResult {
 }
 
 /** Extract the first image bytes from an images/generations|edits payload. */
-export function firstImageFrom(payload: unknown): { bytes: Uint8Array; mimeType: string; remoteUrl?: string } | undefined {
+export function firstImageFrom(
+	payload: unknown,
+): { bytes: Uint8Array; mimeType: string; remoteUrl?: string } | undefined {
 	const record = payload as Record<string, unknown> | undefined;
 	const data = Array.isArray(record?.data) ? (record.data as unknown[]) : undefined;
 	const first = data?.[0] as Record<string, unknown> | undefined;
 	const b64 = first?.b64_json ?? record?.b64_json;
 	if (typeof b64 === "string" && b64.length > 0) {
-		return { bytes: new Uint8Array(Buffer.from(b64, "base64")), mimeType: "image/png" };
+		return {
+			bytes: new Uint8Array(Buffer.from(b64, "base64")),
+			mimeType: "image/png",
+		};
 	}
 	const url = first?.url ?? record?.url;
 	if (typeof url === "string" && url.length > 0) {
-		return { bytes: undefined as never, mimeType: "image/png", remoteUrl: url } as never;
+		return {
+			bytes: undefined as never,
+			mimeType: "image/png",
+			remoteUrl: url,
+		} as never;
 	}
 	return undefined;
 }

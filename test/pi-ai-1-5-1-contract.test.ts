@@ -29,7 +29,10 @@ import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 function modelFor(id: string): Model<"openai-completions"> {
 	const entry = QDIV0_GENERATED_MODELS.find((e) => e.id === id);
@@ -45,7 +48,7 @@ function capturingGateway() {
 		const chunks = [
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}\n\n',
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-			'data: [DONE]\n\n',
+			"data: [DONE]\n\n",
 		];
 		return new Response(
 			new ReadableStream({
@@ -83,7 +86,14 @@ function toolHistory(): Array<Record<string, unknown>> {
 			provider: "qdiv0",
 			api: "openai-completions",
 			model: "qwen3.6",
-			content: [{ type: "toolCall", id: "call_1", name: "mcp__qdiv0_media__list_models", arguments: {} }],
+			content: [
+				{
+					type: "toolCall",
+					id: "call_1",
+					name: "mcp__qdiv0_media__list_models",
+					arguments: {},
+				},
+			],
 		},
 		{
 			role: "toolResult",

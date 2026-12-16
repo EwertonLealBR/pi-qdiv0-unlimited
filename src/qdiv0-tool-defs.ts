@@ -46,14 +46,22 @@ function wrapResult(result: { content: { type: "text"; text: string }[]; isError
 	return {
 		details: undefined,
 		...result,
-		content: result.content.map((part) => ({ type: "text" as const, text: capText(part.text) })),
+		content: result.content.map((part) => ({
+			type: "text" as const,
+			text: capText(part.text),
+		})),
 	} as Qdiv0ToolResult;
 }
 
 function errorResult(error: unknown): Qdiv0ToolResult {
 	const message = error instanceof Error ? error.message : String(error);
 	return {
-		content: [{ type: "text", text: capText(`QDivZero tool failed: ${message.replace(/^QDivZero tool failed: /, "")}`) }],
+		content: [
+			{
+				type: "text",
+				text: capText(`QDivZero tool failed: ${message.replace(/^QDivZero tool failed: /, "")}`),
+			},
+		],
 		isError: true,
 		details: { error: true, message: capText(message) },
 	};
@@ -69,27 +77,54 @@ function extOf(path: string): string {
 
 const GENERATE_IMAGE_PARAMS = Type.Object({
 	prompt: Type.String({ description: "What the image should show" }),
-	size: Type.Optional(Type.String({ description: 'W×H in pixels, e.g. "1024x1024". The pricing tiers are up to 1,048,576 / 4,194,304 / 16,777,216 / 20,000,000 px; larger areas cost more credits (20–80 credits/image)' })),
+	size: Type.Optional(
+		Type.String({
+			description:
+				'W×H in pixels, e.g. "1024x1024". The pricing tiers are up to 1,048,576 / 4,194,304 / 16,777,216 / 20,000,000 px; larger areas cost more credits (20–80 credits/image)',
+		}),
+	),
 	outputName: Type.Optional(Type.String({ description: "Optional base name for the saved image file" })),
 });
 
 const EDIT_IMAGE_PARAMS = Type.Object({
 	prompt: Type.String({ description: "The edit to apply to the image" }),
-	file: Type.String({ description: "Absolute path to the source image (png/jpg/webp) inside this session's working directory" }),
+	file: Type.String({
+		description: "Absolute path to the source image (png/jpg/webp) inside this session's working directory",
+	}),
 	outputName: Type.Optional(Type.String({ description: "Optional base name for the saved image file" })),
 });
 
 const GENERATE_VIDEO_PARAMS = Type.Object({
 	prompt: Type.String({ description: "What the clip should show" }),
-	resolution: Type.Optional(Type.Union([Type.Literal("480p"), Type.Literal("768p")], { description: "Clip resolution. Default 480p (11.5 credits/s); 768p costs 18.4 credits/s" })),
+	resolution: Type.Optional(
+		Type.Union([Type.Literal("480p"), Type.Literal("768p")], {
+			description: "Clip resolution. Default 480p (11.5 credits/s); 768p costs 18.4 credits/s",
+		}),
+	),
 	seconds: Type.Optional(Type.Number({ description: "Clip duration, 4–15 seconds" })),
-	firstFrame: Type.Optional(Type.String({ description: "Optional absolute path to an image whose aspect ratio starts the clip" })),
-	wait: Type.Optional(Type.Boolean({ description: "Poll an asynchronous job until the URL is ready. Default true" })),
+	firstFrame: Type.Optional(
+		Type.String({
+			description: "Optional absolute path to an image whose aspect ratio starts the clip",
+		}),
+	),
+	wait: Type.Optional(
+		Type.Boolean({
+			description: "Poll an asynchronous job until the URL is ready. Default true",
+		}),
+	),
 });
 
 const ATTACH_DOCUMENT_PARAMS = Type.Object({
-	files: Type.Array(Type.String(), { minItems: 1, description: "Absolute paths of the documents (pdf/docx/pptx/xlsx/csv) to attach to the next chat request, inside this session's working directory" }),
-	note: Type.Optional(Type.String({ description: "Optional instruction shown to the model next to the attachments" })),
+	files: Type.Array(Type.String(), {
+		minItems: 1,
+		description:
+			"Absolute paths of the documents (pdf/docx/pptx/xlsx/csv) to attach to the next chat request, inside this session's working directory",
+	}),
+	note: Type.Optional(
+		Type.String({
+			description: "Optional instruction shown to the model next to the attachments",
+		}),
+	),
 });
 
 /** The staged attachment queue the chat path consumes (see index.ts). */
@@ -133,14 +168,33 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			annotations: { destructiveHint: false },
 			execute: async (_toolCallId, params: Static<typeof GENERATE_IMAGE_PARAMS>, signal, _onUpdate, _ctx) => {
 				try {
-					const body: Record<string, unknown> = { model: "public:h3-image", prompt: params.prompt };
+					const body: Record<string, unknown> = {
+						model: "public:h3-image",
+						prompt: params.prompt,
+					};
 					if (params.size) body.size = params.size;
-					const payload = await qdiv0Json({ path: "/images/generations", body, signal });
+					const payload = await qdiv0Json({
+						path: "/images/generations",
+						body,
+						signal,
+					});
 					const image = firstImageFrom(payload);
-					if (!image) return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
+					if (!image)
+						return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
 					const bytes = image.remoteUrl ? await fetchImageBytes(image.remoteUrl, signal) : image.bytes;
-					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-image", "jpg", bytes);
-					return wrapResult({ content: [{ type: "text", text: `Image saved: ${saved.path} (${saved.bytes} bytes)` }] });
+					const saved = writeOutputBytes(
+						params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-image",
+						"jpg",
+						bytes,
+					);
+					return wrapResult({
+						content: [
+							{
+								type: "text",
+								text: `Image saved: ${saved.path} (${saved.bytes} bytes)`,
+							},
+						],
+					});
 				} catch (error) {
 					return errorResult(error);
 				}
@@ -158,18 +212,35 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 				try {
 					if (!isAbsolute(params.file)) throw new Error("file must be an absolute path");
 					const ext = extOf(params.file);
-					if (!IMAGE_EXTENSIONS.has(ext)) throw new Error(`unsupported image extension "${ext}" (png/jpg/jpeg/webp only)`);
+					if (!IMAGE_EXTENSIONS.has(ext))
+						throw new Error(`unsupported image extension "${ext}" (png/jpg/jpeg/webp only)`);
 					const bytes = readLocalFile(params.file, 50 * 1024 * 1024);
 					const form = new FormData();
 					form.append("model", "public:h3-image");
 					form.append("prompt", params.prompt);
 					form.append("image", new Blob([new Uint8Array(bytes)]), params.file.split("/").pop() ?? "image.png");
-					const payload = await qdiv0Json({ path: "/images/edits", form, signal });
+					const payload = await qdiv0Json({
+						path: "/images/edits",
+						form,
+						signal,
+					});
 					const image = firstImageFrom(payload);
-					if (!image) return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
+					if (!image)
+						return errorResult(`the response carried no image data: ${JSON.stringify(payload).slice(0, 200)}`);
 					const outBytes = image.remoteUrl ? await fetchImageBytes(image.remoteUrl, signal) : image.bytes;
-					const saved = writeOutputBytes(params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-edit", "jpg", outBytes);
-					return wrapResult({ content: [{ type: "text", text: `Edited image saved: ${saved.path} (${saved.bytes} bytes)` }] });
+					const saved = writeOutputBytes(
+						params.outputName ? params.outputName.replace(/[^\w.-]+/g, "-") : "qdiv0-edit",
+						"jpg",
+						outBytes,
+					);
+					return wrapResult({
+						content: [
+							{
+								type: "text",
+								text: `Edited image saved: ${saved.path} (${saved.bytes} bytes)`,
+							},
+						],
+					});
 				} catch (error) {
 					return errorResult(error);
 				}
@@ -185,7 +256,10 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			annotations: { destructiveHint: false },
 			execute: async (_toolCallId, params: Static<typeof GENERATE_VIDEO_PARAMS>, signal, _onUpdate, _ctx) => {
 				try {
-					const body: Record<string, unknown> = { model: "public:h3-lite", prompt: params.prompt };
+					const body: Record<string, unknown> = {
+						model: "public:h3-lite",
+						prompt: params.prompt,
+					};
 					if (params.resolution) body.resolution = params.resolution;
 					if (params.seconds !== undefined) {
 						if (params.seconds < 4 || params.seconds > 15) throw new Error("seconds must be between 4 and 15");
@@ -205,7 +279,14 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 					}
 					if (bytes.byteLength === 0) return errorResult("the video response was empty");
 					const saved = writeOutputBytes("qdiv0-video", "mp4", bytes);
-					return wrapResult({ content: [{ type: "text", text: `Video saved: ${saved.path} (${saved.bytes} bytes)` }] });
+					return wrapResult({
+						content: [
+							{
+								type: "text",
+								text: `Video saved: ${saved.path} (${saved.bytes} bytes)`,
+							},
+						],
+					});
 				} catch (error) {
 					return errorResult(error);
 				}
@@ -223,20 +304,37 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 				try {
 					const totalBytes = staged.reduce((sum, item) => sum + item.bytes, 0);
 					const room = MAX_ATTACHMENTS_PER_REQUEST - staged.length;
-					if (params.files.length > room) throw new Error(`only ${room} attachment slot(s) left before the ${MAX_ATTACHMENTS_PER_REQUEST}-per-request limit`);
+					if (params.files.length > room)
+						throw new Error(
+							`only ${room} attachment slot(s) left before the ${MAX_ATTACHMENTS_PER_REQUEST}-per-request limit`,
+						);
 					const stagedNow: string[] = [];
 					let running = totalBytes;
 					for (const file of params.files) {
 						const ext = extOf(file);
-						if (!["pdf", "docx", "pptx", "xlsx", "csv"].includes(ext)) throw new Error(`unsupported document extension "${ext}" (pdf/docx/pptx/xlsx/csv only)`);
+						if (!["pdf", "docx", "pptx", "xlsx", "csv"].includes(ext))
+							throw new Error(`unsupported document extension "${ext}" (pdf/docx/pptx/xlsx/csv only)`);
 						const bytes = readLocalFile(file, MAX_ATTACHMENT_TOTAL_BYTES);
-						if (running + bytes.byteLength > MAX_ATTACHMENT_TOTAL_BYTES) throw new Error(`attaching "${file}" would exceed the ${MAX_ATTACHMENT_TOTAL_BYTES} per-request total`);
+						if (running + bytes.byteLength > MAX_ATTACHMENT_TOTAL_BYTES)
+							throw new Error(`attaching "${file}" would exceed the ${MAX_ATTACHMENT_TOTAL_BYTES} per-request total`);
 						running += bytes.byteLength;
-						staged = [...staged, { filename: file.split("/").pop() ?? "document", fileData: Buffer.from(bytes).toString("base64"), bytes: bytes.byteLength }];
+						staged = [
+							...staged,
+							{
+								filename: file.split("/").pop() ?? "document",
+								fileData: Buffer.from(bytes).toString("base64"),
+								bytes: bytes.byteLength,
+							},
+						];
 						stagedNow.push(`${file} (${bytes.byteLength} bytes)`);
 					}
 					return wrapResult({
-						content: [{ type: "text", text: `Staged ${stagedNow.length} document(s) for the next chat request${params.note ? ` — ${params.note}` : ""}:\n${stagedNow.join("\n")}${params.note ? "" : "\nReply to the user normally; the attachments ride the next model call."}` }],
+						content: [
+							{
+								type: "text",
+								text: `Staged ${stagedNow.length} document(s) for the next chat request${params.note ? ` — ${params.note}` : ""}:\n${stagedNow.join("\n")}${params.note ? "" : "\nReply to the user normally; the attachments ride the next model call."}`,
+							},
+						],
 					});
 				} catch (error) {
 					return errorResult(error);

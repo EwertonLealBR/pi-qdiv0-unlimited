@@ -54,7 +54,12 @@ afterEach(() => {
 function message(
 	model: string,
 	responseId: string,
-	usage: { input?: number; output?: number; reasoning?: number; cacheRead?: number } = {},
+	usage: {
+		input?: number;
+		output?: number;
+		reasoning?: number;
+		cacheRead?: number;
+	} = {},
 ): AssistantMessage {
 	return {
 		role: "assistant",
@@ -93,7 +98,10 @@ function scriptedFetch(scripts: AttemptScript[]): typeof fetch {
 		const script = scripts[index++];
 		if (!script) throw new Error("fetch script exhausted");
 		if (script.reject) throw script.reject;
-		return new Response(script.body ?? null, { status: script.status ?? 200, headers: script.headers });
+		return new Response(script.body ?? null, {
+			status: script.status ?? 200,
+			headers: script.headers,
+		});
 	}) as unknown as typeof fetch;
 }
 
@@ -108,7 +116,12 @@ interface ScriptedOptions {
 	model?: string;
 	maxAttempts?: number;
 	finishReason?: string;
-	usage?: { input?: number; output?: number; reasoning?: number; cacheRead?: number };
+	usage?: {
+		input?: number;
+		output?: number;
+		reasoning?: number;
+		cacheRead?: number;
+	};
 }
 
 /**
@@ -168,7 +181,10 @@ function scriptedApi(options: ScriptedOptions): ProviderStreams {
 	} as unknown as ProviderStreams;
 }
 
-function recordedSink(): { entries: HttpAttemptEntry[]; sink: HttpAttemptSink } {
+function recordedSink(): {
+	entries: HttpAttemptEntry[];
+	sink: HttpAttemptSink;
+} {
 	const entries: HttpAttemptEntry[] = [];
 	return { entries, sink: { record: (entry) => entries.push(entry) } };
 }
@@ -186,9 +202,19 @@ describe("issue #49 — attempt tap (O1, O2, O3)", () => {
 			scriptedApi({
 				responseId: "chatcmpl-ok",
 				created: 1763990000,
-				payload: { model: "qwen3.6", stream: true, max_tokens: 512, reasoning_effort: "low", messages: [] },
+				payload: {
+					model: "qwen3.6",
+					stream: true,
+					max_tokens: 512,
+					reasoning_effort: "low",
+					messages: [],
+				},
 			}),
-			{ sink, now: () => new Date((clock += 10)), requestId: () => "req-logical-1" },
+			{
+				sink,
+				now: () => new Date((clock += 10)),
+				requestId: () => "req-logical-1",
+			},
 		);
 		await runOne(
 			api,
@@ -255,7 +281,10 @@ describe("issue #49 — attempt tap (O1, O2, O3)", () => {
 
 	test("a rejected fetch records a null status and the transport error class, never the message", async () => {
 		const { entries, sink } = recordedSink();
-		const api = withHttpAttemptCapture(scriptedApi({}), { sink, now: () => NOW });
+		const api = withHttpAttemptCapture(scriptedApi({}), {
+			sink,
+			now: () => NOW,
+		});
 		await runOne(api, scriptedFetch([{ reject: new TypeError("fetch failed at /home/agent/secret") }]));
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
@@ -275,7 +304,10 @@ describe("issue #49 — attempt tap (O1, O2, O3)", () => {
 				param: null,
 			},
 		});
-		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), { sink, now: () => NOW });
+		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), {
+			sink,
+			now: () => NOW,
+		});
 		await runOne(api, scriptedFetch([{ status: 429, headers: { "cf-ray": "ray" }, body }]));
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
@@ -339,15 +371,18 @@ describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-pa
 			}),
 			{ status: 503, headers: { "content-type": "text/html" } },
 		);
-		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), { sink, now: () => NOW });
+		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), {
+			sink,
+			now: () => NOW,
+		});
 		const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
 			fetch: asFetch(() => neverBody),
 		});
 		await Promise.race([
 			stream.result().catch(() => undefined),
 			Bun.sleep(4000).then(() => {
-			throw new Error("HANG-OF-TEST: the tap never returned the error response");
-		}),
+				throw new Error("HANG-OF-TEST: the tap never returned the error response");
+			}),
 		]);
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
 		expect(attempt).toBeDefined();
@@ -370,15 +405,18 @@ describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-pa
 			}),
 			{ status: 500, headers: { "content-type": "text/html" } },
 		);
-		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), { sink, now: () => NOW });
+		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), {
+			sink,
+			now: () => NOW,
+		});
 		const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
 			fetch: asFetch(() => uncancellable),
 		});
 		await Promise.race([
 			stream.result().catch(() => undefined),
 			Bun.sleep(4000).then(() => {
-			throw new Error("HANG-OF-TEST: the tap never returned the error response");
-		}),
+				throw new Error("HANG-OF-TEST: the tap never returned the error response");
+			}),
 		]);
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
 		expect(attempt).toBeDefined();
@@ -389,8 +427,17 @@ describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-pa
 describe("issue #49 — payload, request parameters and redaction shape (O6, O7)", () => {
 	test("records payload_bytes and the request parameters actually sent", async () => {
 		const { entries, sink } = recordedSink();
-		const payload = { model: "qwen3.6", stream: true, max_tokens: 900, reasoning_effort: "high", messages: [] };
-		const api = withHttpAttemptCapture(scriptedApi({ payload }), { sink, now: () => NOW });
+		const payload = {
+			model: "qwen3.6",
+			stream: true,
+			max_tokens: 900,
+			reasoning_effort: "high",
+			messages: [],
+		};
+		const api = withHttpAttemptCapture(scriptedApi({ payload }), {
+			sink,
+			now: () => NOW,
+		});
 		await runOne(api, okFetch());
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
@@ -407,7 +454,12 @@ describe("issue #49 — payload, request parameters and redaction shape (O6, O7)
 		const { entries, sink } = recordedSink();
 		const api = withHttpAttemptCapture(
 			scriptedApi({
-				payload: { model: "qwen3.8-max", stream: true, max_completion_tokens: 256, messages: [] },
+				payload: {
+					model: "qwen3.8-max",
+					stream: true,
+					max_completion_tokens: 256,
+					messages: [],
+				},
 			}),
 			{ sink, now: () => NOW },
 		);
@@ -429,7 +481,10 @@ describe("issue #49 — payload, request parameters and redaction shape (O6, O7)
 			stream: true,
 			messages: [{ role: "user", content: "PROMPT-SECRET-LITERAL" }],
 		};
-		const api = withHttpAttemptCapture(scriptedApi({ payload }), { sink, now: () => NOW });
+		const api = withHttpAttemptCapture(scriptedApi({ payload }), {
+			sink,
+			now: () => NOW,
+		});
 		await runOne(api, okFetch());
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
@@ -512,10 +567,15 @@ describe("issue #49 — process-scoped concurrency and start rate (O4, O5)", () 
 			stream: (model: { id: string }, _context: unknown, streamOptions: Record<string, unknown>) => {
 				const run = (async () => {
 					const fetchImpl = streamOptions.fetch as typeof fetch;
-					await fetchImpl("https://api.qdiv0.com/v1/chat/completions", { method: "POST" });
+					await fetchImpl("https://api.qdiv0.com/v1/chat/completions", {
+						method: "POST",
+					});
 					return message(model.id, "id") as never;
 				})();
-				return { result: () => run, [Symbol.asyncIterator]: async function* () {} } as never;
+				return {
+					result: () => run,
+					[Symbol.asyncIterator]: async function* () {},
+				} as never;
 			},
 			streamSimple: () => ({}) as never,
 		} as never;
@@ -523,7 +583,9 @@ describe("issue #49 — process-scoped concurrency and start rate (O4, O5)", () 
 			sink,
 			now: () => new Date((clock += 1000)),
 			requestId: () => `req-${++requestSeq}`,
-		}) as never as { stream: (m: unknown, c: unknown, o: unknown) => { result: () => Promise<unknown> } };
+		}) as never as {
+			stream: (m: unknown, c: unknown, o: unknown) => { result: () => Promise<unknown> };
+		};
 
 		const first = api.stream({ id: "qwen3.6" }, { messages: [] }, { fetch: firstFetch });
 		const second = api.stream({ id: "qwen3.6" }, { messages: [] }, { fetch: secondFetch });
@@ -569,10 +631,15 @@ describe("issue #49 — process-scoped concurrency and start rate (O4, O5)", () 
 			stream: (model: { id: string }, _context: unknown, streamOptions: Record<string, unknown>) => {
 				const run = (async () => {
 					const fetchImpl = streamOptions.fetch as typeof fetch;
-					await fetchImpl("https://api.qdiv0.com/v1/chat/completions", { method: "POST" });
+					await fetchImpl("https://api.qdiv0.com/v1/chat/completions", {
+						method: "POST",
+					});
 					return message(model.id, `id-${model.id}`) as never;
 				})();
-				return { result: () => run, [Symbol.asyncIterator]: async function* () {} } as never;
+				return {
+					result: () => run,
+					[Symbol.asyncIterator]: async function* () {},
+				} as never;
 			},
 			streamSimple: () => ({}) as never,
 		} as never;
@@ -580,7 +647,9 @@ describe("issue #49 — process-scoped concurrency and start rate (O4, O5)", () 
 			sink,
 			now: () => NOW,
 			requestId: () => `r-${++requestSeq}`,
-		}) as never as { stream: (m: unknown, c: unknown, o: unknown) => { result: () => Promise<unknown> } };
+		}) as never as {
+			stream: (m: unknown, c: unknown, o: unknown) => { result: () => Promise<unknown> };
+		};
 
 		const a = api.stream({ id: "qwen3.6" }, { messages: [] }, { fetch: firstFetch });
 		const b = api.stream({ id: "gemma4" }, { messages: [] }, { fetch: secondFetch });

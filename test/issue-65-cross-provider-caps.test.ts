@@ -27,7 +27,10 @@ import { baselineModels, resetLiveCapabilities, setLiveCapabilities } from "../s
 import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 afterEach(() => {
 	resetLiveCapabilities();

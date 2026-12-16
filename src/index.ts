@@ -40,10 +40,7 @@ import { QDIV0_API_KEY_ENV } from "./api-key.ts";
  * env-var auth. The fallback loses stored-credential auth (env only) — a
  * documented limitation of the legacy path, never a silent auth invention.
  */
-async function registerProviderCompat(
-	pi: ExtensionAPI,
-	config: OpenAICompatibleProviderConfig,
-): Promise<void> {
+async function registerProviderCompat(pi: ExtensionAPI, config: OpenAICompatibleProviderConfig): Promise<void> {
 	let native: Provider<"openai-completions"> | undefined;
 	try {
 		native = await createQdiv0CompatibleProvider(config);
@@ -61,7 +58,10 @@ async function registerProviderCompat(
 		// Legacy config syntax: one env-var reference; first configured var wins.
 		...(config.envVars.length > 0 ? { apiKey: `$${config.envVars[0]}` } : {}),
 		api: "openai-completions",
-		models: baselineModels({ providerId: config.id, baseUrl: config.baseUrl }).map((model) => ({
+		models: baselineModels({
+			providerId: config.id,
+			baseUrl: config.baseUrl,
+		}).map((model) => ({
 			id: model.id,
 			name: model.name,
 			reasoning: model.reasoning,
@@ -86,9 +86,7 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	// choice pi makes for its own client identity. Evaluated fresh on every
 	// read (model reads, /qdiv0-usage fetch) so a mid-session change applies
 	// without a restart.
-	configureProviderAttribution(() =>
-		resolveProviderAttributionEnabled(pi.getSettings()),
-	);
+	configureProviderAttribution(() => resolveProviderAttributionEnabled(pi.getSettings()));
 	for (const config of PROVIDERS) {
 		await registerProviderCompat(pi, config);
 	}
@@ -101,7 +99,9 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 			pi.registerTool(tool);
 		}
 	} else {
-		console.warn("[pi-qdiv0-unlimited] pi lacks registerTool — native multimodal tools skipped; upgrade pi for image/video/document tools.");
+		console.warn(
+			"[pi-qdiv0-unlimited] pi lacks registerTool — native multimodal tools skipped; upgrade pi for image/video/document tools.",
+		);
 	}
 	if (typeof pi.registerCommand === "function") {
 		registerQdiv0UsageCommand(pi);

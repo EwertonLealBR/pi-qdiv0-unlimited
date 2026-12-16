@@ -174,7 +174,8 @@ export function withContextCeilingGuard(
 		const opts = { ...((streamOptions ?? {}) as Record<string, unknown>) };
 		const userOnPayload = opts.onPayload;
 		opts.onPayload = (payload: unknown, streamModel: unknown): unknown => {
-			const window = effectiveContextWindow(streamModel, undefined) ?? effectiveContextWindow(model, defaultContextWindow);
+			const window =
+				effectiveContextWindow(streamModel, undefined) ?? effectiveContextWindow(model, defaultContextWindow);
 			const ceiling = contextCeilingTokens(window, thresholdPct);
 			if (ceiling !== null) {
 				const estimated = memoizedRequestTokens(payload as never);
@@ -193,7 +194,8 @@ export function withContextCeilingGuard(
 	return {
 		...api,
 		stream: (model, context, streamOptions) => api.stream(model, context, guardPayload(streamOptions, model)),
-		streamSimple: (model, context, streamOptions) => api.streamSimple(model, context, guardPayload(streamOptions, model)),
+		streamSimple: (model, context, streamOptions) =>
+			api.streamSimple(model, context, guardPayload(streamOptions, model)),
 	};
 }
 

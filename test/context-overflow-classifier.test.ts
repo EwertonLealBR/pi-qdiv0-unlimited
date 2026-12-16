@@ -47,10 +47,12 @@ describe("estimateRequestTokens", () => {
 		const messages = [{ role: "user", content: "m".repeat(3_470) }];
 		const tools = [{ name: "bash", description: "t".repeat(3_470) }];
 
-		const raw = estimateRequestTokens({ systemPrompt, messages, tools } as never);
-		const normalized = estimateRequestTokens(
-			normalizeContext({ systemPrompt, messages, tools } as never),
-		);
+		const raw = estimateRequestTokens({
+			systemPrompt,
+			messages,
+			tools,
+		} as never);
+		const normalized = estimateRequestTokens(normalizeContext({ systemPrompt, messages, tools } as never));
 
 		// Must be > 0 (not empty) and must never under-count.
 		expect(normalized).toBeGreaterThan(0);
@@ -61,8 +63,7 @@ describe("estimateRequestTokens", () => {
 		const systemPrompt = "s".repeat(3_470);
 		const messages = [{ role: "user", content: "m".repeat(3_470) }];
 		const tools = [{ name: "bash", description: "t".repeat(3_470) }];
-		const chars =
-			systemPrompt.length + JSON.stringify(messages).length + JSON.stringify(tools).length;
+		const chars = systemPrompt.length + JSON.stringify(messages).length + JSON.stringify(tools).length;
 		expect(estimateRequestTokens({ systemPrompt, messages, tools } as never)).toBe(
 			Math.ceil(chars / ESTIMATED_CHARS_PER_TOKEN),
 		);
@@ -85,7 +86,11 @@ describe("isQdiv0OverContext", () => {
 	});
 
 	test("does not match unrelated errors or a missing message", () => {
-		expect(isQdiv0OverContext({ errorMessage: "Stream ended without finish_reason" })).toBe(false);
+		expect(
+			isQdiv0OverContext({
+				errorMessage: "Stream ended without finish_reason",
+			}),
+		).toBe(false);
 		expect(isQdiv0OverContext({ errorMessage: "" })).toBe(false);
 		expect(isQdiv0OverContext(undefined)).toBe(false);
 	});
@@ -117,7 +122,9 @@ describe("classifyContextOverflowError", () => {
 		classifyContextOverflowError(stop, { contextWindow: WINDOW }, WINDOW + 1);
 		expect(isContextOverflow(stop, WINDOW)).toBe(false);
 
-		const unrelated = errorMessage({ errorMessage: "400: rate limit exceeded" });
+		const unrelated = errorMessage({
+			errorMessage: "400: rate limit exceeded",
+		});
 		classifyContextOverflowError(unrelated, { contextWindow: WINDOW }, WINDOW + 1);
 		expect(unrelated.errorMessage).toBe("400: rate limit exceeded");
 		expect(isContextOverflow(unrelated, WINDOW)).toBe(false);

@@ -85,7 +85,7 @@ function capturingGateway() {
 		const chunks = [
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}\n\n',
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-			'data: [DONE]\n\n',
+			"data: [DONE]\n\n",
 		];
 		return new Response(
 			new ReadableStream({
@@ -109,122 +109,111 @@ function jsonModelsBody(rows: Array<{ id: string; context_length?: number; capab
 // ── Test: stale store overlay (chat models) ─────────────────────────────────
 
 describe("issue #19 — stale catalog overlay (chat models)", () => {
-	test(
-		"stored unlimited:qwen/qwen4-35b WITHOUT thinkingLevelMap returns generated capabilities",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("stored unlimited:qwen/qwen4-35b WITHOUT thinkingLevelMap returns generated capabilities", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
-				name: "Qwen4 35B",
-				contextWindow: 128_000, // stale
-				maxTokens: 4_096, // stale
-				// no thinkingLevelMap
-			});
+		const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
+			name: "Qwen4 35B",
+			contextWindow: 128_000, // stale
+			maxTokens: 4_096, // stale
+			// no thinkingLevelMap
+		});
 
-			await provider.refreshModels!(
-				refreshContext({ stored: storedEntry([staleModel]) as never }),
-			);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([staleModel]) as never }));
 
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-			expect(ds).toBeDefined();
-			// Generated capabilities must be overlaid despite stale store
-			expect(ds!.contextWindow).toBe(262_144);
-			expect(ds!.maxTokens).toBe(262_144);
-			expect(ds!.thinkingLevelMap?.off).toBe("none");
-			expect(ds!.input).toEqual(["text", "image"]);
-			expect(ds!.compat?.supportsReasoningEffort).toBe(true);
-			expect(ds!.compat?.supportsUsageInStreaming).toBe(true);
-		},
-	);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		expect(ds).toBeDefined();
+		// Generated capabilities must be overlaid despite stale store
+		expect(ds!.contextWindow).toBe(262_144);
+		expect(ds!.maxTokens).toBe(262_144);
+		expect(ds!.thinkingLevelMap?.off).toBe("none");
+		expect(ds!.input).toEqual(["text", "image"]);
+		expect(ds!.compat?.supportsReasoningEffort).toBe(true);
+		expect(ds!.compat?.supportsUsageInStreaming).toBe(true);
+	});
 
-	test(
-		"stored unlimited:z.ai/glm-5.3-flash WITHOUT thinkingLevelMap returns generated capabilities",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("stored unlimited:z.ai/glm-5.3-flash WITHOUT thinkingLevelMap returns generated capabilities", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const staleModel = staleModelEntry("unlimited:z.ai/glm-5.3-flash", {
-				name: "GLM-5.3-Flash",
-				contextWindow: 64_000,
-				maxTokens: 8_192,
-			});
+		const staleModel = staleModelEntry("unlimited:z.ai/glm-5.3-flash", {
+			name: "GLM-5.3-Flash",
+			contextWindow: 64_000,
+			maxTokens: 8_192,
+		});
 
-			await provider.refreshModels!(
-				refreshContext({ stored: storedEntry([staleModel]) as never }),
-			);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([staleModel]) as never }));
 
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const glm = models.find((m) => m.id === "unlimited:z.ai/glm-5.3-flash");
-			expect(glm).toBeDefined();
-			expect(glm!.contextWindow).toBe(1_000_000);
-			expect(glm!.maxTokens).toBe(262_144);
-			expect(glm!.thinkingLevelMap?.off).toBe("none");
-			expect(glm!.thinkingLevelMap?.max).toBe("max");
-		},
-	);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const glm = models.find((m) => m.id === "unlimited:z.ai/glm-5.3-flash");
+		expect(glm).toBeDefined();
+		expect(glm!.contextWindow).toBe(1_000_000);
+		expect(glm!.maxTokens).toBe(262_144);
+		expect(glm!.thinkingLevelMap?.off).toBe("none");
+		expect(glm!.thinkingLevelMap?.max).toBe("max");
+	});
 
-	test(
-		"stored qwen3.6-35b and fusion also get the measured catalog data",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("stored qwen3.6-35b and fusion also get the measured catalog data", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const staleQwen = staleModelEntry("unlimited:qwen/qwen3.6-35b", { name: "Qwen3.6 35B" });
-			const staleFusion = staleModelEntry("unlimited:fusion", { name: "Fusion", reasoning: false });
+		const staleQwen = staleModelEntry("unlimited:qwen/qwen3.6-35b", {
+			name: "Qwen3.6 35B",
+		});
+		const staleFusion = staleModelEntry("unlimited:fusion", {
+			name: "Fusion",
+			reasoning: false,
+		});
 
-			await provider.refreshModels!(
-				refreshContext({ stored: storedEntry([staleQwen, staleFusion]) as never }),
-			);
+		await provider.refreshModels!(
+			refreshContext({
+				stored: storedEntry([staleQwen, staleFusion]) as never,
+			}),
+		);
 
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const qwen = models.find((m) => m.id === "unlimited:qwen/qwen3.6-35b");
-			const fusion = models.find((m) => m.id === "unlimited:fusion");
-			expect(qwen).toBeDefined();
-			expect(fusion).toBeDefined();
-			expect(qwen!.thinkingLevelMap?.off).toBe("none");
-			// The gateway's own 256,000 context, not the sibling 262,144.
-			expect(qwen!.contextWindow).toBe(256_000);
-			expect(qwen!.maxTokens).toBe(262_144);
-			expect(fusion!.reasoning).toBe(false);
-			expect(fusion!.thinkingLevelMap).toBeUndefined();
-		},
-	);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const qwen = models.find((m) => m.id === "unlimited:qwen/qwen3.6-35b");
+		const fusion = models.find((m) => m.id === "unlimited:fusion");
+		expect(qwen).toBeDefined();
+		expect(fusion).toBeDefined();
+		expect(qwen!.thinkingLevelMap?.off).toBe("none");
+		// The gateway's own 256,000 context, not the sibling 262,144.
+		expect(qwen!.contextWindow).toBe(256_000);
+		expect(qwen!.maxTokens).toBe(262_144);
+		expect(fusion!.reasoning).toBe(false);
+		expect(fusion!.thinkingLevelMap).toBeUndefined();
+	});
 });
 
 // ── Test: stored id absent from generated catalog passes through ────────────
 
 describe("issue #19 — uncatalogued stored ids pass through", () => {
-	test(
-		"a stored subscription-tier id (outside the catalog) is preserved, not fabricated",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("a stored subscription-tier id (outside the catalog) is preserved, not fabricated", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const subscriptionModel: Model<"openai-completions"> = {
-				id: "subscription:z.ai/glm-5.3",
-				name: "GLM 5.3",
-				api: "openai-completions",
-				provider: "qdiv0",
-				baseUrl: "https://api.qdiv0.com/v1",
-				reasoning: true,
-				input: ["text"],
-				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-				contextWindow: 327_680,
-				maxTokens: 131_072,
-			};
+		const subscriptionModel: Model<"openai-completions"> = {
+			id: "subscription:z.ai/glm-5.3",
+			name: "GLM 5.3",
+			api: "openai-completions",
+			provider: "qdiv0",
+			baseUrl: "https://api.qdiv0.com/v1",
+			reasoning: true,
+			input: ["text"],
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+			contextWindow: 327_680,
+			maxTokens: 131_072,
+		};
 
-			await provider.refreshModels!(
-				refreshContext({ stored: storedEntry([subscriptionModel]) as never }),
-			);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([subscriptionModel]) as never }));
 
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const sub = models.find((m) => m.id === "subscription:z.ai/glm-5.3");
-			expect(sub).toBeDefined();
-			// The store decides which ids exist (issue #19); the generated
-			// catalog has no entry for it, so the stored values pass through
-			// untouched instead of being replaced by fabricated claims.
-			expect(sub!.contextWindow).toBe(327_680);
-			expect(sub!.maxTokens).toBe(131_072);
-		},
-	);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const sub = models.find((m) => m.id === "subscription:z.ai/glm-5.3");
+		expect(sub).toBeDefined();
+		// The store decides which ids exist (issue #19); the generated
+		// catalog has no entry for it, so the stored values pass through
+		// untouched instead of being replaced by fabricated claims.
+		expect(sub!.contextWindow).toBe(327_680);
+		expect(sub!.maxTokens).toBe(131_072);
+	});
 
 	test("a stored id from an older version that has NO generated counterpart at all is preserved", async () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
@@ -242,9 +231,7 @@ describe("issue #19 — uncatalogued stored ids pass through", () => {
 			maxTokens: 2_048,
 		};
 
-		await provider.refreshModels!(
-			refreshContext({ stored: storedEntry([ghostModel]) as never }),
-		);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([ghostModel]) as never }));
 
 		const models = provider.getModels() as Model<"openai-completions">[];
 		const ghost = models.find((m) => m.id === "some-deprecated-model");
@@ -256,134 +243,140 @@ describe("issue #19 — uncatalogued stored ids pass through", () => {
 // ── Test: network refresh preserves correctness ────────────────────────────
 
 describe("issue #19 — network refresh still correct after overlay", () => {
-	test(
-		"after a live /models refresh, getModels still returns correct capability data",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
-				fetchImpl: jsonModelsBody([
-					{ id: "unlimited:qwen/qwen3.6-35b", context_length: 256_000, capabilities: ["completion"] },
-					{ id: "unlimited:qwen/qwen4-35b", context_length: 262_144, capabilities: ["completion", "tools"] },
-					{ id: "subscription:z.ai/glm-5.3", context_length: 327_680, capabilities: ["completion"] },
-				]) as unknown as typeof fetch,
-			});
+	test("after a live /models refresh, getModels still returns correct capability data", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl: jsonModelsBody([
+				{
+					id: "unlimited:qwen/qwen3.6-35b",
+					context_length: 256_000,
+					capabilities: ["completion"],
+				},
+				{
+					id: "unlimited:qwen/qwen4-35b",
+					context_length: 262_144,
+					capabilities: ["completion", "tools"],
+				},
+				{
+					id: "subscription:z.ai/glm-5.3",
+					context_length: 327_680,
+					capabilities: ["completion"],
+				},
+			]) as unknown as typeof fetch,
+		});
 
-			const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
-				name: "Qwen4 35B",
-				contextWindow: 128_000,
-				maxTokens: 4_096,
-			});
+		const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
+			name: "Qwen4 35B",
+			contextWindow: 128_000,
+			maxTokens: 4_096,
+		});
 
-			await provider.refreshModels!(
-				refreshContext({
-					allowNetwork: true,
-					stored: storedEntry([staleModel]) as never,
-					credential: { type: "api_key", key: "sk-test" },
-					publish: async (pub) => {
-						pub.update?.();
-						return true;
-					},
-				}),
-			);
+		await provider.refreshModels!(
+			refreshContext({
+				allowNetwork: true,
+				stored: storedEntry([staleModel]) as never,
+				credential: { type: "api_key", key: "sk-test" },
+				publish: async (pub) => {
+					pub.update?.();
+					return true;
+				},
+			}),
+		);
 
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-			expect(ds).toBeDefined();
-			expect(ds!.contextWindow).toBe(262_144);
-			expect(ds!.thinkingLevelMap?.off).toBe("none");
-		},
-	);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		expect(ds).toBeDefined();
+		expect(ds!.contextWindow).toBe(262_144);
+		expect(ds!.thinkingLevelMap?.off).toBe("none");
+	});
 
-	test(
-		"publish payload from network refresh is passed through unchanged",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
-				fetchImpl: jsonModelsBody([
-					{ id: "unlimited:qwen/qwen3.6-35b", context_length: 256_000, capabilities: ["completion"] },
-					{ id: "unlimited:qwen/qwen4-35b", context_length: 262_144, capabilities: ["completion"] },
-				]) as unknown as typeof fetch,
-			});
+	test("publish payload from network refresh is passed through unchanged", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl: jsonModelsBody([
+				{
+					id: "unlimited:qwen/qwen3.6-35b",
+					context_length: 256_000,
+					capabilities: ["completion"],
+				},
+				{
+					id: "unlimited:qwen/qwen4-35b",
+					context_length: 262_144,
+					capabilities: ["completion"],
+				},
+			]) as unknown as typeof fetch,
+		});
 
-			let publishCalled = false;
-			await provider.refreshModels!(
-				refreshContext({
-					allowNetwork: true,
-					credential: { type: "api_key", key: "sk-test" },
-					publish: async (publication) => {
-						publishCalled = true;
-						publication.update?.();
-						return true;
-					},
-				}),
-			);
+		let publishCalled = false;
+		await provider.refreshModels!(
+			refreshContext({
+				allowNetwork: true,
+				credential: { type: "api_key", key: "sk-test" },
+				publish: async (publication) => {
+					publishCalled = true;
+					publication.update?.();
+					return true;
+				},
+			}),
+		);
 
-			// Overlay must not corrupt what pi persists — publish must succeed.
-			expect(publishCalled).toBe(true);
-			const models = provider.getModels() as Model<"openai-completions">[];
-			const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-			expect(ds).toBeDefined();
-			expect(ds!.contextWindow).toBe(262_144);
-			expect(ds!.thinkingLevelMap?.off).toBe("none");
-		},
-	);
+		// Overlay must not corrupt what pi persists — publish must succeed.
+		expect(publishCalled).toBe(true);
+		const models = provider.getModels() as Model<"openai-completions">[];
+		const ds = models.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		expect(ds).toBeDefined();
+		expect(ds!.contextWindow).toBe(262_144);
+		expect(ds!.thinkingLevelMap?.off).toBe("none");
+	});
 });
 
 // ── Test: idempotency / no regression ───────────────────────────────────────
 
 describe("issue #19 — overlay is idempotent, no behavioral regression", () => {
-	test(
-		"baseline-only provider returns identical data before and after a no-op refresh",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("baseline-only provider returns identical data before and after a no-op refresh", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const before = provider.getModels().map((m) => ({
-				id: m.id,
-				contextWindow: m.contextWindow,
-				maxTokens: m.maxTokens,
-				thinkingLevelMap: m.thinkingLevelMap ? { ...m.thinkingLevelMap } : undefined,
-			}));
+		const before = provider.getModels().map((m) => ({
+			id: m.id,
+			contextWindow: m.contextWindow,
+			maxTokens: m.maxTokens,
+			thinkingLevelMap: m.thinkingLevelMap ? { ...m.thinkingLevelMap } : undefined,
+		}));
 
-			await provider.refreshModels!(refreshContext({ allowNetwork: false }));
+		await provider.refreshModels!(refreshContext({ allowNetwork: false }));
 
-			const after = provider.getModels().map((m) => ({
-				id: m.id,
-				contextWindow: m.contextWindow,
-				maxTokens: m.maxTokens,
-				thinkingLevelMap: m.thinkingLevelMap ? { ...m.thinkingLevelMap } : undefined,
-			}));
+		const after = provider.getModels().map((m) => ({
+			id: m.id,
+			contextWindow: m.contextWindow,
+			maxTokens: m.maxTokens,
+			thinkingLevelMap: m.thinkingLevelMap ? { ...m.thinkingLevelMap } : undefined,
+		}));
 
-			expect(after).toEqual(before);
-		},
-	);
+		expect(after).toEqual(before);
+	});
 
-	test(
-		"calling getModels multiple times returns the same overlaid data",
-		async () => {
-			const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+	test("calling getModels multiple times returns the same overlaid data", async () => {
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 
-			const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
-				name: "Qwen4 35B",
-				contextWindow: 128_000,
-				maxTokens: 4_096,
-			});
+		const staleModel = staleModelEntry("unlimited:qwen/qwen4-35b", {
+			name: "Qwen4 35B",
+			contextWindow: 128_000,
+			maxTokens: 4_096,
+		});
 
-			await provider.refreshModels!(
-				refreshContext({ stored: storedEntry([staleModel]) as never }),
-			);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([staleModel]) as never }));
 
-			const first = provider.getModels();
-			const second = provider.getModels();
-			const third = provider.getModels();
+		const first = provider.getModels();
+		const second = provider.getModels();
+		const third = provider.getModels();
 
-			const ds0 = first.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-			const ds1 = second.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-			const ds2 = third.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		const ds0 = first.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		const ds1 = second.find((m) => m.id === "unlimited:qwen/qwen4-35b");
+		const ds2 = third.find((m) => m.id === "unlimited:qwen/qwen4-35b");
 
-			expect(ds0!.contextWindow).toBe(ds1!.contextWindow);
-			expect(ds1!.contextWindow).toBe(ds2!.contextWindow);
-			expect(ds0!.contextWindow).toBe(262_144);
-			expect(ds0!.thinkingLevelMap?.off).toBe("none");
-		},
-	);
+		expect(ds0!.contextWindow).toBe(ds1!.contextWindow);
+		expect(ds1!.contextWindow).toBe(ds2!.contextWindow);
+		expect(ds0!.contextWindow).toBe(262_144);
+		expect(ds0!.thinkingLevelMap?.off).toBe("none");
+	});
 
 	test("all generated reasoning models retain their thinkingLevelMap after stale overlay", async () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
@@ -424,7 +417,11 @@ describe("issue #19 — overlay is idempotent, no behavioral regression", () => 
 		const gateway = capturingGateway();
 		const stream = provider.stream(
 			glm,
-			normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+			normalizeContext({
+				systemPrompt: "You are a helper",
+				messages: [{ role: "user", content: "hi" }] as never,
+				tools: [],
+			}),
 			{ apiKey: "sk-test", fetch: gateway.fetchImpl },
 		);
 		for await (const _event of stream) {
@@ -450,17 +447,13 @@ describe("issue #19 — read-path agreement", () => {
 			maxTokens: 4_096,
 		});
 
-		await provider.refreshModels!(
-			refreshContext({ stored: storedEntry([staleModel]) as never }),
-		);
+		await provider.refreshModels!(refreshContext({ stored: storedEntry([staleModel]) as never }));
 
 		const chatModels = provider.getModels() as Model<"openai-completions">[];
 		const all = provider.getAllModels?.();
 
 		const chatDs = chatModels.find((m) => m.id === "unlimited:qwen/qwen4-35b");
-		const allDs = all?.find((m) => m.id === "unlimited:qwen/qwen4-35b") as
-			| Model<"openai-completions">
-			| undefined;
+		const allDs = all?.find((m) => m.id === "unlimited:qwen/qwen4-35b") as Model<"openai-completions"> | undefined;
 
 		expect(chatDs).toBeDefined();
 		expect(allDs).toBeDefined();

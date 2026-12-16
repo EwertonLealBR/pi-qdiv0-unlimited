@@ -6,17 +6,37 @@
  * no network, no real registry.
  */
 import { describe, expect, test } from "bun:test";
-import { DECIDER_FALLBACK_MODEL_ID, DECIDER_MODEL_CANDIDATES, DECIDER_MODEL_ID, DECIDER_PROVIDER_PRECEDENCE, classifyComplexity, findDeciderModel, lastUserText, resolveDecider, resolvePhaseModels, shouldClassify } from "../src/decision-router.ts";
+import {
+	DECIDER_FALLBACK_MODEL_ID,
+	DECIDER_MODEL_CANDIDATES,
+	DECIDER_MODEL_ID,
+	DECIDER_PROVIDER_PRECEDENCE,
+	classifyComplexity,
+	findDeciderModel,
+	lastUserText,
+	resolveDecider,
+	resolvePhaseModels,
+	shouldClassify,
+} from "../src/decision-router.ts";
 import { DEFAULT_ROUTER_CONFIG } from "../src/qdiv0-config.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 function fakeModel(id: string, provider: string) {
 	return { id, provider, api: "openai-completions" } as never;
 }
 
 function classifierModel(provider: string) {
-	return { type: "classifier", id: DECIDER_MODEL_ID, provider, api: "typesafe-system-one", input: ["text", "image"] } as never;
+	return {
+		type: "classifier",
+		id: DECIDER_MODEL_ID,
+		provider,
+		api: "typesafe-system-one",
+		input: ["text", "image"],
+	} as never;
 }
 
 describe("decider precedence (nan/qdiv0 coexistence)", () => {
@@ -31,7 +51,13 @@ describe("decider precedence (nan/qdiv0 coexistence)", () => {
 	});
 
 	test("findDeciderModel prefers clef-2 and falls back to clef-flash per provider", () => {
-		const classifier = (id: string, provider: string) => ({ id, provider, api: "typesafe-system-one", type: "classifier", input: ["text", "image"] });
+		const classifier = (id: string, provider: string) => ({
+			id,
+			provider,
+			api: "typesafe-system-one",
+			type: "classifier",
+			input: ["text", "image"],
+		});
 		// Both ids registered -> clef-2 wins (the first candidate).
 		const both = {
 			findOfType: (_t: string, provider: string, id: string) =>
@@ -51,7 +77,10 @@ describe("decider precedence (nan/qdiv0 coexistence)", () => {
 	});
 
 	test("an explicit config pin overrides the precedence", () => {
-		const config = { ...DEFAULT_ROUTER_CONFIG, deciderProvider: "qdiv0" as const };
+		const config = {
+			...DEFAULT_ROUTER_CONFIG,
+			deciderProvider: "qdiv0" as const,
+		};
 		const order = config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"];
 		expect(order).toEqual(["qdiv0"]);
 	});
@@ -93,7 +122,8 @@ describe("shouldClassify (policy)", () => {
 
 describe("classifyComplexity", () => {
 	const model = classifierModel("qdiv0");
-	const classify = (result: unknown, throws = false) =>
+	const classify =
+		(result: unknown, throws = false) =>
 		async (_m: unknown, _c: unknown, options?: { signal?: AbortSignal }) => {
 			if (options?.signal?.aborted) throw new Error("aborted");
 			if (throws) throw new Error("boom");
@@ -102,7 +132,16 @@ describe("classifyComplexity", () => {
 
 	test("a complex answer above 0.5 routes to complex", async () => {
 		const phase = await classifyComplexity(
-			classify({ stopReason: "stop", answers: { complexity: { type: "choice", choice: "complex", probabilities: { complex: 0.8, standard: 0.2 } } } }) as never,
+			classify({
+				stopReason: "stop",
+				answers: {
+					complexity: {
+						type: "choice",
+						choice: "complex",
+						probabilities: { complex: 0.8, standard: 0.2 },
+					},
+				},
+			}) as never,
 			model,
 			"refactor the auth layer",
 			1000,
@@ -112,7 +151,16 @@ describe("classifyComplexity", () => {
 
 	test("a standard answer below 0.5 routes to standard", async () => {
 		const phase = await classifyComplexity(
-			classify({ stopReason: "stop", answers: { complexity: { type: "choice", choice: "standard", probabilities: { complex: 0.3, standard: 0.7 } } } }) as never,
+			classify({
+				stopReason: "stop",
+				answers: {
+					complexity: {
+						type: "choice",
+						choice: "standard",
+						probabilities: { complex: 0.3, standard: 0.7 },
+					},
+				},
+			}) as never,
 			model,
 			"fix this typo",
 			1000,
@@ -122,8 +170,20 @@ describe("classifyComplexity", () => {
 
 	test("an error stopReason, a malformed answer, or a throw all return undefined (silent fallback)", async () => {
 		expect(await classifyComplexity(classify({ stopReason: "error" }) as never, model, "x", 1000)).toBeUndefined();
-		expect(await classifyComplexity(classify({ stopReason: "stop", answers: {} }) as never, model, "x", 1000)).toBeUndefined();
-		expect(await classifyComplexity(classify({ stopReason: "stop", answers: { complexity: { type: "noul" } } }) as never, model, "x", 1000)).toBeUndefined();
+		expect(
+			await classifyComplexity(classify({ stopReason: "stop", answers: {} }) as never, model, "x", 1000),
+		).toBeUndefined();
+		expect(
+			await classifyComplexity(
+				classify({
+					stopReason: "stop",
+					answers: { complexity: { type: "noul" } },
+				}) as never,
+				model,
+				"x",
+				1000,
+			),
+		).toBeUndefined();
 		expect(await classifyComplexity(classify(null, true) as never, model, "x", 1000)).toBeUndefined();
 	});
 
@@ -134,7 +194,16 @@ describe("classifyComplexity", () => {
 			// A real classify is async work: yield first, so the 0ms timeout fires.
 			await new Promise((r) => setTimeout(r, 5));
 			if (options?.signal?.aborted) throw new Error("aborted");
-			return { stopReason: "stop", answers: { complexity: { type: "choice", choice: "complex", probabilities: { complex: 1 } } } };
+			return {
+				stopReason: "stop",
+				answers: {
+					complexity: {
+						type: "choice",
+						choice: "complex",
+						probabilities: { complex: 1 },
+					},
+				},
+			};
 		};
 		const phase = await classifyComplexity(honoring as never, model, "x", 0);
 		expect(phase).toBeUndefined();
@@ -149,14 +218,20 @@ describe("resolvePhaseModels", () => {
 			["qdiv0\0subscription:openai/gpt-6-luna", fakeModel("subscription:openai/gpt-6-luna", "qdiv0")],
 		]);
 		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
-		const config = { ...DEFAULT_ROUTER_CONFIG, complexModel: "glm-5.3-flash", standardModel: "gpt-6-luna" };
+		const config = {
+			...DEFAULT_ROUTER_CONFIG,
+			complexModel: "glm-5.3-flash",
+			standardModel: "gpt-6-luna",
+		};
 		const phases = resolvePhaseModels(config, find);
 		expect(phases.complex.id).toBe("unlimited:z.ai/glm-5.3-flash");
 		expect(phases.standard.id).toBe("subscription:openai/gpt-6-luna");
 	});
 
 	test("a target outside every catalog throws loudly, not silently", () => {
-		expect(() => resolvePhaseModels({ ...DEFAULT_ROUTER_CONFIG, complexModel: "ghost" }, () => undefined)).toThrow(/not in any catalog/);
+		expect(() => resolvePhaseModels({ ...DEFAULT_ROUTER_CONFIG, complexModel: "ghost" }, () => undefined)).toThrow(
+			/not in any catalog/,
+		);
 	});
 });
 
@@ -165,7 +240,13 @@ describe("lastUserText", () => {
 		const messages = [
 			{ role: "user", content: "first" },
 			{ role: "assistant", content: "reply" },
-			{ role: "user", content: [{ type: "text", text: "second " }, { type: "text", text: "prompt" }] },
+			{
+				role: "user",
+				content: [
+					{ type: "text", text: "second " },
+					{ type: "text", text: "prompt" },
+				],
+			},
 		];
 		expect(lastUserText(messages as never)).toBe("second \nprompt");
 	});
@@ -184,7 +265,13 @@ describe("lastUserText", () => {
 // API.
 
 function classifierOf(provider: string) {
-	return { type: "classifier", id: DECIDER_MODEL_ID, provider, api: "typesafe-system-one", input: ["text", "image"] } as never;
+	return {
+		type: "classifier",
+		id: DECIDER_MODEL_ID,
+		provider,
+		api: "typesafe-system-one",
+		input: ["text", "image"],
+	} as never;
 }
 
 describe("resolveDecider registry contract", () => {
@@ -194,7 +281,9 @@ describe("resolveDecider registry contract", () => {
 		const registry = {
 			findOfType: (_t: string, provider: string, id: string) =>
 				provider === "qdiv0" && id === DECIDER_MODEL_ID ? classifierOf("qdiv0") : undefined,
-			getProviderAuthStatus: (provider: string) => ({ configured: provider === "qdiv0" }),
+			getProviderAuthStatus: (provider: string) => ({
+				configured: provider === "qdiv0",
+			}),
 		};
 		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
 		expect(decider?.provider).toBe("qdiv0");
@@ -206,7 +295,9 @@ describe("resolveDecider registry contract", () => {
 		const registry = {
 			findOfType: (_t: string, provider: string, id: string) =>
 				id === DECIDER_MODEL_ID ? classifierOf(provider) : undefined,
-			getProviderAuthStatus: (provider: string) => ({ configured: provider === "qdiv0" }),
+			getProviderAuthStatus: (provider: string) => ({
+				configured: provider === "qdiv0",
+			}),
 		};
 		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
 		expect(decider?.provider).toBe("qdiv0");
@@ -233,7 +324,10 @@ describe("resolveDecider registry contract", () => {
 			findOfType: (_t: string, provider: string) => (provider === "nan" ? classifierOf("nan") : undefined),
 			getProviderAuthStatus: () => ({ configured: true }),
 		};
-		const pinned = { ...DEFAULT_ROUTER_CONFIG, deciderProvider: "qdiv0" as const };
+		const pinned = {
+			...DEFAULT_ROUTER_CONFIG,
+			deciderProvider: "qdiv0" as const,
+		};
 		expect(resolveDecider(registry as never, pinned, ["nan", "qdiv0"])).toBeUndefined();
 		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
 		expect(decider?.provider).toBe("nan"); // precedence keeps nan serving it
@@ -253,10 +347,24 @@ describe("classifyComplexity receiver contract", () => {
 			runtime: { marker: true },
 			classify: function (this: { runtime?: unknown }, _m: unknown, _c: unknown, _o?: unknown) {
 				calls.push({ thisDefined: this?.runtime !== undefined });
-				return { stopReason: "stop", answers: { complexity: { type: "choice", choice: "standard", probabilities: { complex: 0.1, standard: 0.9 } } } };
+				return {
+					stopReason: "stop",
+					answers: {
+						complexity: {
+							type: "choice",
+							choice: "standard",
+							probabilities: { complex: 0.1, standard: 0.9 },
+						},
+					},
+				};
 			},
 		};
-		const phase = await classifyComplexity(registry.classify.bind(registry) as never, classifierModel("qdiv0"), "fix a typo", 1000);
+		const phase = await classifyComplexity(
+			registry.classify.bind(registry) as never,
+			classifierModel("qdiv0"),
+			"fix a typo",
+			1000,
+		);
 		expect(phase).toBe("standard");
 		expect(calls[0]?.thisDefined).toBe(true);
 	});
@@ -303,9 +411,7 @@ describe("credit-free routing defaults", () => {
 	});
 
 	test("the ladder never leaves the unlimited tier, even with only one model left", () => {
-		const catalog = new Map([
-			["qdiv0\0unlimited:qwen/qwen-3.8-27b", unlimited("unlimited:qwen/qwen-3.8-27b")],
-		]);
+		const catalog = new Map([["qdiv0\0unlimited:qwen/qwen-3.8-27b", unlimited("unlimited:qwen/qwen-3.8-27b")]]);
 		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
 		const phases = resolvePhaseModels(DEFAULT_ROUTER_CONFIG as never, find as never);
 		expect(phases.complex.id).toBe("unlimited:qwen/qwen-3.8-27b");
@@ -318,17 +424,21 @@ describe("credit-free routing defaults", () => {
 			["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")],
 		]);
 		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
-		const config = { ...DEFAULT_ROUTER_CONFIG, standardModel: "subscription:openai/gpt-6-luna" };
+		const config = {
+			...DEFAULT_ROUTER_CONFIG,
+			standardModel: "subscription:openai/gpt-6-luna",
+		};
 		const phases = resolvePhaseModels(config as never, find as never);
 		expect(phases.standard.id).toBe("subscription:openai/gpt-6-luna");
 	});
 
 	test("an explicit target that the key cannot use throws loudly — a silent downgrade would hide a config mistake", () => {
-		const catalog = new Map([
-			["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")],
-		]);
+		const catalog = new Map([["qdiv0\0unlimited:z.ai/glm-5.3-flash", unlimited("unlimited:z.ai/glm-5.3-flash")]]);
 		const find = (provider: string, id: string) => catalog.get(`${provider}\0${id}`);
-		const config = { ...DEFAULT_ROUTER_CONFIG, standardModel: "subscription:openai/gpt-6-luna" };
+		const config = {
+			...DEFAULT_ROUTER_CONFIG,
+			standardModel: "subscription:openai/gpt-6-luna",
+		};
 		expect(() => resolvePhaseModels(config as never, find as never)).toThrow(/not in any catalog/);
 	});
 });

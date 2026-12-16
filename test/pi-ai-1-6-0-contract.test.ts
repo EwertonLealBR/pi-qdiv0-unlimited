@@ -39,7 +39,10 @@ import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 function modelFor(id: string): Model<"openai-completions"> {
 	const entry = QDIV0_GENERATED_MODELS.find((e) => e.id === id);
@@ -98,7 +101,10 @@ async function runTurn(
 		messages: [{ role: "user", content: [{ type: "text", text: "hi" }] }] as never,
 		tools: (options.tools ?? []) as never,
 	});
-	const stream = provider.stream(model, context, { apiKey: "sk-test", fetch: gateway.fetchImpl });
+	const stream = provider.stream(model, context, {
+		apiKey: "sk-test",
+		fetch: gateway.fetchImpl,
+	});
 	for await (const _event of stream) {
 		// consume to completion
 	}
@@ -135,8 +141,13 @@ describe("pi-ai 1.6.0 contract — QDivZero keeps the system role (#10741 defaul
 
 	test("a system prompt reaches QDivZero as messages[0].role === 'system'", async () => {
 		const gateway = capturingGateway();
-		await runTurn(modelFor("unlimited:qwen/qwen3.6-35b"), gateway, { systemPrompt: "You are a QDivZero helper" });
-		const messages = gateway.lastBody().messages as Array<{ role: string; content: unknown }>;
+		await runTurn(modelFor("unlimited:qwen/qwen3.6-35b"), gateway, {
+			systemPrompt: "You are a QDivZero helper",
+		});
+		const messages = gateway.lastBody().messages as Array<{
+			role: string;
+			content: unknown;
+		}>;
 		expect(messages[0]?.role).toBe("system");
 		expect(messages[0]?.content).toContain("You are a QDivZero helper");
 		expect(messages.some((message) => message.role === "developer")).toBe(false);
@@ -193,7 +204,13 @@ describe("pi-ai 1.6.0 contract — QDivZero never takes the strict-schema path (
 });
 
 describe("pi-ai 1.6.0 contract — QDivZero's mid-stream drop texts are retryable (#12064, #12128)", () => {
-	const newlyRetryable = ["Connection closed.", "read ECONNRESET", "write EPIPE", "connect ETIMEDOUT 1.2.3.4:443", "connection reset by peer"];
+	const newlyRetryable = [
+		"Connection closed.",
+		"read ECONNRESET",
+		"write EPIPE",
+		"connect ETIMEDOUT 1.2.3.4:443",
+		"connection reset by peer",
+	];
 
 	for (const message of newlyRetryable) {
 		test(`"${message}" is retryable`, () => {

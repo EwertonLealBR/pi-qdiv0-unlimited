@@ -158,7 +158,11 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
 			}
 			if (routing.complex !== undefined || routing.standard !== undefined) resolved.routing = routing;
 		}
-		if (typeof router.classifyTimeoutMs === "number" && Number.isFinite(router.classifyTimeoutMs) && router.classifyTimeoutMs > 0) {
+		if (
+			typeof router.classifyTimeoutMs === "number" &&
+			Number.isFinite(router.classifyTimeoutMs) &&
+			router.classifyTimeoutMs > 0
+		) {
 			resolved.classifyTimeoutMs = router.classifyTimeoutMs;
 		}
 		if (Object.keys(resolved).length > 0) config.router = resolved;
@@ -204,11 +208,17 @@ export function configSearchPaths(workspaceRoot: string, agentDir: string | unde
  * undefined (defaults). Unparsable JSON → undefined plus a warning (the
  * router never blocks startup over its own config).
  */
-export function loadQdiv0Config(workspaceRoot: string, agentDir?: string): { config: Qdiv0Config | undefined; path?: string; warning?: string } {
+export function loadQdiv0Config(
+	workspaceRoot: string,
+	agentDir?: string,
+): { config: Qdiv0Config | undefined; path?: string; warning?: string } {
 	for (const candidate of configSearchPaths(workspaceRoot, agentDir)) {
 		if (!existsSync(candidate)) continue;
 		try {
-			return { config: parseQdiv0Config(readFileSync(candidate, "utf8")), path: candidate };
+			return {
+				config: parseQdiv0Config(readFileSync(candidate, "utf8")),
+				path: candidate,
+			};
 		} catch (error) {
 			return {
 				config: undefined,

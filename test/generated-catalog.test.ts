@@ -46,7 +46,9 @@ describe("manual overrides in the generated catalog", () => {
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 		]);
-		expect(ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:") || id === "public:clef-2")).toBe(true);
+		expect(
+			ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:") || id === "public:clef-2"),
+		).toBe(true);
 		// The decider is the one classifier entry: it never appears in /model,
 		// the decision router resolves it from the provider catalog instead.
 		expect(byId.get("subscription:cloudflare/clef-flash")?.type).toBe("classifier");
@@ -55,11 +57,36 @@ describe("manual overrides in the generated catalog", () => {
 	});
 
 	const MODELS = [
-		{ id: "unlimited:qwen/qwen-3.8-27b", name: "Qwen 3.8 27B", contextWindow: 262_144, reasoning: true },
-		{ id: "unlimited:qwen/qwen3.6-35b", name: "Qwen3.6 35B", contextWindow: 256_000, reasoning: true },
-		{ id: "unlimited:qwen/qwen4-35b", name: "Qwen4 35B-A3B", contextWindow: 262_144, reasoning: true },
-		{ id: "unlimited:fusion", name: "Fusion", contextWindow: 262_144, reasoning: false },
-		{ id: "unlimited:z.ai/glm-5.3-flash", name: "GLM 5.3 Flash", contextWindow: 1_000_000, reasoning: true },
+		{
+			id: "unlimited:qwen/qwen-3.8-27b",
+			name: "Qwen 3.8 27B",
+			contextWindow: 262_144,
+			reasoning: true,
+		},
+		{
+			id: "unlimited:qwen/qwen3.6-35b",
+			name: "Qwen3.6 35B",
+			contextWindow: 256_000,
+			reasoning: true,
+		},
+		{
+			id: "unlimited:qwen/qwen4-35b",
+			name: "Qwen4 35B-A3B",
+			contextWindow: 262_144,
+			reasoning: true,
+		},
+		{
+			id: "unlimited:fusion",
+			name: "Fusion",
+			contextWindow: 262_144,
+			reasoning: false,
+		},
+		{
+			id: "unlimited:z.ai/glm-5.3-flash",
+			name: "GLM 5.3 Flash",
+			contextWindow: 1_000_000,
+			reasoning: true,
+		},
 	] as const;
 	for (const expected of MODELS) {
 		test(`${expected.id} ships its measured capabilities with provenance (2026-12-09)`, () => {
@@ -70,7 +97,12 @@ describe("manual overrides in the generated catalog", () => {
 			expect(entry!.maxTokens).toBe(262_144);
 			expect(entry!.input).toEqual(["text", "image"]);
 			expect(entry!.reasoning).toBe(expected.reasoning);
-			expect(entry!.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+			expect(entry!.cost).toEqual({
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+			});
 			expect(entry!.compat?.supportsFinishReason).toBe(true);
 			expect(entry!.compat?.supportsUsageInStreaming).toBe(true);
 			expect(entry!.compat?.maxTokensField).toBe("max_tokens");
@@ -92,7 +124,11 @@ describe("manual overrides in the generated catalog", () => {
 		for (const id of ["unlimited:qwen/qwen-3.8-27b", "unlimited:qwen/qwen3.6-35b", "unlimited:qwen/qwen4-35b"]) {
 			const entry = byId.get(id);
 			expect(entry!.reasoningEffortValues).toEqual(["none", "low", "medium", "high", "xhigh"]);
-			expect(entry!.thinkingLevelMap).toEqual({ off: "none", minimal: null, xhigh: "xhigh" });
+			expect(entry!.thinkingLevelMap).toEqual({
+				off: "none",
+				minimal: null,
+				xhigh: "xhigh",
+			});
 		}
 	});
 
@@ -101,7 +137,11 @@ describe("manual overrides in the generated catalog", () => {
 		// only unlimited model that accepts minimal and max.
 		const entry = byId.get("unlimited:z.ai/glm-5.3-flash");
 		expect(entry!.reasoningEffortValues).toEqual(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
-		expect(entry!.thinkingLevelMap).toEqual({ off: "none", xhigh: "xhigh", max: "max" });
+		expect(entry!.thinkingLevelMap).toEqual({
+			off: "none",
+			xhigh: "xhigh",
+			max: "max",
+		});
 	});
 
 	test("fusion declares no effort ladder and no thinkingLevelMap", () => {
@@ -119,7 +159,10 @@ describe("manual overrides in the generated catalog", () => {
 			expect(entry!.maxTokens, `${modelId}.maxTokens`).toBe(manual.maxTokens!);
 			expect(entry!.input, `${modelId}.input`).toEqual(manual.input!);
 			expect(entry!.reasoning, `${modelId}.reasoning`).toBe(manual.reasoning!);
-			expect(entry!.notes?.some((value) => value.includes(manual.note)), `${modelId} note`).toBe(true);
+			expect(
+				entry!.notes?.some((value) => value.includes(manual.note)),
+				`${modelId} note`,
+			).toBe(true);
 		}
 	});
 
@@ -146,7 +189,10 @@ describe("manual overrides in the generated catalog", () => {
 					expect((entry as unknown as Record<string, unknown>)[field], `${modelId}.${field}`).toEqual(value);
 				}
 			}
-			expect(entry!.notes?.some((value) => value === note), `${modelId} note`).toBe(true);
+			expect(
+				entry!.notes?.some((value) => value === note),
+				`${modelId} note`,
+			).toBe(true);
 		}
 	});
 
@@ -156,9 +202,7 @@ describe("manual overrides in the generated catalog", () => {
 			expect(entry.compat?.supportsFinishReason, entry.id).toBe(true);
 		}
 		expect(
-			GENERATED_CATALOG_META.notes.some(
-				(note) => note.includes("supportsFinishReason") && note.includes("true"),
-			),
+			GENERATED_CATALOG_META.notes.some((note) => note.includes("supportsFinishReason") && note.includes("true")),
 		).toBe(true);
 	});
 

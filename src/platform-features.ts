@@ -81,7 +81,10 @@ export function resolvePlatformToolConfig(env: Record<string, string | undefined
 	}
 	const vectorDb = env.QDIV0_VECTOR_DB?.trim();
 	if (vectorDb) {
-		const tool: PlatformTool = { type: "flexible_vector_database_search", vector_database: vectorDb };
+		const tool: PlatformTool = {
+			type: "flexible_vector_database_search",
+			vector_database: vectorDb,
+		};
 		const topK = parsePositiveInt(env.QDIV0_VECTOR_TOP_K);
 		if (topK !== undefined) tool.top_k = topK;
 		if (isTruthy(env.QDIV0_VECTOR_ALLOW_WRITE)) tool.allow_write = true;
@@ -97,7 +100,9 @@ export function resolvePlatformToolConfig(env: Record<string, string | undefined
  * means "off" (no headers are sent). An unrecognised value is ignored — the
  * gateway only documents `mask` and `redacted`.
  */
-export function resolveParanoidHeaders(env: Record<string, string | undefined> = process.env): Record<string, string> | undefined {
+export function resolveParanoidHeaders(
+	env: Record<string, string | undefined> = process.env,
+): Record<string, string> | undefined {
 	const mode = env.QDIV0_PARANOID?.trim().toLowerCase();
 	if (mode !== "mask" && mode !== "redacted") return undefined;
 	return { "x-paranoid": "true", "x-paranoid-mode": mode };
@@ -125,7 +130,10 @@ export function appendPlatformTools(payload: unknown, config: PlatformToolConfig
 			),
 	);
 	if (missing.length === 0) return payload;
-	return { ...(payload as Record<string, unknown>), tools: [...existing, ...missing] };
+	return {
+		...(payload as Record<string, unknown>),
+		tools: [...existing, ...missing],
+	};
 }
 
 /**
@@ -137,7 +145,10 @@ export function appendPlatformTools(payload: unknown, config: PlatformToolConfig
  * never leaks into a request the user did not ask for). Returns the payload
  * unchanged when nothing is staged.
  */
-export function appendStagedAttachments(payload: unknown): { payload: unknown; filenames: string[] } {
+export function appendStagedAttachments(payload: unknown): {
+	payload: unknown;
+	filenames: string[];
+} {
 	if (stagedAttachmentCount() === 0 || !isObject(payload)) return { payload, filenames: [] };
 	const messages = (payload as Record<string, unknown>).messages;
 	if (!Array.isArray(messages)) return { payload, filenames: [] };
@@ -161,10 +172,27 @@ export function appendStagedAttachments(payload: unknown): { payload: unknown; f
 		filename: attachment.filename,
 		file_data: `data:application/octet-stream;base64,${attachment.fileData}`,
 	}));
-	const textLead = baseContent.length > 0 ? baseContent : [{ type: "text", text: "Read the attached document(s) and answer about them." }];
+	const textLead =
+		baseContent.length > 0
+			? baseContent
+			: [
+					{
+						type: "text",
+						text: "Read the attached document(s) and answer about them.",
+					},
+				];
 	const nextMessages = [...messages];
-	nextMessages[lastUserIndex] = { ...message, content: [...textLead, ...fileParts] };
-	return { payload: { ...(payload as Record<string, unknown>), messages: nextMessages }, filenames: attachments.map((a) => a.filename) };
+	nextMessages[lastUserIndex] = {
+		...message,
+		content: [...textLead, ...fileParts],
+	};
+	return {
+		payload: {
+			...(payload as Record<string, unknown>),
+			messages: nextMessages,
+		},
+		filenames: attachments.map((a) => a.filename),
+	};
 }
 
 /**
@@ -180,7 +208,9 @@ export function withQdiv0PlatformFeatures(api: ProviderStreams): ProviderStreams
 	const withFeatures = <TOptions extends object | undefined>(options: TOptions): TOptions => {
 		const paranoidHeaders = resolveParanoidHeaders();
 		const platformConfig = resolvePlatformToolConfig();
-		const merged: Record<string, unknown> = { ...((options ?? {}) as Record<string, unknown>) };
+		const merged: Record<string, unknown> = {
+			...((options ?? {}) as Record<string, unknown>),
+		};
 
 		if (paranoidHeaders) {
 			const existing = isObject(merged.headers) ? (merged.headers as Record<string, string>) : {};
@@ -195,7 +225,10 @@ export function withQdiv0PlatformFeatures(api: ProviderStreams): ProviderStreams
 				// first (strict schema), THEN the staged file parts and the
 				// gateway-extension tools are appended — both are gateway
 				// extensions the strict schema would strip.
-				const sanitized = typeof userOnPayload === "function" ? await (userOnPayload as (p: unknown, m: unknown) => unknown)(payload, model) : undefined;
+				const sanitized =
+					typeof userOnPayload === "function"
+						? await (userOnPayload as (p: unknown, m: unknown) => unknown)(payload, model)
+						: undefined;
 				const staged = appendStagedAttachments(sanitized ?? payload);
 				return appendPlatformTools(staged.payload, platformConfig);
 			};

@@ -1,2 +1,10 @@
 [test]
 preload = ["./test/network-guard.ts", "./test/agent-dir-isolation.ts"]
+
+[fmt]
+# The repo's house style (measured against the committed sources): hard tabs,
+# double quotes, trailing commas — bun fmt's defaults except tabs. Print width
+# 120: the committed sources carry long lines by design (URLs, measured notes,
+# comparison tables); 80 rewrote half the tree.
+useTabs = true
+printWidth = 120

@@ -7,7 +7,10 @@ import {
 	type LiveModelCapabilities,
 } from "../src/fetch-models.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 /** Minimal fetch stub returning a fixed JSON body with the given status. */
 function jsonFetch(body: unknown, status = 200): typeof fetch {
@@ -53,7 +56,10 @@ describe("mergeLiveWithGenerated — capabilities-derived non-chat ids", () => {
 		{ id: "public:qwen/qwen3-embedding-8b", mode: "embedding" },
 		{ id: "subscription:qwen/qwen3-embedding-8b", mode: "embedding" },
 		{ id: "public:whisper-large-v3", mode: "audio_transcription" },
-		{ id: "subscription:openai/whisper-large-v3-turbo", mode: "audio_transcription" },
+		{
+			id: "subscription:openai/whisper-large-v3-turbo",
+			mode: "audio_transcription",
+		},
 		{ id: "public:clef-flash", mode: "decision" },
 		{ id: "subscription:cloudflare/clef-flash", mode: "decision" },
 	];
@@ -92,14 +98,23 @@ describe("resolveCatalog — non-chat ids", () => {
 	test("non-chat ids excluded from models; nonChatIds set populated", async () => {
 		const liveResponse = {
 			data: [
-				{ id: "unlimited:fusion", context_length: 262_144, capabilities: ["completion", "tools"] },
-				{ id: "public:whisper-large-v3", capabilities: ["audio_transcription"] },
+				{
+					id: "unlimited:fusion",
+					context_length: 262_144,
+					capabilities: ["completion", "tools"],
+				},
+				{
+					id: "public:whisper-large-v3",
+					capabilities: ["audio_transcription"],
+				},
 				{ id: "public:qwen/qwen3-embedding-8b", capabilities: ["embedding"] },
 				{ id: "public:clef-flash", capabilities: ["decision", "vision"] },
 				{ id: "brand-new-model", capabilities: ["completion"] },
 			],
 		};
-		const catalog = await resolveCatalog(SOURCE, { fetchImpl: jsonFetch(liveResponse) });
+		const catalog = await resolveCatalog(SOURCE, {
+			fetchImpl: jsonFetch(liveResponse),
+		});
 
 		// models must NOT contain non-chat ids.
 		const modelIds = catalog.models.map((m) => m.id);

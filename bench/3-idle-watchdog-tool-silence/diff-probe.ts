@@ -71,7 +71,7 @@ function makeProbe(mod: WatchdogModule): Probe {
 		step(ticks, event, payload) {
 			for (let i = 0; i < ticks; i++) {
 				t += STEP_MS;
-				for (let index = 0; index < timers.length; ) {
+				for (let index = 0; index < timers.length;) {
 					const timer = timers[index]!;
 					if (timer.fireAt <= t) {
 						timers.splice(index, 1);
@@ -82,7 +82,12 @@ function makeProbe(mod: WatchdogModule): Probe {
 			if (event !== undefined) dog.events.record(event, payload);
 		},
 		report() {
-			return { fired: dog.control.firedLevels(), aborts: [...aborts], kicks: kicks.length, rows: rows.length };
+			return {
+				fired: dog.control.firedLevels(),
+				aborts: [...aborts],
+				kicks: kicks.length,
+				rows: rows.length,
+			};
 		},
 	};
 }
@@ -91,8 +96,17 @@ const root = process.argv[2];
 if (root === undefined) throw new Error("usage: bun diff-probe.ts <tree-root>");
 const mod = (await import(pathToFileURL(join(root, "src/idle-watchdog.ts")).href)) as WatchdogModule;
 
-const TOOL_START = { toolCallId: "call-1", toolName: "bash", args: { command: "sleep 110" } };
-const TOOL_END = { toolCallId: "call-1", toolName: "bash", result: {}, isError: false };
+const TOOL_START = {
+	toolCallId: "call-1",
+	toolName: "bash",
+	args: { command: "sleep 110" },
+};
+const TOOL_END = {
+	toolCallId: "call-1",
+	toolName: "bash",
+	result: {},
+	isError: false,
+};
 
 /** Each scenario is one measured shape; `settled`/`quiet` are the no-delta controls. */
 const scenarios: Record<string, (step: Probe["step"]) => void> = {

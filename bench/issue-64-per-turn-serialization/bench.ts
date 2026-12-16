@@ -65,7 +65,10 @@ function buildPayload(targetChars: number) {
 		stream_options: { include_usage: true },
 		max_tokens: 65536,
 		messages: [
-			{ role: "system", content: "You are a helpful assistant.".padEnd(12000, "s") },
+			{
+				role: "system",
+				content: "You are a helpful assistant.".padEnd(12000, "s"),
+			},
 			...messages,
 		],
 	};
@@ -105,7 +108,9 @@ function baseStream(_model: unknown, _context: unknown, options: unknown) {
 	const run = (async () => {
 		await (opts.onPayload as ((p: unknown, m: unknown) => unknown) | undefined)?.(
 			(opts as { __payload?: unknown }).__payload ?? currentPayload,
-			{ id: "mimo-v2.6-flash" },
+			{
+				id: "mimo-v2.6-flash",
+			},
 		);
 		await (opts.onResponse as ((r: unknown, m: unknown) => unknown) | undefined)?.(
 			{ status: 200, headers: { "cf-ray": "bench-ray" } },
@@ -113,10 +118,9 @@ function baseStream(_model: unknown, _context: unknown, options: unknown) {
 		);
 		sample();
 		for (const [index, chunk] of chunks.entries()) {
-			await (opts.onProviderStreamEvent as ((c: unknown, m: unknown) => unknown) | undefined)?.(
-				chunk,
-				{ id: "mimo-v2.6-flash" },
-			);
+			await (opts.onProviderStreamEvent as ((c: unknown, m: unknown) => unknown) | undefined)?.(chunk, {
+				id: "mimo-v2.6-flash",
+			});
 			if (index % 500 === 0) sample();
 		}
 		return message;
@@ -136,10 +140,10 @@ const baseApi = {
 } as never;
 
 const chain = withHttpAttemptCapture(
-	withCacheAnomalyCapture(
-		withContextOverflowClassification(withQdiv0PlatformFeatures(baseApi)),
-		{ sink: { record: () => undefined }, now: () => new Date(0) },
-	),
+	withCacheAnomalyCapture(withContextOverflowClassification(withQdiv0PlatformFeatures(baseApi)), {
+		sink: { record: () => undefined },
+		now: () => new Date(0),
+	}),
 	{
 		sink: { record: () => undefined },
 		now: () => new Date(0),
@@ -147,12 +151,19 @@ const chain = withHttpAttemptCapture(
 	},
 ) as unknown as ApiLike;
 
-const model = { id: "mimo-v2.6-flash", contextWindow: 1_048_576, maxTokens: 65536, compat: {} };
+const model = {
+	id: "mimo-v2.6-flash",
+	contextWindow: 1_048_576,
+	maxTokens: 65536,
+	compat: {},
+};
 
 async function turn(payload: unknown) {
 	currentPayload = payload;
 	const context = { messages: (payload as { messages: unknown[] }).messages };
-	const stream = chain.stream(model, context, { fetch: async () => new Response(null, { status: 200 }) });
+	const stream = chain.stream(model, context, {
+		fetch: async () => new Response(null, { status: 200 }),
+	});
 	for await (const _event of stream) {
 		// consume
 	}
@@ -188,7 +199,6 @@ async function bench(label: string, targetChars: number) {
 	console.log(
 		`${label}: tokens≈${tokens} payload_json_chars=${json.length} ms/turn mean=${mean.toFixed(2)} median=${median.toFixed(2)} min=${times[0]!.toFixed(2)} max=${times.at(-1)!.toFixed(2)} cold_turn_rss_growth≈${(coldPeak / 1_048_576).toFixed(2)}MB`,
 	);
-
 }
 
 await bench("562k-token turn", 1_950_000);

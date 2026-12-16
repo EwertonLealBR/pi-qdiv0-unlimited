@@ -28,7 +28,10 @@ import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 function modelFor(id: string): Model<"openai-completions"> {
 	const entry = QDIV0_GENERATED_MODELS.find((e) => e.id === id);
@@ -109,10 +112,18 @@ describe("pi-ai 1.7.0 contract — onResponse reports every attempt", () => {
 		const fetchImpl = (async () => {
 			attempt += 1;
 			if (attempt === 1) {
-				return new Response(JSON.stringify({ error: { message: "rate limited", type: "rate_limit" } }), {
-					status: 429,
-					headers: { "content-type": "application/json", "retry-after-ms": "0" },
-				});
+				return new Response(
+					JSON.stringify({
+						error: { message: "rate limited", type: "rate_limit" },
+					}),
+					{
+						status: 429,
+						headers: {
+							"content-type": "application/json",
+							"retry-after-ms": "0",
+						},
+					},
+				);
 			}
 			return streamResponse(sseBody([{ role: "assistant", content: "ok" }]));
 		}) as unknown as typeof fetch;
@@ -132,10 +143,15 @@ describe("pi-ai 1.7.0 contract — onResponse reports every attempt", () => {
 	test("a terminal failure is reported once and leaves no response id", async () => {
 		const statuses: number[] = [];
 		const fetchImpl = (async () =>
-			new Response(JSON.stringify({ error: { message: "nope", type: "invalid_request_error" } }), {
-				status: 400,
-				headers: { "content-type": "application/json" },
-			})) as unknown as typeof fetch;
+			new Response(
+				JSON.stringify({
+					error: { message: "nope", type: "invalid_request_error" },
+				}),
+				{
+					status: 400,
+					headers: { "content-type": "application/json" },
+				},
+			)) as unknown as typeof fetch;
 
 		const result = await runTurn(modelFor("unlimited:qwen/qwen3.6-35b"), {
 			fetch: fetchImpl,
@@ -169,10 +185,20 @@ describe("pi-ai 1.7.0 contract — legacy thinking signatures still replay", () 
 					provider: model.provider,
 					model: model.id,
 					content: [
-						{ type: "thinking", thinking: "let me think", thinkingSignature: "reasoning_content" },
+						{
+							type: "thinking",
+							thinking: "let me think",
+							thinkingSignature: "reasoning_content",
+						},
 						{ type: "text", text: "answer" },
 					],
-					usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2 },
+					usage: {
+						input: 1,
+						output: 1,
+						cacheRead: 0,
+						cacheWrite: 0,
+						totalTokens: 2,
+					},
 					stopReason: "stop",
 					timestamp: 0,
 				},
@@ -189,13 +215,12 @@ describe("pi-ai 1.7.0 contract — legacy thinking signatures still replay", () 
 	test("QDivZero's own streamed reasoning keeps a plain field signature", async () => {
 		const fetchImpl = (async () =>
 			streamResponse(
-				sseBody([
-					{ role: "assistant", reasoning_content: "thinking..." },
-					{ content: "done" },
-				]),
+				sseBody([{ role: "assistant", reasoning_content: "thinking..." }, { content: "done" }]),
 			)) as unknown as typeof fetch;
 
-		const result = await runTurn(modelFor("unlimited:qwen/qwen3.6-35b"), { fetch: fetchImpl });
+		const result = await runTurn(modelFor("unlimited:qwen/qwen3.6-35b"), {
+			fetch: fetchImpl,
+		});
 		const thinking = result.content.find((block) => block.type === "thinking");
 		expect(thinking).toBeDefined();
 		// 1.7.0 encodes replay metadata, but the field kind stays the bare name,
@@ -302,10 +327,12 @@ describe("pi-ai 1.7.0 contract — the maxTokens budget is an entry-point fact",
 		// maxTokens = clampMaxTokensToContext(model, context, model.maxTokens).
 		// The budget is always on the wire through this entry, bounded by the
 		// room left in the context window — the README's clamp sentence.
-		await provider.streamSimple(model, context, {
-			apiKey: "sk-test",
-			fetch: fetchImpl,
-		}).result();
+		await provider
+			.streamSimple(model, context, {
+				apiKey: "sk-test",
+				fetch: fetchImpl,
+			})
+			.result();
 		const budget = (body.max_tokens ?? body.max_completion_tokens) as number;
 		expect(model.maxTokens).toBe(262_144);
 		expect(typeof budget).toBe("number");

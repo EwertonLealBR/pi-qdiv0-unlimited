@@ -11,8 +11,18 @@ function assistantMsg(messages: unknown): Json {
 	return (messages as Json[]).find((m) => m.role === "assistant")!;
 }
 
-function toolCallsOf(assistant: Json): Array<{ id: string; type: string; function?: { name: unknown; arguments: unknown } }> {
-	return (assistant.tool_calls as Array<{ id: string; type: string; function?: { name: unknown; arguments: unknown } }>) ?? [];
+function toolCallsOf(assistant: Json): Array<{
+	id: string;
+	type: string;
+	function?: { name: unknown; arguments: unknown };
+}> {
+	return (
+		(assistant.tool_calls as Array<{
+			id: string;
+			type: string;
+			function?: { name: unknown; arguments: unknown };
+		}>) ?? []
+	);
 }
 
 /**
@@ -73,7 +83,9 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	test("returns a payload with no messages array unchanged", () => {
 		expect(sanitizeOpenAICompatPayload(null)).toBeNull();
 		expect(sanitizeOpenAICompatPayload("hi")).toBe("hi");
-		expect(sanitizeOpenAICompatPayload({ model: "qwen3.6" })).toEqual({ model: "qwen3.6" });
+		expect(sanitizeOpenAICompatPayload({ model: "qwen3.6" })).toEqual({
+			model: "qwen3.6",
+		});
 	});
 
 	test("leaves non-assistant messages untouched", () => {
@@ -89,7 +101,10 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	});
 
 	test("leaves an assistant message with string content alone", () => {
-		const payload: Json = { model: "qwen3.6", messages: [{ role: "assistant", content: "plain text" }] };
+		const payload: Json = {
+			model: "qwen3.6",
+			messages: [{ role: "assistant", content: "plain text" }],
+		};
 		expect(sanitizeOpenAICompatPayload(payload)).toEqual(payload);
 	});
 
@@ -98,10 +113,18 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 			model: "qwen3.6",
 			messages: [
 				{ role: "user", content: "hi" },
-				{ role: "assistant", content: [
-					{ type: "text", text: "ok" },
-					{ type: "toolCall", id: "call_x", name: "bash", arguments: { command: "echo hi" } },
-				] },
+				{
+					role: "assistant",
+					content: [
+						{ type: "text", text: "ok" },
+						{
+							type: "toolCall",
+							id: "call_x",
+							name: "bash",
+							arguments: { command: "echo hi" },
+						},
+					],
+				},
 			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
@@ -110,7 +133,11 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 		expect(assistant.content).toBe("ok");
 		// ...and must appear as a standard tool_calls entry with JSON-string arguments.
 		expect(assistant.tool_calls).toEqual([
-			{ id: "call_x", type: "function", function: { name: "bash", arguments: '{"command":"echo hi"}' } },
+			{
+				id: "call_x",
+				type: "function",
+				function: { name: "bash", arguments: '{"command":"echo hi"}' },
+			},
 		]);
 		assertQdiv0SchemaValid(out);
 	});
@@ -120,7 +147,17 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 			model: "qwen3.6",
 			messages: [
 				{ role: "user", content: "hi" },
-				{ role: "assistant", content: [{ type: "toolCall", id: "call_x", name: "bash", arguments: { command: "echo hi" } }] },
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							id: "call_x",
+							name: "bash",
+							arguments: { command: "echo hi" },
+						},
+					],
+				},
 			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
@@ -134,7 +171,17 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 		const payload: Json = {
 			model: "qwen3.6",
 			messages: [
-				{ role: "assistant", content: "ok", tool_calls: [{ id: "call_x", type: "function", function: { name: "bash", arguments: '{"command":"echo hi"}' } }] },
+				{
+					role: "assistant",
+					content: "ok",
+					tool_calls: [
+						{
+							id: "call_x",
+							type: "function",
+							function: { name: "bash", arguments: '{"command":"echo hi"}' },
+						},
+					],
+				},
 			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
@@ -151,9 +198,20 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 					role: "assistant",
 					content: [
 						{ type: "text", text: "ok" },
-						{ type: "toolCall", id: "call_x", name: "bash", arguments: { command: "echo hi" } },
+						{
+							type: "toolCall",
+							id: "call_x",
+							name: "bash",
+							arguments: { command: "echo hi" },
+						},
 					],
-					tool_calls: [{ id: "call_x", type: "function", function: { name: "bash", arguments: '{"command":"echo hi"}' } }],
+					tool_calls: [
+						{
+							id: "call_x",
+							type: "function",
+							function: { name: "bash", arguments: '{"command":"echo hi"}' },
+						},
+					],
 				},
 			],
 		};
@@ -167,7 +225,19 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 		const payload: Json = {
 			model: "qwen3.6",
 			messages: [
-				{ role: "assistant", content: "ok", reasoning_details: [{ type: "reasoning.encrypted", id: "r_1", format: "base64", index: 0, data: "AAAA" }] },
+				{
+					role: "assistant",
+					content: "ok",
+					reasoning_details: [
+						{
+							type: "reasoning.encrypted",
+							id: "r_1",
+							format: "base64",
+							index: 0,
+							data: "AAAA",
+						},
+					],
+				},
 			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
@@ -177,14 +247,26 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	});
 
 	test("keeps reasoning_content (QDivZero supports it)", () => {
-		const payload: Json = { model: "qwen3.6", messages: [{ role: "assistant", content: "ok", reasoning_content: "the reasoning trace" }] };
+		const payload: Json = {
+			model: "qwen3.6",
+			messages: [
+				{
+					role: "assistant",
+					content: "ok",
+					reasoning_content: "the reasoning trace",
+				},
+			],
+		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		const assistant = assistantMsg(out.messages);
 		expect(assistant.reasoning_content).toBe("the reasoning trace");
 	});
 
 	test("maps generic reasoning content into reasoning_content (the field QDivZero accepts)", () => {
-		const payload: Json = { model: "qwen3.6", messages: [{ role: "assistant", content: "ok", reasoning: "think harder" }] };
+		const payload: Json = {
+			model: "qwen3.6",
+			messages: [{ role: "assistant", content: "ok", reasoning: "think harder" }],
+		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		const assistant = assistantMsg(out.messages);
 		expect("reasoning" in assistant).toBe(false);
@@ -194,7 +276,15 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	test("folds a thinking content part into text (QDivZero has no thinking part)", () => {
 		const payload: Json = {
 			model: "qwen3.6",
-			messages: [{ role: "assistant", content: [{ type: "text", text: "ok" }, { type: "thinking", thinking: "I will think" }] }],
+			messages: [
+				{
+					role: "assistant",
+					content: [
+						{ type: "text", text: "ok" },
+						{ type: "thinking", thinking: "I will think" },
+					],
+				},
+			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		const assistant = assistantMsg(out.messages);
@@ -212,7 +302,10 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 						{ type: "text", text: "ok" },
 						{ type: "thinking", thinking: "   " },
 						{ type: "weird", foo: 1 },
-						{ type: "image_url", image_url: { url: "data:image/png;base64,AAA" } },
+						{
+							type: "image_url",
+							image_url: { url: "data:image/png;base64,AAA" },
+						},
 					],
 				},
 			],
@@ -227,7 +320,12 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	});
 
 	test("removes store and stream_options (absent from QDivZero's top-level schema)", () => {
-		const payload: Json = { model: "qwen3.6", store: false, stream_options: { include_usage: true }, messages: [{ role: "user", content: "hi" }] };
+		const payload: Json = {
+			model: "qwen3.6",
+			store: false,
+			stream_options: { include_usage: true },
+			messages: [{ role: "user", content: "hi" }],
+		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		expect("store" in out).toBe(false);
 		expect("stream_options" in out).toBe(false);
@@ -236,20 +334,37 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 
 	test("THE ISSUE (live-verified): drops an EMPTY tools array but keeps a real tool list", () => {
 		// QDivZero returns HTTP 400 for `tools: []` (verified against the live gateway).
-		const emptyTools: Json = { model: "qwen3.6", tools: [], messages: [{ role: "user", content: "hi" }] };
+		const emptyTools: Json = {
+			model: "qwen3.6",
+			tools: [],
+			messages: [{ role: "user", content: "hi" }],
+		};
 		const outEmpty = sanitizeOpenAICompatPayload(emptyTools) as Json;
 		expect("tools" in outEmpty).toBe(false);
 		assertQdiv0SchemaValid(outEmpty);
 
 		// A real tool list must be preserved.
-		const realTools: Json = { model: "qwen3.6", tools: [{ type: "function", function: { name: "bash", parameters: { type: "object" } } }], messages: [{ role: "user", content: "hi" }] };
+		const realTools: Json = {
+			model: "qwen3.6",
+			tools: [
+				{
+					type: "function",
+					function: { name: "bash", parameters: { type: "object" } },
+				},
+			],
+			messages: [{ role: "user", content: "hi" }],
+		};
 		const outReal = sanitizeOpenAICompatPayload(realTools) as Json;
 		expect(Array.isArray(outReal.tools)).toBe(true);
 		expect((outReal.tools as unknown[]).length).toBe(1);
 	});
 
 	test("maps max_completion_tokens to max_tokens (QDivZero documents max_tokens)", () => {
-		const payload: Json = { model: "qwen3.6", max_completion_tokens: 123, messages: [{ role: "user", content: "hi" }] };
+		const payload: Json = {
+			model: "qwen3.6",
+			max_completion_tokens: 123,
+			messages: [{ role: "user", content: "hi" }],
+		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		expect(out.max_tokens).toBe(123);
 		expect("max_completion_tokens" in out).toBe(false);
@@ -263,8 +378,16 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 					role: "assistant",
 					content: "ok",
 					tool_calls: [
-						{ id: "call_s", type: "function", function: { name: "read", arguments: '{"path":"/x"}' } },
-						{ id: "call_o", type: "function", function: { name: "write", arguments: { path: "/y" } } },
+						{
+							id: "call_s",
+							type: "function",
+							function: { name: "read", arguments: '{"path":"/x"}' },
+						},
+						{
+							id: "call_o",
+							type: "function",
+							function: { name: "write", arguments: { path: "/y" } },
+						},
 					],
 				},
 			],
@@ -278,7 +401,18 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 	test("assigns a deterministic fallback id to a toolCall block that has none", () => {
 		const payload: Json = {
 			model: "qwen3.6",
-			messages: [{ role: "assistant", content: [{ type: "toolCall", name: "bash", arguments: { command: "echo hi" } }] }],
+			messages: [
+				{
+					role: "assistant",
+					content: [
+						{
+							type: "toolCall",
+							name: "bash",
+							arguments: { command: "echo hi" },
+						},
+					],
+				},
+			],
 		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		const toolCall = toolCallsOf(assistantMsg(out.messages))[0]!;
@@ -288,7 +422,10 @@ describe("sanitizeOpenAICompatPayload (QDivZero strict schema)", () => {
 
 describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (replay scenarios)", () => {
 	/** Capture the first request body a provider.stream call sends (mock fetch). */
-	async function captureRequest(messages: Json[], overrides: { onPayload?: (p: unknown, m: unknown) => unknown } = {}): Promise<{ body: Json; sawSanitized: boolean }> {
+	async function captureRequest(
+		messages: Json[],
+		overrides: { onPayload?: (p: unknown, m: unknown) => unknown } = {},
+	): Promise<{ body: Json; sawSanitized: boolean }> {
 		let body: Json = {};
 		let sawSanitized = false;
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
@@ -300,7 +437,13 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 			baseUrl: "https://api.qdiv0.com/v1",
 			reasoning: true,
 			input: ["text", "image"],
-			compat: { supportsDeveloperRole: false, supportsReasoningEffort: true, supportsUsageInStreaming: false, supportsFinishReason: true, maxTokensField: "max_tokens" },
+			compat: {
+				supportsDeveloperRole: false,
+				supportsReasoningEffort: true,
+				supportsUsageInStreaming: false,
+				supportsFinishReason: true,
+				maxTokensField: "max_tokens",
+			},
 		} as never;
 		const fetchImpl: typeof fetch = (async (_url, init) => {
 			body = JSON.parse(init!.body as string) as Json;
@@ -309,7 +452,11 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 				new ReadableStream({
 					start(controller) {
 						const enc = new TextEncoder();
-						controller.enqueue(enc.encode('data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"qwen3.6","choices":[{"index":0,"delta":{"role":"assistant","content":"done"},"finish_reason":null}]}\n\n'));
+						controller.enqueue(
+							enc.encode(
+								'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"qwen3.6","choices":[{"index":0,"delta":{"role":"assistant","content":"done"},"finish_reason":null}]}\n\n',
+							),
+						);
 						controller.enqueue(enc.encode("data: [DONE]\n\n"));
 						controller.close();
 					},
@@ -319,7 +466,15 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 		}) as typeof fetch;
 
 		// The stream is lazy: the request fires only when we consume it.
-		for await (const _ of provider.stream(model, normalizeContext({ systemPrompt: "You are a helper", messages: messages as never, tools: [] }), { apiKey: "sk-test", fetch: fetchImpl, ...overrides })) {
+		for await (const _ of provider.stream(
+			model,
+			normalizeContext({
+				systemPrompt: "You are a helper",
+				messages: messages as never,
+				tools: [],
+			}),
+			{ apiKey: "sk-test", fetch: fetchImpl, ...overrides },
+		)) {
 			// noop — consume until done
 		}
 
@@ -331,13 +486,35 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 	test("plain tool-call replay emits tool_calls, no toolCall in content, no store/stream_options", async () => {
 		const { body, sawSanitized } = await captureRequest([
 			{ role: "user", content: "hi" },
-			asst("call_x", { content: [{ type: "text", text: "ok" }, { type: "toolCall", id: "call_x", name: "bash", arguments: { command: "echo hi" } }] }),
-			{ role: "toolResult", toolCallId: "call_x", toolName: "bash", content: [{ type: "text", text: "hi" }], isError: false },
+			asst("call_x", {
+				content: [
+					{ type: "text", text: "ok" },
+					{
+						type: "toolCall",
+						id: "call_x",
+						name: "bash",
+						arguments: { command: "echo hi" },
+					},
+				],
+			}),
+			{
+				role: "toolResult",
+				toolCallId: "call_x",
+				toolName: "bash",
+				content: [{ type: "text", text: "hi" }],
+				isError: false,
+			},
 			{ role: "user", content: "now answer" },
 		]);
 		const assistant = (body.messages as Json[]).find((m) => m.role === "assistant")!;
 		expect(assistant.content).toBe("ok");
-		expect(assistant.tool_calls).toEqual([{ id: "call_x", type: "function", function: { name: "bash", arguments: '{"command":"echo hi"}' } }]);
+		expect(assistant.tool_calls).toEqual([
+			{
+				id: "call_x",
+				type: "function",
+				function: { name: "bash", arguments: '{"command":"echo hi"}' },
+			},
+		]);
 		assertQdiv0SchemaValid(body);
 		// `tools: []` (which pi-ai emits for tool-history-only turns) must be dropped
 		// so the live gateway returns 200 instead of the strict-schema 400.
@@ -350,12 +527,27 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 			{ role: "user", content: "hi" },
 			asst("call_z", {
 				content: [
-					{ type: "thinking", thinking: "think text", thinkingSignature: textSig },
+					{
+						type: "thinking",
+						thinking: "think text",
+						thinkingSignature: textSig,
+					},
 					{ type: "text", text: "ok" },
-					{ type: "toolCall", id: "call_z", name: "read", arguments: { path: "/x" } },
+					{
+						type: "toolCall",
+						id: "call_z",
+						name: "read",
+						arguments: { path: "/x" },
+					},
 				],
 			}),
-			{ role: "toolResult", toolCallId: "call_z", toolName: "read", content: [{ type: "text", text: "content" }], isError: false },
+			{
+				role: "toolResult",
+				toolCallId: "call_z",
+				toolName: "read",
+				content: [{ type: "text", text: "content" }],
+				isError: false,
+			},
 			{ role: "user", content: "answer" },
 		]);
 		const assistant = (body.messages as Json[]).find((m) => m.role === "assistant")!;
@@ -365,16 +557,13 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 
 	test("builder respects a caller onPayload chained after sanitization", async () => {
 		const seen: Json[] = [];
-		const { body, sawSanitized } = await captureRequest(
-			[{ role: "user", content: "hi" }],
-			{
-				onPayload: async (payload) => {
-					const p = payload as Json;
-					seen.push(p);
-					return { ...p, patched: "byUser" };
-				},
+		const { body, sawSanitized } = await captureRequest([{ role: "user", content: "hi" }], {
+			onPayload: async (payload) => {
+				const p = payload as Json;
+				seen.push(p);
+				return { ...p, patched: "byUser" };
 			},
-		);
+		});
 		expect(body.patched).toBe("byUser");
 		expect(sawSanitized).toBe(true);
 		// The user hook received the sanitized payload (store already removed).
@@ -386,9 +575,9 @@ describe("createQdiv0CompatibleProvider real request is QDivZero-schema-valid (r
 describe("wrapApiForStrictSanitization (structural)", () => {
 	test("exposes wrapped stream/streamSimple and preserves the api surface", () => {
 		const fake = {
-			stream: () => ({} as never),
-			streamSimple: () => ({} as never),
-			fetchDeferred: () => ({} as never),
+			stream: () => ({}) as never,
+			streamSimple: () => ({}) as never,
+			fetchDeferred: () => ({}) as never,
 		};
 		const wrapped = wrapApiForStrictSanitization(fake as Parameters<typeof wrapApiForStrictSanitization>[0]);
 		expect(typeof wrapped.stream).toBe("function");

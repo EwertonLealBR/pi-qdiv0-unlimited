@@ -133,8 +133,16 @@ describe("fetchModels wiring through createProvider", () => {
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
 			fetchImpl: jsonFetch({
 				data: [
-					{ id: "unlimited:qwen/qwen3.6-35b", context_length: 256_000, capabilities: ["completion"] },
-					{ id: "subscription:z.ai/glm-5.3", context_length: 327_680, capabilities: ["completion"] },
+					{
+						id: "unlimited:qwen/qwen3.6-35b",
+						context_length: 256_000,
+						capabilities: ["completion"],
+					},
+					{
+						id: "subscription:z.ai/glm-5.3",
+						context_length: 327_680,
+						capabilities: ["completion"],
+					},
 				],
 			}),
 		});
@@ -159,7 +167,9 @@ describe("fetchModels wiring through createProvider", () => {
 	});
 
 	test("failed live fetch keeps the provider usable with the baseline catalog", async () => {
-		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, { fetchImpl: jsonFetch({}, 500) });
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl: jsonFetch({}, 500),
+		});
 		await provider.refreshModels!(
 			refreshContext({
 				credential: { type: "api_key", key: "sk-live" },
@@ -198,7 +208,13 @@ describe("extension entrypoint", () => {
 		await extension(fakePi);
 
 		expect(registered.length).toBe(PROVIDERS.length);
-		const provider = registered[0] as { id: string; name: string; baseUrl: string; auth: unknown; getModels: () => unknown[] };
+		const provider = registered[0] as {
+			id: string;
+			name: string;
+			baseUrl: string;
+			auth: unknown;
+			getModels: () => unknown[];
+		};
 		expect(provider.id).toBe("qdiv0");
 		expect(provider.baseUrl).toBe("https://api.qdiv0.com/v1");
 		expect(provider.getModels().length).toBeGreaterThan(0);

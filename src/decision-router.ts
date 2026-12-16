@@ -111,7 +111,10 @@ export interface DeciderRegistry {
  * provider from the host registry. Returns undefined when the provider is
  * unknown, unconfigured for classifiers, or lacks every candidate id.
  */
-export function findDeciderModel(registry: DeciderRegistry, providerId: string): ClassifierModel<"typesafe-system-one"> | undefined {
+export function findDeciderModel(
+	registry: DeciderRegistry,
+	providerId: string,
+): ClassifierModel<"typesafe-system-one"> | undefined {
 	for (const candidate of DECIDER_MODEL_CANDIDATES) {
 		const model = registry.findOfType?.("classifier", providerId, candidate) as { api?: string } | undefined;
 		if (!model) continue;
@@ -160,8 +163,7 @@ export function resolveDecider(
 export const COMPLEXITY_QUESTION = {
 	complexity: {
 		type: "choice",
-		instructions:
-			"How demanding is the software engineering work requested in `prompt`?",
+		instructions: "How demanding is the software engineering work requested in `prompt`?",
 		criteria: {
 			standard: "Ordinary features, fixes, reviews, or questions",
 			complex: "Subtle design, cross-cutting changes, or hard debugging",
@@ -177,7 +179,11 @@ export function lastUserText(messages: readonly { role: string; content: unknown
 	if (typeof content === "string") return content.slice(0, 16_000);
 	if (Array.isArray(content)) {
 		return content
-			.flatMap((block) => (typeof block === "object" && block !== null && (block as { type?: string }).type === "text" ? [String((block as { text?: unknown }).text ?? "")] : []))
+			.flatMap((block) =>
+				typeof block === "object" && block !== null && (block as { type?: string }).type === "text"
+					? [String((block as { text?: unknown }).text ?? "")]
+					: [],
+			)
 			.join("\n")
 			.slice(0, 16_000);
 	}
@@ -191,7 +197,17 @@ export function lastUserText(messages: readonly { role: string; content: unknown
  * silently, the turn never blocks on the decider.
  */
 export async function classifyComplexity(
-	classify: (model: ClassifierModel<"typesafe-system-one">, context: { state: Record<string, unknown>; questions: typeof COMPLEXITY_QUESTION }, options?: { signal?: AbortSignal }) => Promise<{ stopReason: string; answers?: Record<string, { type: string; choice?: string; probabilities?: Record<string, number> }> }>,
+	classify: (
+		model: ClassifierModel<"typesafe-system-one">,
+		context: {
+			state: Record<string, unknown>;
+			questions: typeof COMPLEXITY_QUESTION;
+		},
+		options?: { signal?: AbortSignal },
+	) => Promise<{
+		stopReason: string;
+		answers?: Record<string, { type: string; choice?: string; probabilities?: Record<string, number> }>;
+	}>,
 	model: ClassifierModel<"typesafe-system-one">,
 	prompt: string,
 	timeoutMs: number,
@@ -204,7 +220,10 @@ export async function classifyComplexity(
 		const signal = externalSignal ? AbortSignal.any([deadline, externalSignal]) : deadline;
 		const result = await classify(
 			model,
-			{ state: { prompt: prompt.slice(0, 16_000) }, questions: COMPLEXITY_QUESTION },
+			{
+				state: { prompt: prompt.slice(0, 16_000) },
+				questions: COMPLEXITY_QUESTION,
+			},
 			{ signal },
 		);
 		if (result.stopReason !== "stop") return undefined;
@@ -252,12 +271,19 @@ export const STANDARD_DEFAULT_LADDER: readonly string[] = [
 /** A default phase model: undefined means "resolve the unlimited ladder". */
 export type PhaseModelSetting = string | undefined;
 
-export function resolvePhaseModels(config: ResolvedRouterConfig, find: (providerId: string, id: string) => Model<"openai-completions"> | undefined): { complex: Model<"openai-completions">; standard: Model<"openai-completions"> } {
+export function resolvePhaseModels(
+	config: ResolvedRouterConfig,
+	find: (providerId: string, id: string) => Model<"openai-completions"> | undefined,
+): {
+	complex: Model<"openai-completions">;
+	standard: Model<"openai-completions">;
+} {
 	// A routing target must be a PHYSICAL model: pi's ModelRuntime.getPhysicalModel
 	// rejects `pi-virtual` entries ("routed to ..., which is not a physical model",
 	// measured live 2026-12-10). The short-id/alias layer is retired (2026-12-15),
 	// so every catalog id is physical and find() can return nothing else.
-	const resolvePhysical = (found: Model<"openai-completions"> | undefined): Model<"openai-completions"> | undefined => found;
+	const resolvePhysical = (found: Model<"openai-completions"> | undefined): Model<"openai-completions"> | undefined =>
+		found;
 	const resolveById = (id: string): Model<"openai-completions"> | undefined => {
 		// Full provider/id form first, then the plain id on qdiv0.
 		const slash = id.includes("/");

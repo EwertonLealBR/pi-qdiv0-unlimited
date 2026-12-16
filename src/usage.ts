@@ -75,9 +75,7 @@ export interface UsageFetchError {
 	detail?: string;
 }
 
-export type FetchUsageResult =
-	| { ok: true; report: CreditsReport }
-	| { ok: false; error: UsageFetchError };
+export type FetchUsageResult = { ok: true; report: CreditsReport } | { ok: false; error: UsageFetchError };
 
 export const CREDITS_TIMEOUT_MS = 10_000;
 
@@ -140,9 +138,11 @@ function isUnlimitedRow(row: CreditsModelRow): boolean {
 function rateRow(row: CreditsModelRow): string {
 	const label = row.name ?? row.model;
 	const region = row.region ? ` (${row.region})` : "";
-	if (row.audio_per_hour !== undefined) return `  ${label}${region} · ${formatCredits(row.audio_per_hour)} cr / audio hour`;
+	if (row.audio_per_hour !== undefined)
+		return `  ${label}${region} · ${formatCredits(row.audio_per_hour)} cr / audio hour`;
 	if (row.execution_priced) return `  ${label}${region} · priced per execution`;
-	const cached = row.cached_input_per_million !== undefined ? `${formatCredits(row.cached_input_per_million)} cached` : "";
+	const cached =
+		row.cached_input_per_million !== undefined ? `${formatCredits(row.cached_input_per_million)} cached` : "";
 	const input = `${formatCredits(row.input_per_million ?? 0)} in`;
 	const output = `${formatCredits(row.output_per_million ?? 0)} out`;
 	const parts = [cached, input, output].filter(Boolean);
@@ -161,7 +161,9 @@ export function buildCreditsMessage(report: CreditsReport): string {
 			`${formatCredits(report.allowance)}${report.reserved > 0 ? ` (reserved ${formatCredits(report.reserved)})` : ""}`,
 	);
 	const periodEnd = report.period_end ? report.period_end.slice(0, 10) : "?";
-	lines.push(`  Period: ${report.period_start.slice(0, 10)} → ${periodEnd} UTC${report.active === false ? " · ⚠️ inactive" : ""}`);
+	lines.push(
+		`  Period: ${report.period_start.slice(0, 10)} → ${periodEnd} UTC${report.active === false ? " · ⚠️ inactive" : ""}`,
+	);
 
 	const unlimited = (report.models ?? []).filter(isUnlimitedRow);
 	const priced = (report.models ?? []).filter((row) => !isUnlimitedRow(row));
@@ -197,13 +199,15 @@ export function buildStaticMessage(): string {
 export function formatUsageError(error: UsageFetchError): string {
 	const { status, retryAfterSeconds, detail } = error;
 	const suffix = detail ? ` (${detail})` : "";
-	if (status === 401) return `QDivZero rejected the API key (401). Run /login qdiv0 or set ${QDIV0_API_KEY_ENV} to a valid key${suffix}.`;
+	if (status === 401)
+		return `QDivZero rejected the API key (401). Run /login qdiv0 or set ${QDIV0_API_KEY_ENV} to a valid key${suffix}.`;
 	if (status === 404) return `QDivZero has no billing identity for this key (404)${suffix}.`;
 	if (status === 429) {
 		const wait = retryAfterSeconds === undefined ? "a few" : String(retryAfterSeconds);
 		return `Rate limited (429): retry in ${wait}s${suffix}.`;
 	}
-	if (status !== undefined && status >= 500) return `QDivZero billing endpoint is failing (HTTP ${status})${suffix}. Try again shortly.`;
+	if (status !== undefined && status >= 500)
+		return `QDivZero billing endpoint is failing (HTTP ${status})${suffix}. Try again shortly.`;
 	return `Could not fetch QDivZero credits${suffix}.`;
 }
 
@@ -222,12 +226,7 @@ export interface FetchUsageOptions {
  * — failures come back as `{ ok: false, error }`.
  */
 export async function fetchUsageReport(options: FetchUsageOptions): Promise<FetchUsageResult> {
-	const {
-		apiKey,
-		baseUrl = QDIV0_PROVIDER.baseUrl,
-		fetchImpl = fetch,
-		timeoutMs = CREDITS_TIMEOUT_MS,
-	} = options;
+	const { apiKey, baseUrl = QDIV0_PROVIDER.baseUrl, fetchImpl = fetch, timeoutMs = CREDITS_TIMEOUT_MS } = options;
 	const url = `${baseUrl.replace(/\/+$/, "")}/billing/subscriptions/credits`;
 
 	const controller = new AbortController();
@@ -248,7 +247,10 @@ export async function fetchUsageReport(options: FetchUsageOptions): Promise<Fetc
 			const retryAfter = Number(response.headers.get("retry-after"));
 			let detail: string | undefined;
 			try {
-				const body = (await response.json()) as { error?: { message?: string }; message?: string };
+				const body = (await response.json()) as {
+					error?: { message?: string };
+					message?: string;
+				};
 				detail = body?.error?.message ?? body?.message;
 			} catch {
 				// Non-JSON error body (proxy/edge page) — status alone is enough.
@@ -264,11 +266,19 @@ export async function fetchUsageReport(options: FetchUsageOptions): Promise<Fetc
 		}
 		const report = (await response.json()) as CreditsReport;
 		if (!report || typeof report !== "object" || typeof report.allowance !== "number") {
-			return { ok: false, error: { detail: "unexpected payload from /billing/subscriptions/credits (no allowance)" } };
+			return {
+				ok: false,
+				error: {
+					detail: "unexpected payload from /billing/subscriptions/credits (no allowance)",
+				},
+			};
 		}
 		return { ok: true, report };
 	} catch (error) {
-		return { ok: false, error: { detail: error instanceof Error ? error.message : String(error) } };
+		return {
+			ok: false,
+			error: { detail: error instanceof Error ? error.message : String(error) },
+		};
 	} finally {
 		clearTimeout(timeout);
 	}
@@ -294,7 +304,8 @@ export function registerQdiv0UsageCommand(pi: ExtensionAPI, options: Qdiv0UsageC
 		});
 
 	pi.registerCommand("qdiv0-usage", {
-		description: "Show QDivZero AI Credits allowance, period and per-model rates (GET /v1/billing/subscriptions/credits)",
+		description:
+			"Show QDivZero AI Credits allowance, period and per-model rates (GET /v1/billing/subscriptions/credits)",
 		getArgumentCompletions: (argumentPrefix: string) => {
 			const prefix = argumentPrefix.trim().toLowerCase();
 			const items = [{ value: "help", label: "help", description: "Show the usage line" }];

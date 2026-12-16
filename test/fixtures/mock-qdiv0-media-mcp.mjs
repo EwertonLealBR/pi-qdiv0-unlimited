@@ -57,7 +57,14 @@ rl.on("line", (line) => {
 				jsonrpc: "2.0",
 				id: message.id,
 				result: {
-					content: [{ type: "text", text: isError ? "mock tool error text" : `mock result: ${JSON.stringify(message.params?.arguments ?? {})}` }],
+					content: [
+						{
+							type: "text",
+							text: isError
+								? "mock tool error text"
+								: `mock result: ${JSON.stringify(message.params?.arguments ?? {})}`,
+						},
+					],
 					...(isError ? { isError: true } : {}),
 				},
 			})}\n`,

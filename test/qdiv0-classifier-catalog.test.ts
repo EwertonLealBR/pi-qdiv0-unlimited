@@ -53,7 +53,9 @@ describe("generated catalog carries the clef-flash decider", () => {
 
 describe("the shared factory serves the classifier", () => {
 	test("createQdiv0CompatibleProvider lists the decider and wires pi-ai's classify", async () => {
-		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, { fetchImpl: jsonFetch({}, 404) });
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER, {
+			fetchImpl: jsonFetch({}, 404),
+		});
 		const all = provider.getAllModels!();
 		const decider = all.find((model) => model.id === DECIDER_ID);
 		expect(decider?.type).toBe("classifier");
@@ -73,7 +75,16 @@ describe("the shared factory serves the classifier", () => {
 					return Promise.resolve(
 						new Response(
 							JSON.stringify({
-								data: [{ id: DECIDER_ID, object: "model", created: 0, owned_by: "valendra", context_length: 16384, capabilities: ["decision", "vision"] }],
+								data: [
+									{
+										id: DECIDER_ID,
+										object: "model",
+										created: 0,
+										owned_by: "valendra",
+										context_length: 16384,
+										capabilities: ["decision", "vision"],
+									},
+								],
 							}),
 							{ status: 200, headers: { "content-type": "application/json" } },
 						),
@@ -96,7 +107,9 @@ describe("the shared factory serves the classifier", () => {
 describe("pi-ai lazy classifier factory is reachable", () => {
 	test("typesafeSystemOneApiFrom extracts the factory from the lazy namespace", () => {
 		// The lazy entrypoint's export shape: () => ({ classify }).
-		const namespace = { typesafeSystemOneApi: () => ({ classify: () => undefined }) };
+		const namespace = {
+			typesafeSystemOneApi: () => ({ classify: () => undefined }),
+		};
 		expect(typeof typesafeSystemOneApiFrom(namespace)).toBe("function");
 		expect(typesafeSystemOneApiFrom({})).toBeUndefined();
 		expect(typesafeSystemOneApiFrom(null)).toBeUndefined();

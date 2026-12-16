@@ -1,0 +1,18 @@
+#!/bin/sh
+# Pre-commit gate: format staged files and keep the fast type check green.
+# - `bun fmt --staged` reformats only what is being committed and re-stages it,
+#   so the tree ships in the house style (bunfig [fmt]) without touching
+#   unrelated files.
+# - `bun check` is bun's parallel TS checker — same errors tsc reports, ~1 s
+#   on this tree. The full incremental tsc still runs at pre-push.
+# Escape hatch: git commit --no-verify (never ship failing checks).
+set -e
+cd "$(git rev-parse --show-toplevel)"
+
+echo "pre-commit: bun fmt --staged"
+bun fmt --staged
+
+echo "pre-commit: bun check"
+bun check
+
+echo "pre-commit: OK"

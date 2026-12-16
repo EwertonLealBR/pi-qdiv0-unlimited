@@ -173,14 +173,19 @@ function headerValue(headers: Record<string, string> | undefined, name: string):
 /** SHA-256 of the payload; null when it cannot be serialized. */
 export function fingerprintPayload(payload: unknown): string | null {
 	try {
-		return createHash("sha256").update(JSON.stringify(payload) ?? "").digest("hex");
+		return createHash("sha256")
+			.update(JSON.stringify(payload) ?? "")
+			.digest("hex");
 	} catch {
 		return null;
 	}
 }
 
 /** Extract `id`/`created` from a raw openai-completions chunk. */
-export function gatewayPairFromChunk(chunk: unknown): { id?: string; created?: number } {
+export function gatewayPairFromChunk(chunk: unknown): {
+	id?: string;
+	created?: number;
+} {
 	if (!isObject(chunk)) return {};
 	const id = typeof chunk.id === "string" && chunk.id.length > 0 ? chunk.id : undefined;
 	const rawCreated = chunk.created;
@@ -190,7 +195,10 @@ export function gatewayPairFromChunk(chunk: unknown): { id?: string; created?: n
 			: typeof rawCreated === "string" && /^\d+$/.test(rawCreated)
 				? Number(rawCreated)
 				: undefined;
-	return { ...(id ? { id } : {}), ...(created !== undefined ? { created } : {}) };
+	return {
+		...(id ? { id } : {}),
+		...(created !== undefined ? { created } : {}),
+	};
 }
 
 /**
@@ -216,7 +224,11 @@ export function withCacheAnomalyCapture(api: ProviderStreams, options: CacheAnom
 		modelId: string,
 		streamOptions: T,
 	): ReturnType<ProviderStreams["stream"]> => {
-		const state: Observation = { cfRay: null, observedAt: now().toISOString(), payload: null };
+		const state: Observation = {
+			cfRay: null,
+			observedAt: now().toISOString(),
+			payload: null,
+		};
 		const opts = { ...((streamOptions ?? {}) as Record<string, unknown>) };
 
 		const userOnResponse = opts.onResponse;
@@ -301,8 +313,7 @@ export function withCacheAnomalyCapture(api: ProviderStreams, options: CacheAnom
 						model: modelId,
 						id: current.id,
 						created: current.created,
-						payload_match:
-							previousSha !== null && currentSha !== null && previousSha === currentSha,
+						payload_match: previousSha !== null && currentSha !== null && previousSha === currentSha,
 						requests: [
 							{
 								cf_ray: previous.cfRay,

@@ -29,7 +29,10 @@ import { sanitizeOpenAICompatPayload } from "../src/openai-compat-sanitizer.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 /** A catalog model by id. */
 function modelFor(id: string): Model<"openai-completions"> {
@@ -49,7 +52,7 @@ function capturingGateway() {
 		const chunks = [
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{"role":"assistant","content":"ok"},"finish_reason":null}]}\n\n',
 			'data: {"id":"1","object":"chat.completion.chunk","created":1,"model":"test","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\n',
-			'data: [DONE]\n\n',
+			"data: [DONE]\n\n",
 		];
 		return new Response(
 			new ReadableStream({
@@ -70,7 +73,11 @@ async function runTurn(model: Model<"openai-completions">, gateway: { fetchImpl:
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: "You are a helper", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: "You are a helper",
+			messages: [{ role: "user", content: "hi" }] as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: gateway.fetchImpl, maxTokens: 32_768 },
 	);
 	for await (const _event of stream) {
@@ -125,7 +132,11 @@ describe("issue #34 pattern — QDivZero bills against max_tokens on every model
 	// Sanitizer gate, default side: hand-built payloads stay on the strict
 	// `max_tokens` shape.
 	test("sanitizer keeps renaming max_completion_tokens → max_tokens by default", () => {
-		const payload: Json = { model: "unlimited:fusion", max_completion_tokens: 123, messages: [{ role: "user", content: "hi" }] };
+		const payload: Json = {
+			model: "unlimited:fusion",
+			max_completion_tokens: 123,
+			messages: [{ role: "user", content: "hi" }],
+		};
 		const out = sanitizeOpenAICompatPayload(payload) as Json;
 		expect(out.max_tokens).toBe(123);
 		expect("max_completion_tokens" in out).toBe(false);
@@ -134,8 +145,14 @@ describe("issue #34 pattern — QDivZero bills against max_tokens on every model
 	// Sanitizer gate, opt-in side: the mechanism stays for a models.json
 	// override that declares `maxTokensField: "max_completion_tokens"`.
 	test("sanitizer preserves max_completion_tokens when the model opts in", () => {
-		const payload: Json = { model: "custom-model", max_completion_tokens: 32_768, messages: [{ role: "user", content: "hi" }] };
-		const out = sanitizeOpenAICompatPayload(payload, { preserveMaxCompletionTokens: true }) as Json;
+		const payload: Json = {
+			model: "custom-model",
+			max_completion_tokens: 32_768,
+			messages: [{ role: "user", content: "hi" }],
+		};
+		const out = sanitizeOpenAICompatPayload(payload, {
+			preserveMaxCompletionTokens: true,
+		}) as Json;
 		expect(out.max_completion_tokens).toBe(32_768);
 		expect("max_tokens" in out).toBe(false);
 	});

@@ -55,8 +55,7 @@ function npmLatest(packageName) {
 
 async function main() {
 	const bodyFileArg = process.argv.indexOf("--body-file");
-	const bodyFile =
-		bodyFileArg !== -1 ? process.argv[bodyFileArg + 1] : "/tmp/sdk-update-pr-body.md";
+	const bodyFile = bodyFileArg !== -1 ? process.argv[bodyFileArg + 1] : "/tmp/sdk-update-pr-body.md";
 
 	const packageUrl = new URL("../package.json", import.meta.url);
 	const raw = readFileSync(packageUrl, "utf-8");

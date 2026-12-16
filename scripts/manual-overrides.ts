@@ -53,7 +53,12 @@ export interface ManualModelOverride {
 	/** pi-representable input modalities. */
 	input?: ("text" | "image")[];
 	/** Per-token cost (USD/Mtok). QDivZero bills AI Credits from a pool, never per-token USD, and the unlimited tier costs 0 credits — so 0 on every catalog model (measured, see the credits probe in each note). */
-	cost?: { input: number; output: number; cacheRead: number; cacheWrite: number };
+	cost?: {
+		input: number;
+		output: number;
+		cacheRead: number;
+		cacheWrite: number;
+	};
 	/** Context window (tokens). */
 	contextWindow?: number;
 	/** Max output tokens. */
@@ -246,7 +251,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200 (not probed higher). " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200 (same backend as unlimited:z.ai/glm-5.3-flash, whose full-ladder probe measured none/minimal at 0 reasoning tokens and accepted xhigh/max). " +
-			"input text+image MEASURED: red-PNG probe answered 'Red'. " + PLAN_CREDIT_COST_NOTE,
+			"input text+image MEASURED: red-PNG probe answered 'Red'. " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:deepseek/deepseek-v4.1-flash": {
@@ -263,7 +269,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; reasoning_effort 'none' produced a direct answer with no reasoning_content and 'high' produced reasoning_content (behavioural probe, completion_tokens 9 vs 53 on a longer prompt). " +
 			"input text-only: the live row carries no 'vision' capability (2026-12-09) and no image probe was run on a text-only row. " +
-			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:deepseek/deepseek-v4.1-flash-1017": {
@@ -280,7 +287,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' answered with reasoning_content. " +
 			"input text+image MEASURED: red-PNG probe answered 'Red'. " +
-			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:deepseek/deepseek-v4-flash-0731": {
@@ -296,7 +304,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' with reasoning_content. " +
-			"credits: in 41.4 / out 82.8 / cached 8.28 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 41.4 / out 82.8 / cached 8.28 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:z.ai/glm-5.3": {
@@ -312,7 +321,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 327680 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200 - like the Flash sibling, the gateway applies GLM's ladder in full, so xhigh/max carry their opt-in entries; GLM never stops reasoning entirely and 'off' maps to 'none' per the shared gateway contract (measured on the Flash sibling: none/minimal at 0 reasoning tokens). " +
-			"credits: in 901.6 / out 2833.6 / cached 165.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 901.6 / out 2833.6 / cached 165.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:moonshotai/kimi-k3": {
@@ -329,7 +339,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly without reasoning_content, 'high' with reasoning_content. " +
 			"input text+image MEASURED: red-PNG probe returned HTTP 200 with image commentary (the model described the 1x1 probe's darkness). " +
-			"credits: in 1794 / out 8970 / cached 179.4 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 1794 / out 8970 / cached 179.4 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:moonshotai/kimi-k3.1-pro": {
@@ -346,7 +357,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly without reasoning_content (completion_tokens 13), 'high' with reasoning_content (53) - the usage chunk omits reasoning_tokens for this id (rt: None measured). " +
 			"input text+image MEASURED: red-PNG probe with max_tokens 512 answered a description plus reasoning_content (the 256-token variant burned the budget on reasoning and returned empty content - set generous max_tokens for vision turns). " +
-			"credits: in 1288 / out 6440 / cached 128.8 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 1288 / out 6440 / cached 128.8 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:openai/gpt-6.1-sol": {
@@ -363,7 +375,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200 while 'minimal' answered HTTP 503 three times in a row (persistent, not the intermittent availability blip - other levels answered around it), so minimal is not offered; the OpenAI family never emitted reasoning_content at any level in the probes. " +
 			"input text+image: the live row carries the 'vision' capability; the vision probe hit the intermittent 503 on every retry, so image input is declared from the ENDPOINT ROW (capabilities: vision), not from a completed probe. " +
-			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:openai/gpt-6.1-terra": {
@@ -380,7 +393,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
 			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
-			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:openai/gpt-6-astra": {
@@ -397,7 +411,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
 			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
-			"credits: in 4600 / out 23000 / cached 460 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 4600 / out 23000 / cached 460 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:openai/gpt-6-luna": {
@@ -414,7 +429,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 three times in a row - not offered. " +
 			"input text+image declared from the live row's 'vision' capability (the vision probe hit the intermittent 503; no completed image probe on this id). " +
-			"credits: in 46 / out 230 / cached 4.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 46 / out 230 / cached 4.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	"subscription:cloudflare/clef-flash": {
@@ -431,7 +447,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"Endpoint MEASURED 2026-12-09: POST https://api.qdiv0.com/v1/systemone with the native System One protocol answered 200 — model id in the payload, bool questions as type noul, answers carrying probabilities, usage with input/output tokens (150 input, 0 output on the probe); an empty body answers 400 'invalid decision request', i.e. the endpoint exists and validates. " +
 			"Image input: pi-ai's shared System One transport maps Clef to imageInput 'images' (data URLs, at most four; PNG/JPEG/WebP), declared here as the input modalities. No image probe was run against qdiv0's clef (the row declares vision; images stay opt-in through the router, which sends none). " +
 			"credits: GET /v1/billing/subscriptions/credits (2026-12-09) prices it input 0 / output 0 per Mtok with execution_priced true — CLEF bills per execution time, not per token; the docs size the plan at ~225,000 decisions per month for the 15,000-credit pool (~0.067 credits per 150 ms decision). " +
-			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " + PLAN_CREDIT_COST_NOTE,
+			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 
 	// Clef 2 — MEASURED 2026-12-12 against the live gateway (probe scripts in
@@ -468,7 +485,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200 (through the flaky window; see below). " +
 			"Effort ladder PARTIALLY MEASURED: 'none' answered HTTP 200 with a direct answer; 'high' answered HTTP 503 on three separate probes minutes apart and HTTP 200 on a fourth try minutes later - the id sits behind visibly intermittent availability (the documented public-tier 503), so no level is EXCLUDED on a 503 alone; the ladder is declared none/low/medium/high/xhigh/max with 'off - none' as the only gateway-contract mapping. " +
-			"credits: in 920 / out 2760 / cached 27.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " + PLAN_CREDIT_COST_NOTE,
+			"credits: in 920 / out 2760 / cached 27.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
 	},
 };
 

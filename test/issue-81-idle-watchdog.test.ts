@@ -127,7 +127,7 @@ function fakeClock(): FakeClock & { setIntervalCalls: number } {
 		setIntervalCalls: 0,
 		tick(ms: number) {
 			t += ms;
-			for (let i = 0; i < timers.length; ) {
+			for (let i = 0; i < timers.length;) {
 				const timer = timers[i]!;
 				if (timer.fireAt <= t) {
 					timers.splice(i, 1);
@@ -163,13 +163,21 @@ function clockPair(clock: FakeClock) {
 	};
 }
 
-function makeCtx(overrides: Partial<{ isIdle: () => boolean; abort: () => void; model: unknown }> = {}) {
+function makeCtx(
+	overrides: Partial<{
+		isIdle: () => boolean;
+		abort: () => void;
+		model: unknown;
+	}> = {},
+) {
 	const aborts: number[] = [];
 	const ctx = {
 		isIdle: overrides.isIdle ?? (() => false),
-		abort: overrides.abort ?? (() => {
-			aborts.push(clock_now());
-		}),
+		abort:
+			overrides.abort ??
+			(() => {
+				aborts.push(clock_now());
+			}),
 		// Provider gate fixture (D-3-07): the suite exercises the ladder's
 		// qdiv0 path; the gate's foreign/no-model paths live in their own
 		// corpus (test/issue-3-watchdog-provider-gate.test.ts).
@@ -241,7 +249,10 @@ describe("idle watchdog ladder", () => {
 		const pi = fakePi();
 		const { control, sinkRows } = startDog(clock);
 		const ctx = makeCtx({ isIdle: () => true });
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		pi.emit("agent_start", {});
 		clock.tick(10 * DEFAULT_IDLE_TICK_MS);
 		expect(control.firedLevels()).toEqual([]);
@@ -253,7 +264,10 @@ describe("idle watchdog ladder", () => {
 		const pi = fakePi();
 		const { control } = startDog(clock);
 		const ctx = makeCtx();
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		for (let i = 0; i < 20; i++) {
 			pi.emit("message_update", {}); // every 30s tick gets a fresh event
 			clock.tick(DEFAULT_IDLE_TICK_MS);
@@ -267,7 +281,10 @@ describe("idle watchdog ladder", () => {
 		const { control, sinkRows } = startDog(clock);
 		const aborts: number[] = [];
 		const ctx = makeCtx({ abort: () => aborts.push(clock.now()) });
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		await pi.emit("agent_start", {});
 		await pi.emit("tool_result", {});
 		const atStart = clock.now();
@@ -288,7 +305,10 @@ describe("idle watchdog ladder", () => {
 		const pi = fakePi();
 		const { control, sinkRows } = startDog(clock);
 		const ctx = makeCtx();
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		await pi.emit("agent_start", {});
 		clock.tick(DEFAULT_IDLE_REPORT_AFTER_MS + 2 * DEFAULT_IDLE_TICK_MS);
 		const levels = control.firedLevels();
@@ -308,7 +328,10 @@ describe("idle watchdog ladder", () => {
 		const pi = fakePi();
 		const { control, sinkRows } = startDog(clock);
 		const ctx = makeCtx();
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		await pi.emit("agent_start", {});
 		clock.tick(DEFAULT_IDLE_KICK_AFTER_MS + DEFAULT_IDLE_TICK_MS);
 		expect(control.firedLevels()).toEqual([IDLE_ABORT_LEVEL, IDLE_KICK_LEVEL]);
@@ -327,7 +350,10 @@ describe("idle watchdog ladder", () => {
 		const pi = fakePi();
 		const { control } = startDog(clock);
 		const ctx = makeCtx();
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		await pi.emit("agent_start", {});
 		await pi.emit("agent_settled", {});
 		clock.tick(12 * DEFAULT_IDLE_TICK_MS);
@@ -343,7 +369,10 @@ describe("idle watchdog ladder", () => {
 				throw new Error("host abort exploded");
 			},
 		});
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		registerQdiv0IdleWatchdog; // keep the import used even if registration path changes
 		await pi.emit("agent_start", {});
 		clock.tick(DEFAULT_IDLE_REPORT_AFTER_MS + 2 * DEFAULT_IDLE_TICK_MS);
@@ -393,7 +422,10 @@ describe("idle watchdog ladder", () => {
 		const { control } = startDog(clock);
 		const aborts: number[] = [];
 		const ctx = makeCtx({ abort: () => aborts.push(clock.now()) });
-		registerQdiv0IdleWatchdog(pi as never, { clockControl: control as never, ctxOverride: ctx });
+		registerQdiv0IdleWatchdog(pi as never, {
+			clockControl: control as never,
+			ctxOverride: ctx,
+		});
 		await pi.emit("agent_start", {});
 		// Below the 45s env window: silent.
 		clock.tick(DEFAULT_IDLE_TICK_MS);
@@ -413,8 +445,16 @@ describe("idle watchdog sidecar", () => {
 			const sinkPath = join(dir, WATCHDOG_SIDECAR_FILE);
 			// resolveIdleWatchdogOptions only decides; the sink factory writes.
 			const sink = createIdleWatchdogFileSink(sinkPath);
-			sink.record({ ts: "2026-12-12T21:00:00.000Z", level: IDLE_REPORT_LEVEL, silenceMs: 300_000 });
-			sink.record({ ts: "2026-12-12T21:05:00.000Z", level: IDLE_REPORT_LEVEL, silenceMs: 300_000 });
+			sink.record({
+				ts: "2026-12-12T21:00:00.000Z",
+				level: IDLE_REPORT_LEVEL,
+				silenceMs: 300_000,
+			});
+			sink.record({
+				ts: "2026-12-12T21:05:00.000Z",
+				level: IDLE_REPORT_LEVEL,
+				silenceMs: 300_000,
+			});
 			const lines = readFileSync(sinkPath, "utf8").trim().split("\n");
 			expect(lines.length).toBe(2);
 			expect(JSON.parse(lines[0] as string).level).toBe(IDLE_REPORT_LEVEL);

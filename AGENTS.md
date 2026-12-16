@@ -206,11 +206,21 @@ release is verified against** (pi 1.10.0 → package `1.10.x`). The npm
 
 ```bash
 bun test        # all tests must pass
-bun run typecheck  # typecheck must be clean
+bun run check   # fast type check (bun check, ~1 s) — hook gate
+bun run fmt:check  # formatting must be clean (bun fmt, bunfig [fmt])
+bun run typecheck  # full incremental tsc — reflexive typecheck gate
 ```
 
-The same gate is enforced before every `git push` by `.githooks/pre-push`
-(activate per clone with `git config core.hooksPath .githooks`).
+Git hooks (activate per clone with `git config core.hooksPath .githooks`):
+- `.githooks/pre-commit` — `bun fmt --staged` (reformats and re-stages what is
+  committed) + `bun check`. Fast; no network.
+- `.githooks/pre-push` — the full gate: catalog regen diff, `bun test`,
+  `bun run check`, `bun run fmt:check` and the incremental tsc
+  (`bun run typecheck`).
+
+Formatter: `bun fmt` with the `[fmt]` block in `bunfig.toml` (hard tabs,
+print width 120; `.prettierignore` keeps the hand-curated Markdown catalogs
+unformatted). Run `bun fmt` before committing anything hand-edited.
 
 ## Test-suite budget
 

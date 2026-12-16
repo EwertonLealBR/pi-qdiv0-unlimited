@@ -12,11 +12,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import {
-	DEFAULT_DEBUG_WINDOW_DAYS,
-	parseDebugArgs,
-	type DebugWindow,
-} from "../src/debug-report.ts";
+import { DEFAULT_DEBUG_WINDOW_DAYS, parseDebugArgs, type DebugWindow } from "../src/debug-report.ts";
 import { registerQdiv0DebugCommand } from "../src/debug-command.ts";
 import { debugReportDirName, debugReportZipName } from "../src/debug-report.ts";
 
@@ -48,7 +44,14 @@ function fixtureAgentDir(): string {
 					api: "openai-completions",
 					model: "qwen3.8-flash",
 					responseId: "chatcmpl-1",
-					usage: { input: 10, output: 2, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 12 },
+					usage: {
+						input: 10,
+						output: 2,
+						cacheRead: 0,
+						cacheWrite: 0,
+						reasoning: 0,
+						totalTokens: 12,
+					},
 					stopReason: "stop",
 					timestamp: 1,
 				},
@@ -124,7 +127,16 @@ describe("issue #35 — /qdiv0-debug argument parsing", () => {
 	});
 
 	test("rejects malformed input with a usage message", () => {
-		for (const input of ["--window", "--window 0", "--window 91", "--window nope", "--out", "two topics", "--bogus", "topic --emit x"]) {
+		for (const input of [
+			"--window",
+			"--window 0",
+			"--window 91",
+			"--window nope",
+			"--out",
+			"two topics",
+			"--bogus",
+			"topic --emit x",
+		]) {
 			const parsed = parseDebugArgs(input);
 			expect(parsed.ok, input).toBe(false);
 			if (!parsed.ok) expect(parsed.error).toContain("Usage: /qdiv0-debug");
@@ -223,14 +235,22 @@ describe("issue #35 — /qdiv0-debug command flow", () => {
 			now: () => NOW,
 			fetchUsage: async (window, apiKey) => {
 				calls.push({ window, apiKey });
-				return { object: "usage.report", totals: { total_tokens: 42, by_model: [] } };
+				return {
+					object: "usage.report",
+					totals: { total_tokens: 42, by_model: [] },
+				};
 			},
 		});
 		const { ctx } = fakeCtx();
 
 		await commands[0]!.handler("--window 2", ctx);
 
-		expect(calls).toEqual([{ window: { start: "2026-11-10", end: "2026-11-11", days: 2 }, apiKey: "sk-test" }]);
+		expect(calls).toEqual([
+			{
+				window: { start: "2026-11-10", end: "2026-11-11", days: 2 },
+				apiKey: "sk-test",
+			},
+		]);
 		expect(existsSync(join(agentDir, debugReportDirName(NOW), "usage_window.json"))).toBe(true);
 	});
 

@@ -36,12 +36,7 @@
  */
 
 import { describe, expect, test } from "bun:test";
-import {
-	normalizeContext,
-	PI_AI_VERSION,
-	type AssistantMessage,
-	type Model,
-} from "@earendil-works/pi-ai";
+import { normalizeContext, PI_AI_VERSION, type AssistantMessage, type Model } from "@earendil-works/pi-ai";
 import { VERSION as PI_CODING_AGENT_VERSION } from "@earendil-works/pi-coding-agent";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
@@ -52,7 +47,10 @@ import { QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
 
 type Json = Record<string, unknown>;
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 function modelFor(id: string): Model<"openai-completions"> {
 	const entry = QDIV0_GENERATED_MODELS.find((e) => e.id === id);
@@ -90,20 +88,29 @@ interface CapturedMessage {
 }
 
 /** Drive one turn whose transcript carries a system message after the head. */
-async function runWithMidConversationSystemMessage(
-	model: Model<"openai-completions">,
-): Promise<CapturedMessage[]> {
+async function runWithMidConversationSystemMessage(model: Model<"openai-completions">): Promise<CapturedMessage[]> {
 	const gateway = capturingGateway();
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const context = normalizeContext({
 		systemPrompt: "You are a QDivZero helper",
 		messages: [
 			{ role: "user", content: [{ type: "text", text: "hi" }], timestamp: 1 },
-			{ role: "system", content: [{ type: "text", text: "Tools changed." }], timestamp: 2 },
-			{ role: "user", content: [{ type: "text", text: "again" }], timestamp: 3 },
+			{
+				role: "system",
+				content: [{ type: "text", text: "Tools changed." }],
+				timestamp: 2,
+			},
+			{
+				role: "user",
+				content: [{ type: "text", text: "again" }],
+				timestamp: 3,
+			},
 		] as never,
 	});
-	const stream = provider.stream(model, context, { apiKey: "sk-test", fetch: gateway.fetchImpl });
+	const stream = provider.stream(model, context, {
+		apiKey: "sk-test",
+		fetch: gateway.fetchImpl,
+	});
 	for await (const _event of stream) {
 		// consume to completion
 	}
@@ -149,10 +156,7 @@ describe("pi-ai 1.8.0 contract — the pinned runtime is at or above the 1.10.0 
 });
 
 describe("pi-ai 1.8.0 contract — QDivZero's gateway drops are retryable (#12605, #12622)", () => {
-	const newlyRetryable = [
-		"upstream_error: upstream SSE stream failed",
-		"provider stopped with: malformed_response",
-	];
+	const newlyRetryable = ["upstream_error: upstream SSE stream failed", "provider stopped with: malformed_response"];
 
 	for (const message of newlyRetryable) {
 		test(`"${message}" is retryable`, () => {

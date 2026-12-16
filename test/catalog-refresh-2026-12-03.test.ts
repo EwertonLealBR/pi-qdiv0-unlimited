@@ -66,8 +66,17 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 		expect(glm?.reasoning).toBe(true);
 		expect(glm?.input).toEqual(["text", "image"]);
 		expect(glm?.reasoningEffortValues).toEqual(["none", "minimal", "low", "medium", "high", "xhigh", "max"]);
-		expect(glm?.thinkingLevelMap).toEqual({ off: "none", xhigh: "xhigh", max: "max" });
-		expect(glm?.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+		expect(glm?.thinkingLevelMap).toEqual({
+			off: "none",
+			xhigh: "xhigh",
+			max: "max",
+		});
+		expect(glm?.cost).toEqual({
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+		});
 	});
 
 	test("fusion stays non-reasoning with no effort ladder", () => {
@@ -83,13 +92,22 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 			const model = byId.get(id);
 			expect(model, id).toBeDefined();
 			expect(model?.reasoningEffortValues).toEqual(["none", "low", "medium", "high", "xhigh"]);
-			expect(model?.thinkingLevelMap).toEqual({ off: "none", minimal: null, xhigh: "xhigh" });
+			expect(model?.thinkingLevelMap).toEqual({
+				off: "none",
+				minimal: null,
+				xhigh: "xhigh",
+			});
 		}
 	});
 
 	test("every entry's provider-consumed cost stays pinned to 0 (unlimited tier bills no credits)", () => {
 		for (const entry of QDIV0_GENERATED_MODELS) {
-			expect(entry.cost).toEqual({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
+			expect(entry.cost).toEqual({
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+			});
 		}
 	});
 

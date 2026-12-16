@@ -221,7 +221,14 @@ export function parseIdleWatchdogWindowMs(envValue?: string): number {
 export function resolveIdleWatchdogOptions(options: IdleWatchdogOptions = {}): ResolvedIdleWatchdogOptions {
 	const windowMs = options.windowMs ?? parseIdleWatchdogWindowMs();
 	if (windowMs === 0) {
-		return { enabled: false, windowMs: 0, abortAfterMs: 0, kickAfterMs: 0, reportAfterMs: 0, tickMs: DEFAULT_IDLE_TICK_MS };
+		return {
+			enabled: false,
+			windowMs: 0,
+			abortAfterMs: 0,
+			kickAfterMs: 0,
+			reportAfterMs: 0,
+			tickMs: DEFAULT_IDLE_TICK_MS,
+		};
 	}
 	const clamp = (value: number | undefined, fallback: number) => {
 		const raw = value ?? fallback;
@@ -474,7 +481,12 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 		}
 		// report: sidecar row + one warning, the operator-visible signal.
 		try {
-			sink.record({ ts: new Date(now()).toISOString(), level, silenceMs, active: state.active });
+			sink.record({
+				ts: new Date(now()).toISOString(),
+				level,
+				silenceMs,
+				active: state.active,
+			});
 		} catch {
 			// The sink already contains its own first-failure warning.
 		}
@@ -554,7 +566,13 @@ export function createIdleWatchdog(options: IdleWatchdogOptions = {}): RunningId
 			return timerStopped;
 		},
 		dispose: stop,
-	} as RunningIdleWatchdog & { tick(): void; events: IdleWatchdogEvents; setAbortHook(hook: () => void): void; timerUnrefd: boolean; timerStopped: boolean };
+	} as RunningIdleWatchdog & {
+		tick(): void;
+		events: IdleWatchdogEvents;
+		setAbortHook(hook: () => void): void;
+		timerUnrefd: boolean;
+		timerStopped: boolean;
+	};
 }
 
 // ── Registration ─────────────────────────────────────────────────────────
@@ -582,7 +600,11 @@ export function registerQdiv0IdleWatchdog(
 	},
 	options: IdleWatchdogOptions & {
 		/** Test seam: a ctx with abort() (and optionally isIdle()) instead of the captured event ctx. */
-		ctxOverride?: { abort: () => void; isIdle?: () => boolean; model?: unknown };
+		ctxOverride?: {
+			abort: () => void;
+			isIdle?: () => boolean;
+			model?: unknown;
+		};
 		/** Test seam: an already-running watchdog instance to wire taps into. */
 		watchdog?: RunningIdleWatchdog & {
 			setAbortHook(hook: () => void): void;
@@ -598,13 +620,15 @@ export function registerQdiv0IdleWatchdog(
 			timerStopped: boolean;
 		};
 	} = {},
-): (RegisteredIdleWatchdog & {
-	runActive(): boolean;
-	firedLevels(): string[];
-	pendingToolCalls(): readonly string[];
-	timerUnrefd: boolean;
-	timerStopped: boolean;
-}) | undefined {
+):
+	| (RegisteredIdleWatchdog & {
+			runActive(): boolean;
+			firedLevels(): string[];
+			pendingToolCalls(): readonly string[];
+			timerUnrefd: boolean;
+			timerStopped: boolean;
+	  })
+	| undefined {
 	const resolved = resolveIdleWatchdogOptions(options);
 	if (!resolved.enabled) return undefined;
 
@@ -631,14 +655,18 @@ export function registerQdiv0IdleWatchdog(
 			);
 		}
 		dog.setIdleGate(() => {
-		 try { return lastIdle(); } catch { return false; }
+			try {
+				return lastIdle();
+			} catch {
+				return false;
+			}
 		});
 		dog.setAbortHook(
 			options.ctxOverride
 				? () => options.ctxOverride?.abort()
 				: () => {
 						if (isHandlerCtx(lastCtx)) lastCtx.abort();
-				  },
+					},
 		);
 		const overrideIdle =
 			options.ctxOverride && typeof (options.ctxOverride as { isIdle?: unknown }).isIdle === "function"
@@ -647,8 +675,7 @@ export function registerQdiv0IdleWatchdog(
 		// The ctxOverride test seam also feeds the provider gate (D-3-07):
 		// ctx.model absent → no capture (historical behaviour); present → the
 		// same capture the production taps would deliver.
-		const overrideProvider =
-			options.ctxOverride !== undefined ? providerOfCtx(options.ctxOverride) : undefined;
+		const overrideProvider = options.ctxOverride !== undefined ? providerOfCtx(options.ctxOverride) : undefined;
 		dog.events.setActiveProvider(overrideProvider);
 		dog.setIdleGate(() => {
 			if (overrideIdle !== undefined) {
@@ -691,12 +718,11 @@ export function registerQdiv0IdleWatchdog(
 	const kick = options.kick ?? ((content: string) => pi.sendUserMessage(content, { deliverAs: "steer" }));
 
 	let lastCtx: { abort: () => void } | undefined;
-	const abortHook =
-		options.ctxOverride
-			? () => options.ctxOverride?.abort()
-			: () => {
-					if (isHandlerCtx(lastCtx)) lastCtx.abort();
-			  };
+	const abortHook = options.ctxOverride
+		? () => options.ctxOverride?.abort()
+		: () => {
+				if (isHandlerCtx(lastCtx)) lastCtx.abort();
+			};
 
 	const unsubs: Array<() => void> = [];
 	for (const event of ACTIVITY_EVENTS) {

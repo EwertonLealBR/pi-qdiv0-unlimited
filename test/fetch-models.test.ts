@@ -7,7 +7,10 @@ import {
 	mergeLiveWithGenerated,
 } from "../src/fetch-models.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: "https://api.qdiv0.com/v1",
+} as const;
 
 /** Minimal fetch stub returning a fixed JSON body with the given status. */
 function jsonFetch(body: unknown, status = 200): typeof fetch {
@@ -27,7 +30,10 @@ function hangingFetch(): typeof fetch {
 }
 
 /** Fetch stub capturing the request for assertions, then delegating. */
-function capturingFetch(delegate: typeof fetch): { fetch: typeof fetch; calls: Array<{ url: string; init: RequestInit }> } {
+function capturingFetch(delegate: typeof fetch): {
+	fetch: typeof fetch;
+	calls: Array<{ url: string; init: RequestInit }>;
+} {
 	const calls: Array<{ url: string; init: RequestInit }> = [];
 	const stub = (async (input: unknown, init?: RequestInit) => {
 		calls.push({ url: String(input), init: init ?? {} });
@@ -40,14 +46,20 @@ describe("listLiveModelIds", () => {
 	test("returns trimmed, de-duplicated live ids in order", async () => {
 		const ids = await listLiveModelIds({
 			baseUrl: SOURCE.baseUrl,
-			fetchImpl: jsonFetch({ data: [{ id: " qwen3.6 " }, { id: "qwen3.6" }, { id: "glm5.3-flash" }, { id: "" }, {}] }),
+			fetchImpl: jsonFetch({
+				data: [{ id: " qwen3.6 " }, { id: "qwen3.6" }, { id: "glm5.3-flash" }, { id: "" }, {}],
+			}),
 		});
 		expect(ids).toEqual(["qwen3.6", "glm5.3-flash"]);
 	});
 
 	test("sends Authorization bearer header when an api key is given", async () => {
 		const { fetch: stub, calls } = capturingFetch(jsonFetch({ data: [{ id: "qwen3.6" }] }));
-		await listLiveModelIds({ baseUrl: SOURCE.baseUrl, apiKey: "sk-test", fetchImpl: stub });
+		await listLiveModelIds({
+			baseUrl: SOURCE.baseUrl,
+			apiKey: "sk-test",
+			fetchImpl: stub,
+		});
 		expect(calls.length).toBe(1);
 		expect(calls[0]!.url).toBe(`${SOURCE.baseUrl}/models`);
 		const headers = calls[0]!.init.headers as Record<string, string>;
@@ -126,10 +138,7 @@ describe("mergeLiveWithGenerated", () => {
 		// public tier (pay-as-you-go, not part of the plan) and truly unknown
 		// ids stay unregistered — registering placeholders would fabricate
 		// capability claims the endpoint never made.
-		const merged = mergeLiveWithGenerated(
-			["public:qwen-3.8-27b", "public:gpt-6.1-sol", "brand-new-model"],
-			SOURCE,
-		);
+		const merged = mergeLiveWithGenerated(["public:qwen-3.8-27b", "public:gpt-6.1-sol", "brand-new-model"], SOURCE);
 		expect(merged.unknown).toEqual(["public:qwen-3.8-27b", "public:gpt-6.1-sol", "brand-new-model"]);
 		expect(merged.matched).toEqual([]);
 		expect(merged.models).toEqual([]);
@@ -187,18 +196,55 @@ describe("baselineModels", () => {
 
 	test("covers the plan models with their measured limits (unlimited + subscription)", () => {
 		const byIdAll = new Map(baselineModels(SOURCE).map((model) => [model.id, model]));
-		expect(byIdAll.get("subscription:z.ai/glm-5.3")).toMatchObject({ contextWindow: 327_680, maxTokens: 131_072, reasoning: true });
-		expect(byIdAll.get("subscription:moonshotai/kimi-k3.1-pro")).toMatchObject({ contextWindow: 1_113_088, maxTokens: 131_072, reasoning: true, input: ["text", "image"] });
-		expect(byIdAll.get("subscription:amazon/ergo-1.0")).toMatchObject({ contextWindow: 1_000_000, maxTokens: 131_072 });
+		expect(byIdAll.get("subscription:z.ai/glm-5.3")).toMatchObject({
+			contextWindow: 327_680,
+			maxTokens: 131_072,
+			reasoning: true,
+		});
+		expect(byIdAll.get("subscription:moonshotai/kimi-k3.1-pro")).toMatchObject({
+			contextWindow: 1_113_088,
+			maxTokens: 131_072,
+			reasoning: true,
+			input: ["text", "image"],
+		});
+		expect(byIdAll.get("subscription:amazon/ergo-1.0")).toMatchObject({
+			contextWindow: 1_000_000,
+			maxTokens: 131_072,
+		});
 	});
 
 	test("covers the five unlimited models with their measured limits", () => {
 		const byId = new Map(baselineModels(SOURCE).map((model) => [model.id, model]));
-		expect(byId.get("unlimited:qwen/qwen-3.8-27b")).toMatchObject({ contextWindow: 262_144, maxTokens: 262_144, reasoning: true, input: ["text", "image"] });
-		expect(byId.get("unlimited:qwen/qwen3.6-35b")).toMatchObject({ contextWindow: 256_000, maxTokens: 262_144, reasoning: true, input: ["text", "image"] });
-		expect(byId.get("unlimited:qwen/qwen4-35b")).toMatchObject({ contextWindow: 262_144, maxTokens: 262_144, reasoning: true, input: ["text", "image"] });
-		expect(byId.get("unlimited:fusion")).toMatchObject({ contextWindow: 262_144, maxTokens: 262_144, reasoning: false, input: ["text", "image"] });
-		expect(byId.get("unlimited:z.ai/glm-5.3-flash")).toMatchObject({ contextWindow: 1_000_000, maxTokens: 262_144, reasoning: true, input: ["text", "image"] });
+		expect(byId.get("unlimited:qwen/qwen-3.8-27b")).toMatchObject({
+			contextWindow: 262_144,
+			maxTokens: 262_144,
+			reasoning: true,
+			input: ["text", "image"],
+		});
+		expect(byId.get("unlimited:qwen/qwen3.6-35b")).toMatchObject({
+			contextWindow: 256_000,
+			maxTokens: 262_144,
+			reasoning: true,
+			input: ["text", "image"],
+		});
+		expect(byId.get("unlimited:qwen/qwen4-35b")).toMatchObject({
+			contextWindow: 262_144,
+			maxTokens: 262_144,
+			reasoning: true,
+			input: ["text", "image"],
+		});
+		expect(byId.get("unlimited:fusion")).toMatchObject({
+			contextWindow: 262_144,
+			maxTokens: 262_144,
+			reasoning: false,
+			input: ["text", "image"],
+		});
+		expect(byId.get("unlimited:z.ai/glm-5.3-flash")).toMatchObject({
+			contextWindow: 1_000_000,
+			maxTokens: 262_144,
+			reasoning: true,
+			input: ["text", "image"],
+		});
 	});
 
 	test("image input carries its provenance note", () => {
@@ -214,8 +260,16 @@ describe("fetchQdiv0CompatibleModels", () => {
 		const models = await fetchQdiv0CompatibleModels(SOURCE, {
 			fetchImpl: jsonFetch({
 				data: [
-					{ id: "unlimited:qwen/qwen4-35b", context_length: 262_144, capabilities: ["completion", "tools"] },
-					{ id: "subscription:z.ai/glm-5.3", context_length: 327_680, capabilities: ["completion", "vision"] },
+					{
+						id: "unlimited:qwen/qwen4-35b",
+						context_length: 262_144,
+						capabilities: ["completion", "tools"],
+					},
+					{
+						id: "subscription:z.ai/glm-5.3",
+						context_length: 327_680,
+						capabilities: ["completion", "vision"],
+					},
 				],
 			}),
 		});
@@ -232,7 +286,13 @@ describe("fetchQdiv0CompatibleModels", () => {
 	test("the endpoint's context_length wins over the snapshot", async () => {
 		const models = await fetchQdiv0CompatibleModels(SOURCE, {
 			fetchImpl: jsonFetch({
-				data: [{ id: "unlimited:qwen/qwen4-35b", context_length: 512_000, capabilities: ["completion"] }],
+				data: [
+					{
+						id: "unlimited:qwen/qwen4-35b",
+						context_length: 512_000,
+						capabilities: ["completion"],
+					},
+				],
 			}),
 		});
 		expect(models[0]!.contextWindow).toBe(512_000);

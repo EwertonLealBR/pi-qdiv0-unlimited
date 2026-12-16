@@ -19,12 +19,7 @@ import {
 	QDIV0_MODEL_FACTS,
 	QDIV0_MODEL_FACTS_META,
 } from "../src/model-facts.ts";
-import {
-	buildModelFacts,
-	FACT_CELLS,
-	overrideFieldKeys,
-	type Qdiv0ModelFacts,
-} from "../src/model-facts-core.ts";
+import { buildModelFacts, FACT_CELLS, overrideFieldKeys, type Qdiv0ModelFacts } from "../src/model-facts-core.ts";
 import { NON_CHAT_MODEL_IDS } from "../src/fetch-models.ts";
 import * as packageEntry from "../src/index.ts";
 
@@ -307,7 +302,7 @@ describe("provenance per cell (S5)", () => {
 		}
 	});
 
-	test("an unmeasured new-fact cell is sourced as \"none\", never as a document", () => {
+	test('an unmeasured new-fact cell is sourced as "none", never as a document', () => {
 		for (const id of CATALOG_IDS) {
 			const facts = factsById[id]!;
 			for (const cell of FACT_CELLS) {
@@ -436,12 +431,7 @@ describe("build-time guards: no cell without provenance (S5)", () => {
 	};
 
 	test("a fully declared model builds and derives its carried sources", () => {
-		const built = buildModelFacts(
-			[fixtureEntry as never],
-			{ "fixture-model": validDeclaration as never },
-			{},
-			meta,
-		);
+		const built = buildModelFacts([fixtureEntry as never], { "fixture-model": validDeclaration as never }, {}, meta);
 		expect(Object.keys(built)).toEqual(["fixture-model"]);
 		expect(built["fixture-model"]!.contextWindow).toBe(1_000);
 		expect(built["fixture-model"]!.notes).toEqual(["fixture note"]);
@@ -469,7 +459,12 @@ describe("build-time guards: no cell without provenance (S5)", () => {
 		expect(() =>
 			buildModelFacts(
 				[fixtureEntry as never],
-				{ "fixture-model": { ...validDeclaration, toolCalling: "grpc" } as never },
+				{
+					"fixture-model": {
+						...validDeclaration,
+						toolCalling: "grpc",
+					} as never,
+				},
 				{},
 				meta,
 			),

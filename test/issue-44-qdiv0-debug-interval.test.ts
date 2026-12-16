@@ -56,7 +56,14 @@ function assistantLine(timestamp: string, extra: Record<string, unknown> = {}): 
 			provider: "qdiv0",
 			api: "openai-completions",
 			model: "qwen3.6",
-			usage: { input: 200, output: 0, cacheRead: 0, cacheWrite: 0, reasoning: 0, totalTokens: 200 },
+			usage: {
+				input: 200,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				reasoning: 0,
+				totalTokens: 200,
+			},
 			stopReason: "stop",
 			timestamp: Date.parse(timestamp),
 			responseId: "chatcmpl-44",
@@ -74,9 +81,21 @@ function fixtureAgentDir(): string {
 	writeFileSync(
 		join(dir, "2026-11-10T09-00-00-000Z_a.jsonl"),
 		[
-			JSON.stringify({ type: "session", version: 3, id: "a", cwd: CWD_SECRET, timestamp: "2026-11-10T09:00:00.000Z" }),
-			JSON.stringify({ type: "message", message: { role: "user", content: CONTENT_LITERAL } }),
-			assistantLine("2026-11-10T09:00:00.000Z", { stopReason: "error", errorMessage: LONG_ERROR }),
+			JSON.stringify({
+				type: "session",
+				version: 3,
+				id: "a",
+				cwd: CWD_SECRET,
+				timestamp: "2026-11-10T09:00:00.000Z",
+			}),
+			JSON.stringify({
+				type: "message",
+				message: { role: "user", content: CONTENT_LITERAL },
+			}),
+			assistantLine("2026-11-10T09:00:00.000Z", {
+				stopReason: "error",
+				errorMessage: LONG_ERROR,
+			}),
 			assistantLine("2026-11-10T10:00:00.000Z"),
 			"",
 		].join("\n"),
@@ -85,7 +104,13 @@ function fixtureAgentDir(): string {
 	writeFileSync(
 		join(dir, "2026-11-11T11-45-00-000Z_b.jsonl"),
 		[
-			JSON.stringify({ type: "session", version: 3, id: "b", cwd: CWD_SECRET, timestamp: "2026-11-11T11:45:00.000Z" }),
+			JSON.stringify({
+				type: "session",
+				version: 3,
+				id: "b",
+				cwd: CWD_SECRET,
+				timestamp: "2026-11-11T11:45:00.000Z",
+			}),
 			assistantLine("2026-11-11T11:45:00.000Z"),
 			"",
 		].join("\n"),
@@ -135,11 +160,17 @@ describe("issue #44 — frozen failures: --interval argument boundary (B3)", () 
 
 	test("open-right ends now; open-left starts at the default window start", () => {
 		const openRight = parseFlexibleTime("2026-11-10 -", NOW);
-		expect(openRight).toMatchObject({ start: "2026-11-10T00:00:00.000Z", end: NOW.toISOString() });
+		expect(openRight).toMatchObject({
+			start: "2026-11-10T00:00:00.000Z",
+			end: NOW.toISOString(),
+		});
 
 		const openLeft = parseFlexibleTime("- 2026-11-10", NOW);
 		// rollingWindow(7, NOW) starts six days back: 2026-11-05 (inclusive 7-day window).
-		expect(openLeft).toMatchObject({ start: "2026-11-05T00:00:00.000Z", end: "2026-11-10T00:00:00.000Z" });
+		expect(openLeft).toMatchObject({
+			start: "2026-11-05T00:00:00.000Z",
+			end: "2026-11-10T00:00:00.000Z",
+		});
 	});
 
 	test("the usage line advertises only forms that parse (no 2año under the 90-day cap)", () => {
@@ -187,20 +218,36 @@ describe("issue #44 — frozen failures: interval windows (B4, A3)", () => {
 	test("an interval starting on a session's date includes it, at --window parity", async () => {
 		const agentDir = fixtureAgentDir();
 
-		const byInterval = await buildDebugReport({ agentDir, now: NOW, interval: "2026-11-10" });
+		const byInterval = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			interval: "2026-11-10",
+		});
 		// Point interval = from 2026-11-10 until now: the start-date session (a) and
 		// today's session (b) both belong to it — the start date must not be dropped.
 		expect(byInterval.counts.sessions).toBe(2);
 		expect(byInterval.counts.turns).toBe(3);
 
-		const byWindow = await buildDebugReport({ agentDir, now: NOW, windowDays: 2 });
-		expect(byWindow.window).toEqual({ start: "2026-11-10", end: "2026-11-11", days: 2 });
+		const byWindow = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 2,
+		});
+		expect(byWindow.window).toEqual({
+			start: "2026-11-10",
+			end: "2026-11-11",
+			days: 2,
+		});
 		expect(byWindow.counts.sessions).toBe(2);
 	});
 
 	test("same-day relative spans keep today's sessions", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, interval: "2h" });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			interval: "2h",
+		});
 		expect(report.counts.sessions).toBe(1);
 		expect(report.counts.turns).toBe(1);
 	});
@@ -217,14 +264,25 @@ describe("issue #44 — frozen failures: interval windows (B4, A3)", () => {
 describe("issue #44 — frozen failures: error_summary metadata (B2)", () => {
 	test("metadata.json carries error_summary with total and byClass", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		const metadata = report.metadata as Record<string, unknown>;
 
 		// Issue #79 adjustment (recorded): the class set gains "size_limit" —
 		// the request-size guard's own error class. Fixture data has none.
 		expect(metadata.error_summary).toEqual({
 			total: 1,
-			byClass: { overflow: 0, rate_limited: 0, size_limit: 0, invalid_request: 0, transport: 1, other: 0 },
+			byClass: {
+				overflow: 0,
+				rate_limited: 0,
+				size_limit: 0,
+				invalid_request: 0,
+				transport: 1,
+				other: 0,
+			},
 		});
 		const rendered = renderDebugReport(report);
 		expect(rendered.files["metadata.json"]).toContain('"error_summary"');
@@ -232,7 +290,11 @@ describe("issue #44 — frozen failures: error_summary metadata (B2)", () => {
 
 	test("error_summary total equals the errors.jsonl row count (zero-error report carries zeros)", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, interval: "2026-11-11" });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			interval: "2026-11-11",
+		});
 		const metadata = report.metadata as Record<string, any>;
 		expect(metadata.error_summary?.total).toBe(0);
 		// Issue #79 adjustment (recorded): the class set gains "size_limit".
@@ -252,7 +314,11 @@ describe("issue #44 — frozen failures: error_summary metadata (B2)", () => {
 describe("issue #44 — errors.jsonl and preview claims", () => {
 	test("a transport error drops its message; a gateway body is capped at 200 chars", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		const rendered = renderDebugReport(report);
 		const row = JSON.parse(rendered.files["errors.jsonl"]!.trim().split("\n")[0]!);
 
@@ -269,7 +335,12 @@ describe("issue #44 — errors.jsonl and preview claims", () => {
 		const dir = join(gatewayDir, "sessions", "--x--");
 		mkdirSync(dir, { recursive: true });
 		const gateway = JSON.stringify({
-			error: { message: "g".repeat(300), type: "invalid_request_error", code: "bad", param: "messages" },
+			error: {
+				message: "g".repeat(300),
+				type: "invalid_request_error",
+				code: "bad",
+				param: "messages",
+			},
 		});
 		writeFileSync(
 			join(dir, "2026-11-10T10-00-00-000Z_g.jsonl"),
@@ -289,7 +360,11 @@ describe("issue #44 — errors.jsonl and preview claims", () => {
 				"",
 			].join("\n"),
 		);
-		const gatewayReport = await buildDebugReport({ agentDir: gatewayDir, now: NOW, windowDays: 7 });
+		const gatewayReport = await buildDebugReport({
+			agentDir: gatewayDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		const gatewayRow = gatewayReport.errors[0]!;
 		expect(gatewayRow.message_truncated).toHaveLength(200);
 		expect(gatewayRow.message_hash).toBe(md5Short(gateway));
@@ -300,7 +375,11 @@ describe("issue #44 — errors.jsonl and preview claims", () => {
 
 	test("preview renders the documented errors line", async () => {
 		const agentDir = fixtureAgentDir();
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7 });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+		});
 		const rendered = renderDebugReport(report);
 		expect(rendered.preview).toContain("errors: 1 total (transport: 1)");
 	});
@@ -312,9 +391,16 @@ describe("issue #44 — frozen failures: sessions/ redaction scope (B5)", () => 
 	test("raw cwd never reaches any rendered file; transcript text stays under sessions/ only", async () => {
 		const agentDir = fixtureAgentDir();
 		const sessionsDir = join(agentDir, "sessions");
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7, sessionsDir });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+			sessionsDir,
+		});
 		// Issue #49: transcripts are opt-in; `sessions/` only exists with the flag.
-		const rendered = renderDebugReport(report, sessionsDir, { includePrompts: true });
+		const rendered = renderDebugReport(report, sessionsDir, {
+			includePrompts: true,
+		});
 
 		const names = Object.keys(rendered.files);
 		expect(names.some((name) => name.startsWith("sessions/"))).toBe(true);
@@ -339,7 +425,12 @@ describe("issue #44 — frozen failures: sessions/ redaction scope (B5)", () => 
 	test("the rendered README states the sessions/ exception instead of an absolute claim", async () => {
 		const agentDir = fixtureAgentDir();
 		const sessionsDir = join(agentDir, "sessions");
-		const report = await buildDebugReport({ agentDir, now: NOW, windowDays: 7, sessionsDir });
+		const report = await buildDebugReport({
+			agentDir,
+			now: NOW,
+			windowDays: 7,
+			sessionsDir,
+		});
 		const rendered = renderDebugReport(report, sessionsDir);
 		const readme = rendered.files["README.md"]!;
 

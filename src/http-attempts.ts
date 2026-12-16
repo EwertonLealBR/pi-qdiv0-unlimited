@@ -159,10 +159,7 @@ export function defaultHttpAttemptPath(): string {
  * issue #77). Never throws — the first failure warns once, then stays quiet so
  * a broken disk cannot spam the console or break a turn.
  */
-export function createHttpAttemptFileSink(
-	filePath?: string,
-	options: { maxLines?: number } = {},
-): HttpAttemptSink {
+export function createHttpAttemptFileSink(filePath?: string, options: { maxLines?: number } = {}): HttpAttemptSink {
 	return createBoundedJsonlSink({
 		resolvePath: () => filePath ?? defaultHttpAttemptPath(),
 		maxLines: options.maxLines ?? HTTP_ATTEMPTS_MAX_LINES,
@@ -289,7 +286,10 @@ export const QDIV0_ERROR_BODY_READ_TIMEOUT_MS_ENV = "QDIV0_ERROR_BODY_READ_TIMEO
  * error message, the body and any user content are never stored. Returns nulls
  * when the body is not a JSON error or cannot be read.
  */
-async function readGatewayErrorFields(response: Response, readTimeoutMs: number): Promise<{ type: string | null; code: string | null }> {
+async function readGatewayErrorFields(
+	response: Response,
+	readTimeoutMs: number,
+): Promise<{ type: string | null; code: string | null }> {
 	const empty = { type: null, code: null };
 	const body = response.clone().body;
 	if (!body) return empty;
@@ -302,9 +302,11 @@ async function readGatewayErrorFields(response: Response, readTimeoutMs: number)
 		// cancel never settles) must not hang the tap — the fields degrade to
 		// nulls and the attempt row still records status + timing.
 		const deadline =
-			readTimeoutMs > 0 ? new Promise<never>((_, reject) => {
-				setTimeout(() => reject(new Error("error-body-read-timeout")), readTimeoutMs).unref?.();
-			}) : undefined;
+			readTimeoutMs > 0
+				? new Promise<never>((_, reject) => {
+						setTimeout(() => reject(new Error("error-body-read-timeout")), readTimeoutMs).unref?.();
+					})
+				: undefined;
 		const readStep = () => (deadline ? Promise.race([reader.read(), deadline]) : reader.read());
 		for (;;) {
 			const { done, value } = (await readStep()) as ReadableStreamReadResult<Uint8Array>;
@@ -507,8 +509,7 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 					state.streamErrorCode = asString(chunk.error.code);
 				}
 				state.chunksComplete =
-					errorSeen ||
-					(state.id !== null && state.created !== null && state.finishReason !== null);
+					errorSeen || (state.id !== null && state.created !== null && state.finishReason !== null);
 			}
 			if (typeof userOnStreamEvent === "function") {
 				return (userOnStreamEvent as (c: unknown, m: unknown) => unknown)(chunk, model);
@@ -525,7 +526,11 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 			const recentStarts = starts.filter((start) => start.at >= at - START_WINDOW_MS).length + 1;
 			const recentSameModel =
 				starts.filter((start) => start.at >= at - START_WINDOW_MS && start.model === modelId).length + 1;
-			const tracked: OpenAttempt = { model: modelId, start: at, end: undefined };
+			const tracked: OpenAttempt = {
+				model: modelId,
+				start: at,
+				end: undefined,
+			};
 			const attempt_n = (state.attempts += 1);
 			open.push(tracked);
 			starts.push({ model: modelId, at });
@@ -618,7 +623,7 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 							? "request_size_limit"
 							: isContextCeilingMessage(message.errorMessage)
 								? CONTEXT_CEILING_ERROR_TYPE
-							: null
+								: null
 						: null);
 				const entry: HttpResponseRecord = {
 					kind: "response",

@@ -213,7 +213,6 @@ const DEFAULT_SERVED_SET_DEPS: ServedSetDeps = {
 	attributionEnabled: providerAttributionEnabled,
 };
 
-
 /** Served entry shape: every served model carries at least these. */
 type ServedModel = { id: string; api: string; type?: string } & {
 	headers?: Record<string, string>;
@@ -241,8 +240,7 @@ export function createServedSetComposer(
 	// on NON_CHAT_MODEL_IDS. Healthy paths are already clean (baselineModels
 	// and mergeLiveWithGenerated exclude non-chat ids), so this filter is a
 	// no-op outside the stale-restore scenario.
-	const isStoredNonChatChatEntry = (model: ServedModel): boolean =>
-		NON_CHAT_MODEL_IDS[model.id] !== undefined;
+	const isStoredNonChatChatEntry = (model: ServedModel): boolean => NON_CHAT_MODEL_IDS[model.id] !== undefined;
 
 	return <T extends ServedModel>(base: readonly T[]): T[] => {
 		const attributionEnabled = deps.attributionEnabled();
@@ -299,7 +297,10 @@ export async function createQdiv0CompatibleProvider(
 	options: Qdiv0CompatibleProviderOptions = {},
 ): Promise<Provider<"openai-completions">> {
 	const apiFactory = await resolveOpenAICompletionsApi();
-	const source: CatalogSource = { providerId: config.id, baseUrl: config.baseUrl };
+	const source: CatalogSource = {
+		providerId: config.id,
+		baseUrl: config.baseUrl,
+	};
 
 	// Last successful live /models result, shared between fetchModels (writes)
 	// and filterModels (reads). When set it is authoritative for what your key
@@ -328,8 +329,11 @@ export async function createQdiv0CompatibleProvider(
 			id: config.id,
 			name: config.name,
 			baseUrl: config.baseUrl,
-			auth: { apiKey: piAi.envApiKeyAuth(`${config.name} API key`, config.envVars) },
-			models: classifierModels.length > 0 ? [...baselineModels(source), ...classifierModels] : [...baselineModels(source)],
+			auth: {
+				apiKey: piAi.envApiKeyAuth(`${config.name} API key`, config.envVars),
+			},
+			models:
+				classifierModels.length > 0 ? [...baselineModels(source), ...classifierModels] : [...baselineModels(source)],
 			fetchModels: async (context: RefreshModelsContext) => {
 				const credential = context.credential;
 				const resolved = await resolveCatalog(source, {
@@ -377,11 +381,11 @@ export async function createQdiv0CompatibleProvider(
 			//   INSIDE the sanitizer on purpose: the strict pass sees the base
 			//   payload first, then the gateway-extension tool types are appended.
 			// - Strict sanitizer (innermost): schema conformance of the wire payload,
-	//   plus the PI WEB alias wire-id rewrite. The alias map is passed
-	//   unconditionally: on bare pi, pi core resolves virtual models to physical
-	//   ids before the provider's stream ever runs, so the rewrite is a no-op
-	//   there; on a PI WEB host it keeps the short host-facing ids off the wire
-	//   (the gateway answers those with empty 200s — measured 2026-12-15).
+			//   plus the PI WEB alias wire-id rewrite. The alias map is passed
+			//   unconditionally: on bare pi, pi core resolves virtual models to physical
+			//   ids before the provider's stream ever runs, so the rewrite is a no-op
+			//   there; on a PI WEB host it keeps the short host-facing ids off the wire
+			//   (the gateway answers those with empty 200s — measured 2026-12-15).
 			api: withHttpAttemptCapture(
 				withStreamIdleGuard(
 					withRequestSizeGuard(

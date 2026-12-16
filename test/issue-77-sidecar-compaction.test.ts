@@ -37,7 +37,11 @@ function lines(path: string): Array<{ n: number }> {
 }
 
 /** One writer per sidecar, so every sink is measured against the same plan. */
-const SINKS: Array<{ name: string; file: string; make: (path: string, maxLines: number) => Writer }> = [
+const SINKS: Array<{
+	name: string;
+	file: string;
+	make: (path: string, maxLines: number) => Writer;
+}> = [
 	{
 		name: "http-attempts",
 		file: "qdiv0-http-attempts.jsonl",

@@ -27,12 +27,21 @@ afterAll(() => {
 
 async function callTool(name: string, params: Record<string, unknown>, signal?: AbortSignal) {
 	const tool = qdiv0MultimodalTools().find((entry) => entry.name === name)!;
-	return (await tool.execute("test-call", params as never, signal ?? new AbortController().signal, undefined, {} as never)) as unknown as { content: { text: string }[]; isError?: boolean };
+	return (await tool.execute(
+		"test-call",
+		params as never,
+		signal ?? new AbortController().signal,
+		undefined,
+		{} as never,
+	)) as unknown as { content: { text: string }[]; isError?: boolean };
 }
 
 describe("tool registration", () => {
 	test("four multimodal tools register with the documented names and deferral", () => {
-		const tools = qdiv0MultimodalTools().map((entry) => ({ name: entry.name, exposure: entry.exposure }));
+		const tools = qdiv0MultimodalTools().map((entry) => ({
+			name: entry.name,
+			exposure: entry.exposure,
+		}));
 		expect(tools).toEqual([
 			{ name: "qdiv0_generate_image", exposure: "deferred" },
 			{ name: "qdiv0_edit_image", exposure: "deferred" },
@@ -48,7 +57,13 @@ describe("qdiv0_attach_document + the chat attachment path", () => {
 		writeFileSync(pdf, Buffer.from("%PDF-1.4 test"));
 		process.env.QDIV0_OUTPUT_DIR = outputDir;
 		const staging = qdiv0MultimodalTools().find((entry) => entry.name === "qdiv0_attach_document")!;
-		const result = (await staging.execute("c", { files: [pdf] } as never, undefined, undefined, {} as never)) as unknown as { content: { text: string }[]; isError?: boolean };
+		const result = (await staging.execute(
+			"c",
+			{ files: [pdf] } as never,
+			undefined,
+			undefined,
+			{} as never,
+		)) as unknown as { content: { text: string }[]; isError?: boolean };
 		expect(result.isError).toBeFalsy();
 		expect(stagedAttachmentCount()).toBe(1);
 
@@ -77,7 +92,10 @@ describe("qdiv0_attach_document + the chat attachment path", () => {
 
 	test("a payload without any user message keeps the stage for a later request", () => {
 		takeStagedAttachments(); // clear
-		const result = appendStagedAttachments({ model: "m", messages: [{ role: "system", content: "s" }] });
+		const result = appendStagedAttachments({
+			model: "m",
+			messages: [{ role: "system", content: "s" }],
+		});
 		expect(result.filenames).toEqual([]);
 		// The stage survives: nothing was silently dropped.
 		expect(stagedAttachmentCount()).toBeGreaterThanOrEqual(0);
@@ -86,7 +104,13 @@ describe("qdiv0_attach_document + the chat attachment path", () => {
 	test("unsupported extensions and paths outside the workspace are refused before staging", async () => {
 		takeStagedAttachments();
 		const staging = qdiv0MultimodalTools().find((entry) => entry.name === "qdiv0_attach_document")!;
-		const result = (await staging.execute("c", { files: ["/etc/passwd"] } as never, undefined, undefined, {} as never)) as unknown as { isError?: boolean; details?: { message: string } };
+		const result = (await staging.execute(
+			"c",
+			{ files: ["/etc/passwd"] } as never,
+			undefined,
+			undefined,
+			{} as never,
+		)) as unknown as { isError?: boolean; details?: { message: string } };
 		expect(result.isError).toBe(true);
 		expect(stagedAttachmentCount()).toBe(0);
 	});
@@ -106,7 +130,10 @@ describe("image/video tool request wiring (injected fetch)", () => {
 				requestBody = typeof init?.body === "string" ? init.body : "";
 				return new Response(JSON.stringify({ data: [{ b64_json: png.toString("base64") }] }), { status: 200 });
 			}) as typeof fetch;
-			const result = await callTool("qdiv0_generate_image", { prompt: "a red square", size: "1024x1024" });
+			const result = await callTool("qdiv0_generate_image", {
+				prompt: "a red square",
+				size: "1024x1024",
+			});
 			expect(result.content[0]!).toBeDefined();
 			expect(result.isError).toBeFalsy();
 			expect(requestUrl).toBe("https://api.qdiv0.com/v1/images/generations");
@@ -126,7 +153,9 @@ describe("image/video tool request wiring (injected fetch)", () => {
 		const originalFetch = globalThis.fetch;
 		try {
 			(globalThis as { fetch: typeof fetch }).fetch = (async () =>
-				new Response("GPU selection or capacity is unavailable.", { status: 400 })) as unknown as typeof fetch;
+				new Response("GPU selection or capacity is unavailable.", {
+					status: 400,
+				})) as unknown as typeof fetch;
 			const result = await callTool("qdiv0_generate_image", { prompt: "x" });
 			expect(result.isError).toBe(true);
 			expect(result.content[0]!.text).toContain("HTTP 400");
@@ -146,7 +175,10 @@ describe("image/video tool request wiring (injected fetch)", () => {
 					status: 200,
 					headers: { "content-type": "video/mp4" },
 				})) as unknown as typeof fetch;
-			const result = await callTool("qdiv0_generate_video", { prompt: "a cat", seconds: 4 });
+			const result = await callTool("qdiv0_generate_video", {
+				prompt: "a cat",
+				seconds: 4,
+			});
 			expect(result.isError).toBeFalsy();
 			expect(result.content[0]!.text).toMatch(/Video saved: .* \(8 bytes\)/);
 		} finally {
@@ -159,8 +191,13 @@ describe("image/video tool request wiring (injected fetch)", () => {
 		const originalFetch = globalThis.fetch;
 		try {
 			(globalThis as { fetch: typeof fetch }).fetch = (async () =>
-				new Response("GPU selection or capacity is unavailable.", { status: 400 })) as unknown as typeof fetch;
-			const result = await callTool("qdiv0_generate_video", { prompt: "x", seconds: 4 });
+				new Response("GPU selection or capacity is unavailable.", {
+					status: 400,
+				})) as unknown as typeof fetch;
+			const result = await callTool("qdiv0_generate_video", {
+				prompt: "x",
+				seconds: 4,
+			});
 			expect(result.isError).toBe(true);
 			expect(result.content[0]!.text).toContain("HTTP 400");
 		} finally {
@@ -176,7 +213,10 @@ describe("image/video tool request wiring (injected fetch)", () => {
 				called++;
 				return new Response("{}", { status: 200 });
 			}) as unknown as typeof fetch;
-			const result = await callTool("qdiv0_generate_video", { prompt: "x", seconds: 2 });
+			const result = await callTool("qdiv0_generate_video", {
+				prompt: "x",
+				seconds: 2,
+			});
 			expect(result.isError).toBe(true);
 			expect(called).toBe(0);
 		} finally {

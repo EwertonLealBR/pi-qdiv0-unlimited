@@ -23,7 +23,10 @@ import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { NON_CHAT_MODEL_IDS, mergeLiveWithGenerated } from "../src/fetch-models.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 /** A stored chat entry with the shape an old package version persisted. */
 function staleChatEntry(id: string): Model<"openai-completions"> {
@@ -75,18 +78,17 @@ describe("issue #32 — stale store non-chat ids on the QDivZero catalog", () =>
 	});
 
 	test("non-chat live rows never register, even when the store restored an id like them", async () => {
-		const merged = mergeLiveWithGenerated(
-			["public:qwen/qwen3-embedding-8b"],
-			SOURCE,
-			undefined,
-			[{ id: "public:qwen/qwen3-embedding-8b", mode: "embedding" }],
-		);
+		const merged = mergeLiveWithGenerated(["public:qwen/qwen3-embedding-8b"], SOURCE, undefined, [
+			{ id: "public:qwen/qwen3-embedding-8b", mode: "embedding" },
+		]);
 		expect(merged.models).toEqual([]);
 		expect(merged.nonChat).toEqual(["public:qwen/qwen3-embedding-8b"]);
 
 		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 		await provider.refreshModels!(
-			refreshContext({ stored: storedEntry([staleChatEntry("public:qwen/qwen3-embedding-8b")]) as never }),
+			refreshContext({
+				stored: storedEntry([staleChatEntry("public:qwen/qwen3-embedding-8b")]) as never,
+			}),
 		);
 		// The stored entry passes the read path untouched (catalog scope: the
 		// store decides which ids exist), but a live refresh classifies the id

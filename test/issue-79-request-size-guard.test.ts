@@ -72,12 +72,20 @@ function bigTextOnce(chars: number): string {
 /** A payload serialized size ≥ `bytes` via one huge user message. */
 function oversizePayload(bytes: number): Record<string, unknown> {
 	// JSON wrapper overhead ~40 chars; the string itself is the body.
-	return { model: "m", stream: true, messages: [{ role: "user", content: bigTextOnce(bytes) }] };
+	return {
+		model: "m",
+		stream: true,
+		messages: [{ role: "user", content: bigTextOnce(bytes) }],
+	};
 }
 
 /** A payload comfortably under every threshold. */
 function smallPayload(): Record<string, unknown> {
-	return { model: "m", stream: true, messages: [{ role: "user", content: "hi" }] };
+	return {
+		model: "m",
+		stream: true,
+		messages: [{ role: "user", content: "hi" }],
+	};
 }
 
 /** Agent-dir isolation: the tests must never touch the developer's sidecars. */
@@ -101,7 +109,10 @@ function scriptedApi(feed: Record<string, unknown> = smallPayload()): ProviderSt
 			// pi-ai order: onPayload runs INSIDE the try, before the request.
 			if (onPayload) await onPayload(feed, { id: "m" });
 			const response = await fetchImpl!("https://api.qdiv0.com/v1/chat/completions", { method: "POST", body: "{}" });
-			if (response.status >= 400) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+			if (response.status >= 400)
+				throw Object.assign(new Error(`HTTP ${response.status}`), {
+					status: response.status,
+				});
 			return {
 				role: "assistant",
 				provider: "qdiv0",
@@ -109,7 +120,14 @@ function scriptedApi(feed: Record<string, unknown> = smallPayload()): ProviderSt
 				model: "m",
 				responseId: "chatcmpl-ok",
 				content: [{ type: "text", text: "ok" }],
-				usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+				usage: {
+					input: 1,
+					output: 1,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 2,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
 				stopReason: "stop",
 				timestamp: NOW.getTime(),
 			} as AssistantMessage;
@@ -120,7 +138,14 @@ function scriptedApi(feed: Record<string, unknown> = smallPayload()): ProviderSt
 				api: "openai-completions",
 				model: "m",
 				content: [],
-				usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+				usage: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 0,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
 				stopReason: "error",
 				errorMessage: error instanceof Error ? error.message : String(error),
 				timestamp: NOW.getTime(),
@@ -141,15 +166,19 @@ function scriptedApi(feed: Record<string, unknown> = smallPayload()): ProviderSt
 	return {
 		stream: (_model: unknown, _context: unknown, streamOptions: unknown) =>
 			makeStream(streamOptions as Record<string, unknown> | undefined) as never,
-		streamSimple: (_model: unknown, _context: unknown, streamOptions: unknown) => ({
-			[Symbol.asyncIterator]: async function* () {},
-			result: () => run(streamOptions as Record<string, unknown> | undefined),
-			onPayload: (streamOptions as Record<string, unknown> | undefined)?.onPayload,
-		}) as never,
+		streamSimple: (_model: unknown, _context: unknown, streamOptions: unknown) =>
+			({
+				[Symbol.asyncIterator]: async function* () {},
+				result: () => run(streamOptions as Record<string, unknown> | undefined),
+				onPayload: (streamOptions as Record<string, unknown> | undefined)?.onPayload,
+			}) as never,
 	} as unknown as ProviderStreams;
 }
 
-function recordedSink(): { entries: HttpAttemptEntry[]; sink: HttpAttemptSink } {
+function recordedSink(): {
+	entries: HttpAttemptEntry[];
+	sink: HttpAttemptSink;
+} {
 	const entries: HttpAttemptEntry[] = [];
 	return { entries, sink: { record: (entry) => entries.push(entry) } };
 }
@@ -164,7 +193,9 @@ async function terminalOf(stream: { result: () => Promise<AssistantMessage> }): 
 	return stream.result();
 }
 
-function asFetch(fn: (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => Promise<Response> | Response): typeof fetch {
+function asFetch(
+	fn: (url: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => Promise<Response> | Response,
+): typeof fetch {
 	return fn as unknown as typeof fetch;
 }
 
@@ -250,7 +281,12 @@ describe("issue #79 — terminal error wording (the retry-chain contract)", () =
 
 	test("isContextOverflow returns false for the real terminal message (the anti-compaction contract)", () => {
 		const message = requestSizeLimitErrorMessage(6_080_189, LIMIT);
-		expect(isContextOverflow({ stopReason: "error", errorMessage: message } as AssistantMessage)).toBe(false);
+		expect(
+			isContextOverflow({
+				stopReason: "error",
+				errorMessage: message,
+			} as AssistantMessage),
+		).toBe(false);
 	});
 
 	test("isRetryableAssistantError keeps rejecting the message after pi-ai wraps it", () => {
@@ -258,7 +294,12 @@ describe("issue #79 — terminal error wording (the retry-chain contract)", () =
 		// → the message survives verbatim; assert the wrapped forms too.
 		const raw = requestSizeLimitErrorMessage(6_080_189, LIMIT);
 		for (const wrapped of [raw, `Error: ${raw}`, `${raw}: cause detail`, `cause: ${raw}`]) {
-			expect(isRetryableAssistantError({ stopReason: "error", errorMessage: wrapped } as AssistantMessage)).toBe(false);
+			expect(
+				isRetryableAssistantError({
+					stopReason: "error",
+					errorMessage: wrapped,
+				} as AssistantMessage),
+			).toBe(false);
 		}
 	});
 });
@@ -289,7 +330,10 @@ describe("issue #79 — withRequestSizeGuard (the fail-fast contract)", () => {
 		// oversize payload must die at the hook — the fetch is never reached.
 		const payload = oversizePayload(6_000_000);
 		const inner = scriptedApi(payload);
-		const wrapped = withRequestSizeGuard(inner, { maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES, spillDir });
+		const wrapped = withRequestSizeGuard(inner, {
+			maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES,
+			spillDir,
+		});
 		const stream = wrapped.stream({ id: "m" } as never, {} as never, {
 			fetch: asFetch(() => {
 				fetchCalls += 1;
@@ -304,7 +348,9 @@ describe("issue #79 — withRequestSizeGuard (the fail-fast contract)", () => {
 		// construction is pinned by the small-spill message test above, so here
 		// the assertion is structural — re-spilling 6 MB just to diff the message
 		// would double the suite's serialization cost for zero extra coverage.
-		expect(terminal.errorMessage).toContain(`exceeds QDivZero gateway limit (${terminalOf_bytes(payload)} bytes > ${DEFAULT_QDIV0_MAX_REQUEST_BYTES})`);
+		expect(terminal.errorMessage).toContain(
+			`exceeds QDivZero gateway limit (${terminalOf_bytes(payload)} bytes > ${DEFAULT_QDIV0_MAX_REQUEST_BYTES})`,
+		);
 		expect(terminal.errorMessage).toContain("was preserved at ");
 		expect(terminal.errorMessage).toContain("Compact or truncate the request; blind retries always fail at this size.");
 		expect(isRetryableAssistantError(terminal)).toBe(false);
@@ -340,7 +386,9 @@ describe("issue #79 — withRequestSizeGuard (the fail-fast contract)", () => {
 		const seen: unknown[] = [];
 		const inner: ProviderStreams = {
 			stream: (_m: unknown, _c: unknown, o: unknown) => {
-				const opts = o as { onPayload?: (p: unknown, m: unknown) => Promise<unknown> };
+				const opts = o as {
+					onPayload?: (p: unknown, m: unknown) => Promise<unknown>;
+				};
 				return { onPayload: opts.onPayload } as never;
 			},
 		} as unknown as ProviderStreams;
@@ -350,7 +398,9 @@ describe("issue #79 — withRequestSizeGuard (the fail-fast contract)", () => {
 				seen.push(payload);
 				return payload;
 			},
-		}) as unknown as { onPayload?: (p: unknown, m: unknown) => Promise<unknown> };
+		}) as unknown as {
+			onPayload?: (p: unknown, m: unknown) => Promise<unknown>;
+		};
 		const payload = smallPayload();
 		const result = await opts.onPayload!(payload, { id: "m" });
 		expect(seen).toHaveLength(1);
@@ -411,7 +461,12 @@ describe("issue #79 — spillover (Fix 3)", () => {
 		const spill = spillOversizeUserMessage(text, "sess-1", scratch());
 		const message = requestSizeLimitErrorMessage(6_000_000, DEFAULT_QDIV0_MAX_REQUEST_BYTES, spill);
 		expect(message).toContain(spill.path!);
-		expect(isRetryableAssistantError({ stopReason: "error", errorMessage: message } as AssistantMessage)).toBe(false);
+		expect(
+			isRetryableAssistantError({
+				stopReason: "error",
+				errorMessage: message,
+			} as AssistantMessage),
+		).toBe(false);
 	});
 
 	test("an unwritable spill dir degrades to a no-path pointer — the turn still fails fast", () => {
@@ -433,7 +488,10 @@ describe("issue #79 — anti-freeze end-to-end (the Valendra 503 scenario)", () 
 		const responses = [new Response(VALENDRA, { status: 503 }), new Response(VALENDRA, { status: 503 })];
 		let fetchCalls = 0;
 		const inner = scriptedApi(oversizePayload(4_600_000));
-		const wrapped = withRequestSizeGuard(inner, { maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES, spillDir: scratch() });
+		const wrapped = withRequestSizeGuard(inner, {
+			maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES,
+			spillDir: scratch(),
+		});
 		const stream = wrapped.stream({ id: "m" } as never, {} as never, {
 			fetch: asFetch(() => {
 				fetchCalls += 1;
@@ -458,11 +516,19 @@ describe("issue #79 — evidence sidecar", () => {
 		// The oversize payload dies at the guard's hook; the tap's response record
 		// must still carry the size-limit signal even though NO fetch happened.
 		const inner = scriptedApi(oversizePayload(4_600_000));
-		const tap = withHttpAttemptCapture(withRequestSizeGuard(inner, { maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES, spillDir: scratch() }), {
-			sink,
-			now: () => NOW,
+		const tap = withHttpAttemptCapture(
+			withRequestSizeGuard(inner, {
+				maxBytes: DEFAULT_QDIV0_MAX_REQUEST_BYTES,
+				spillDir: scratch(),
+			}),
+			{
+				sink,
+				now: () => NOW,
+			},
+		);
+		const stream = tap.stream({ id: "m" } as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(new Response(null, { status: 200 }))),
 		});
-		const stream = tap.stream({ id: "m" } as never, {} as never, { fetch: asFetch(() => Promise.resolve(new Response(null, { status: 200 }))) });
 		await terminalOf(stream as never);
 		const responseRow = entries.find((entry) => entry.kind === "response");
 		expect(responseRow).toBeDefined();
@@ -489,7 +555,9 @@ describe("issue #79 — record shape (no content, no credential)", () => {
 		isolateAgentDir();
 		const inner = scriptedApi();
 		const tap = withHttpAttemptCapture(withRequestSizeGuard(inner, { maxBytes: 1000 }), { sink, now: () => NOW });
-		const stream = tap.stream({ id: "m" } as never, {} as never, { fetch: asFetch(() => Promise.resolve(new Response(null, { status: 200 }))) });
+		const stream = tap.stream({ id: "m" } as never, {} as never, {
+			fetch: asFetch(() => Promise.resolve(new Response(null, { status: 200 }))),
+		});
 		await terminalOf(stream as never);
 		const responseRow = entries.find((entry) => entry.kind === "response") as Record<string, unknown> | undefined;
 		expect(responseRow).toBeDefined();

@@ -51,12 +51,19 @@ const fetchImpl = (async () =>
 				controller.close();
 			},
 		}),
-		{ status: 200, headers: { "content-type": "text/event-stream", "cf-ray": "child-ray" } },
+		{
+			status: 200,
+			headers: { "content-type": "text/event-stream", "cf-ray": "child-ray" },
+		},
 	)) as unknown as typeof fetch;
 
 const stream = provider.stream(
 	toModel(entry, { providerId: "qdiv0", baseUrl: "https://api.qdiv0.com/v1" }),
-	normalizeContext({ systemPrompt: "child probe", messages: [{ role: "user", content: "hi" }] as never, tools: [] }),
+	normalizeContext({
+		systemPrompt: "child probe",
+		messages: [{ role: "user", content: "hi" }] as never,
+		tools: [],
+	}),
 	{ apiKey: "sk-test", fetch: fetchImpl },
 );
 for await (const _event of stream) {

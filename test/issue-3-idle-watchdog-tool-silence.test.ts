@@ -123,7 +123,7 @@ function harness(): Harness {
 		advance(ticks: number) {
 			for (let i = 0; i < ticks; i++) {
 				t += DEFAULT_IDLE_TICK_MS;
-				for (let index = 0; index < timers.length; ) {
+				for (let index = 0; index < timers.length;) {
 					const timer = timers[index]!;
 					if (timer.fireAt <= t) {
 						timers.splice(index, 1);
@@ -141,8 +141,17 @@ function harness(): Harness {
 	};
 }
 
-const TOOL_START = (toolCallId: string) => ({ toolCallId, toolName: "bash", args: { command: "sleep 110" } });
-const TOOL_END = (toolCallId: string) => ({ toolCallId, toolName: "bash", result: {}, isError: false });
+const TOOL_START = (toolCallId: string) => ({
+	toolCallId,
+	toolName: "bash",
+	args: { command: "sleep 110" },
+});
+const TOOL_END = (toolCallId: string) => ({
+	toolCallId,
+	toolName: "bash",
+	result: {},
+	isError: false,
+});
 
 describe("issue #3 — defaults stay ordered above ordinary gate wall time", () => {
 	test("window 900 s, abort 300 s, kick 600 s, report 900 s, tick 30 s", () => {
@@ -252,7 +261,14 @@ describe("issue #3 — a pending tool call suspends the ladder", () => {
 		// A streamed tool update rides the same taps as every other activity.
 		t = 30_000;
 		for (const handler of handlers.get("tool_execution_update") ?? []) {
-			await handler({ toolCallId: "call-1", toolName: "bash", partialResult: "still running" }, {});
+			await handler(
+				{
+					toolCallId: "call-1",
+					toolName: "bash",
+					partialResult: "still running",
+				},
+				{},
+			);
 		}
 		expect(dog.events.lastActivityAt()).toBe(t);
 		direct?.dispose();

@@ -14,7 +14,10 @@ import {
 // ── Harness ───────────────────────────────────────────────────────────────
 
 function fakePi() {
-	const recorded: Array<{ name: string; handler: (args: string, ctx: unknown) => Promise<void> }> = [];
+	const recorded: Array<{
+		name: string;
+		handler: (args: string, ctx: unknown) => Promise<void>;
+	}> = [];
 	const pi = {
 		registerCommand: (name: string, definition: { handler: (args: string, ctx: unknown) => Promise<void> }) => {
 			recorded.push({ name, handler: definition.handler });
@@ -110,7 +113,11 @@ function creditsFixture(): CreditsReport {
 				name: "Whisper Large v3 Turbo",
 				audio_per_hour: 0.006,
 			},
-			{ model: "subscription:cloudflare/clef-flash", name: "Clef Flash", execution_priced: true },
+			{
+				model: "subscription:cloudflare/clef-flash",
+				name: "Clef Flash",
+				execution_priced: true,
+			},
 		],
 	};
 }
@@ -143,7 +150,9 @@ describe("/qdiv0-usage command", () => {
 		const captured: CapturedRequest[] = [];
 		const { pi, recorded } = fakePi();
 		const { ctx, notifications } = fakeCtx("sk-test");
-		registerQdiv0UsageCommand(pi, { fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured) });
+		registerQdiv0UsageCommand(pi, {
+			fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured),
+		});
 		await recorded[0]!.handler("yesterday", ctx);
 
 		expect(captured.length).toBe(0);
@@ -155,7 +164,9 @@ describe("/qdiv0-usage command", () => {
 		const captured: CapturedRequest[] = [];
 		const { pi, recorded } = fakePi();
 		const { ctx, notifications } = fakeCtx("sk-test");
-		registerQdiv0UsageCommand(pi, { fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured) });
+		registerQdiv0UsageCommand(pi, {
+			fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured),
+		});
 		await recorded[0]!.handler("--help", ctx);
 
 		expect(captured.length).toBe(0);
@@ -173,7 +184,9 @@ describe("/qdiv0-usage against GET /v1/billing/subscriptions/credits", () => {
 		const { ctx, notifications } = fakeCtx("sk-registry");
 		const env = envScope();
 		env.set("sk-env");
-		registerQdiv0UsageCommand(pi, { fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured) });
+		registerQdiv0UsageCommand(pi, {
+			fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured),
+		});
 		await recorded[0]!.handler("", ctx);
 		env.restore();
 
@@ -208,7 +221,9 @@ describe("/qdiv0-usage against GET /v1/billing/subscriptions/credits", () => {
 		const { ctx, notifications } = fakeCtx(undefined);
 		const env = envScope();
 		env.set("sk-env");
-		registerQdiv0UsageCommand(pi, { fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured) });
+		registerQdiv0UsageCommand(pi, {
+			fetchImpl: recordingFetch(jsonResponse(creditsFixture()), captured),
+		});
 		await recorded[0]!.handler("", ctx);
 		env.restore();
 
@@ -264,7 +279,9 @@ describe("/qdiv0-usage error reporting", () => {
 
 	test("429 surfaces Retry-After", async () => {
 		const result = await run(
-			jsonResponse({ error: { message: "Rate limit exceeded" } }, 429, { "retry-after": "7" }),
+			jsonResponse({ error: { message: "Rate limit exceeded" } }, 429, {
+				"retry-after": "7",
+			}),
 		);
 		expect(result.level).toBe("warning");
 		expect(result.message).toContain("429");
@@ -284,9 +301,7 @@ describe("/qdiv0-usage error reporting", () => {
 	});
 
 	test("a non-JSON error body degrades to the status alone", async () => {
-		const result = await run(
-			new Response("<html>edge error</html>", { status: 524 }),
-		);
+		const result = await run(new Response("<html>edge error</html>", { status: 524 }));
 		expect(result.level).toBe("warning");
 		expect(result.message).toContain("524");
 	});

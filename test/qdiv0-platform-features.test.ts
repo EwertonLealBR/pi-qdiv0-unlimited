@@ -26,7 +26,9 @@ describe("platform tool config", () => {
 	});
 
 	test("QDIV0_VECTOR_DB builds the retrieval tool with its optional fields", () => {
-		const bare = resolvePlatformToolConfig({ QDIV0_VECTOR_DB: "  docs  " }).tools;
+		const bare = resolvePlatformToolConfig({
+			QDIV0_VECTOR_DB: "  docs  ",
+		}).tools;
 		expect(bare).toEqual([{ type: "flexible_vector_database_search", vector_database: "docs" }]);
 
 		const full = resolvePlatformToolConfig({
@@ -47,12 +49,18 @@ describe("platform tool config", () => {
 	});
 
 	test("a non-positive top_k is dropped, not forwarded", () => {
-		const tools = resolvePlatformToolConfig({ QDIV0_VECTOR_DB: "docs", QDIV0_VECTOR_TOP_K: "-3" }).tools;
+		const tools = resolvePlatformToolConfig({
+			QDIV0_VECTOR_DB: "docs",
+			QDIV0_VECTOR_TOP_K: "-3",
+		}).tools;
 		expect(tools[0]).not.toHaveProperty("top_k");
 	});
 
 	test("web search and retrieval compose in a fixed order", () => {
-		const tools = resolvePlatformToolConfig({ QDIV0_WEB_SEARCH: "1", QDIV0_VECTOR_DB: "docs" }).tools;
+		const tools = resolvePlatformToolConfig({
+			QDIV0_WEB_SEARCH: "1",
+			QDIV0_VECTOR_DB: "docs",
+		}).tools;
 		expect(tools.map((tool) => tool.type)).toEqual(["web_search", "flexible_vector_database_search"]);
 	});
 });
@@ -90,10 +98,7 @@ describe("appendPlatformTools", () => {
 
 	test("de-duplicates by type, keeping retrieval tools distinct per database", () => {
 		const payload = {
-			tools: [
-				{ type: "web_search" },
-				{ type: "flexible_vector_database_search", vector_database: "docs" },
-			],
+			tools: [{ type: "web_search" }, { type: "flexible_vector_database_search", vector_database: "docs" }],
 		};
 		const config = {
 			tools: [
@@ -102,9 +107,13 @@ describe("appendPlatformTools", () => {
 				{ type: "flexible_vector_database_search", vector_database: "other" },
 			] as const,
 		};
-		const out = appendPlatformTools(payload, { tools: [...config.tools] }) as Record<string, unknown>;
+		const out = appendPlatformTools(payload, {
+			tools: [...config.tools],
+		}) as Record<string, unknown>;
 		expect(out.tools).toHaveLength(3);
-		expect((out.tools as Array<Record<string, unknown>>)[2]).toMatchObject({ vector_database: "other" });
+		expect((out.tools as Array<Record<string, unknown>>)[2]).toMatchObject({
+			vector_database: "other",
+		});
 	});
 
 	test("nothing missing means the identical payload object is returned", () => {
@@ -143,8 +152,14 @@ describe("withQdiv0PlatformFeatures", () => {
 				streamSimple: async () => undefined,
 			};
 			const wrapped = withQdiv0PlatformFeatures(api as never);
-			await wrapped.stream({} as never, {} as never, { headers: { "x-user": "u" } });
-			expect(captured?.headers).toEqual({ "x-user": "u", "x-paranoid": "true", "x-paranoid-mode": "mask" });
+			await wrapped.stream({} as never, {} as never, {
+				headers: { "x-user": "u" },
+			});
+			expect(captured?.headers).toEqual({
+				"x-user": "u",
+				"x-paranoid": "true",
+				"x-paranoid-mode": "mask",
+			});
 
 			const payload = (await (captured?.onPayload as (p: unknown) => unknown)({})) as Record<string, unknown>;
 			expect(payload.tools).toEqual([{ type: "web_search" }]);

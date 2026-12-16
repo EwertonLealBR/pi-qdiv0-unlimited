@@ -60,7 +60,11 @@ const PHANTOM_TURN: Json[] = [
 
 /** The same turn in pi's internal message shape, for the end-to-end wire test. */
 const PHANTOM_PI_MESSAGES = [
-	{ role: "user", content: [{ type: "text", text: "keep going" }], timestamp: 0 },
+	{
+		role: "user",
+		content: [{ type: "text", text: "keep going" }],
+		timestamp: 0,
+	},
 	{
 		role: "assistant",
 		content: [
@@ -70,14 +74,31 @@ const PHANTOM_PI_MESSAGES = [
 		api: "openai-completions",
 		provider: "qdiv0",
 		model: "mimo-v2.6-flash",
-		usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+		usage: {
+			input: 0,
+			output: 0,
+			cacheRead: 0,
+			cacheWrite: 0,
+			totalTokens: 0,
+			cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+		},
 		stopReason: "stop",
 		timestamp: 0,
 	},
-	{ role: "toolResult", toolCallId: "", toolName: "", content: [{ type: "text", text: "Tool  not found" }], isError: true, timestamp: 0 },
+	{
+		role: "toolResult",
+		toolCallId: "",
+		toolName: "",
+		content: [{ type: "text", text: "Tool  not found" }],
+		isError: true,
+		timestamp: 0,
+	},
 ];
 
-function idsOf(messages: unknown[]): { callIds: string[]; resultIds: string[] } {
+function idsOf(messages: unknown[]): {
+	callIds: string[];
+	resultIds: string[];
+} {
 	const callIds: string[] = [];
 	const resultIds: string[] = [];
 	for (const message of messages as Json[]) {
@@ -102,7 +123,10 @@ function assertNoEmptyToolIds(messages: unknown[]): void {
 
 describe("issue #52 — empty tool-call ids are repaired before the gateway sees them", () => {
 	test("the archived phantom turn becomes a schema-valid call/result pair", () => {
-		const out = sanitizeOpenAICompatPayload({ model: "mimo-v2.6-flash", messages: PHANTOM_TURN }) as Json;
+		const out = sanitizeOpenAICompatPayload({
+			model: "mimo-v2.6-flash",
+			messages: PHANTOM_TURN,
+		}) as Json;
 		const messages = out.messages as Json[];
 		const assistant = messages.find((m) => m.role === "assistant")!;
 		const tool = messages.find((m) => m.role === "tool")!;
@@ -124,8 +148,16 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 					role: "assistant",
 					content: null,
 					tool_calls: [
-						{ id: "", type: "function", function: { name: "bash", arguments: "{}" } },
-						{ id: "call_keep", type: "function", function: { name: "read", arguments: "{}" } },
+						{
+							id: "",
+							type: "function",
+							function: { name: "bash", arguments: "{}" },
+						},
+						{
+							id: "call_keep",
+							type: "function",
+							function: { name: "read", arguments: "{}" },
+						},
 					],
 				},
 				{ role: "tool", content: "one", tool_call_id: "" },
@@ -146,7 +178,11 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 	});
 
 	test("an empty function.name is repaired; a grammar call (type !== function) is left alone", () => {
-		const grammarCall = { id: "call_grammar", type: "custom", custom: { name: "json", input: "{}" } };
+		const grammarCall = {
+			id: "call_grammar",
+			type: "custom",
+			custom: { name: "json", input: "{}" },
+		};
 		const out = sanitizeOpenAICompatPayload({
 			model: "mimo-v2.6-flash",
 			messages: [
@@ -154,7 +190,11 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 					role: "assistant",
 					content: null,
 					tool_calls: [
-						{ id: "call_named", type: "function", function: { name: "", arguments: "{}" } },
+						{
+							id: "call_named",
+							type: "function",
+							function: { name: "", arguments: "{}" },
+						},
 						grammarCall,
 					],
 				},
@@ -175,8 +215,16 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 					role: "assistant",
 					content: null,
 					tool_calls: [
-						{ id: "", type: "function", function: { name: "bash", arguments: "{}" } },
-						{ id: "", type: "function", function: { name: "read", arguments: "{}" } },
+						{
+							id: "",
+							type: "function",
+							function: { name: "bash", arguments: "{}" },
+						},
+						{
+							id: "",
+							type: "function",
+							function: { name: "read", arguments: "{}" },
+						},
 					],
 				},
 				{ role: "tool", content: "first", tool_call_id: "" },
@@ -192,7 +240,11 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 	});
 
 	test("a result whose call id is real is never rewritten, orphan included", () => {
-		const orphan = { role: "tool", content: "ok", tool_call_id: "call_unknown" };
+		const orphan = {
+			role: "tool",
+			content: "ok",
+			tool_call_id: "call_unknown",
+		};
 		const out = sanitizeOpenAICompatPayload({
 			model: "mimo-v2.6-flash",
 			messages: [{ role: "user", content: "hi" }, orphan],
@@ -251,7 +303,11 @@ describe("issue #52 — empty tool-call ids are repaired before the gateway sees
 
 		for await (const _ of provider.stream(
 			model,
-			normalizeContext({ systemPrompt: "You are a helper", messages: PHANTOM_PI_MESSAGES as never, tools: [] }),
+			normalizeContext({
+				systemPrompt: "You are a helper",
+				messages: PHANTOM_PI_MESSAGES as never,
+				tools: [],
+			}),
 			{ apiKey: "sk-test", fetch: fetchImpl },
 		)) {
 			// consume the stream so the request fires
@@ -281,7 +337,14 @@ describe("issue #52 — the measurement that forbids loosening the threshold", (
 			api: "openai-completions" as const,
 			provider: "qdiv0",
 			model: "mimo-v2.6-flash",
-			usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+			usage: {
+				input: 0,
+				output: 0,
+				cacheRead: 0,
+				cacheWrite: 0,
+				totalTokens: 0,
+				cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+			},
 			stopReason: "error" as const,
 			errorMessage: `400: {"message":"${QDIV0_OVER_CONTEXT_SIGNAL}","type":"invalid_request_error","param":null,"code":"400"}`,
 			timestamp: 0,
@@ -301,10 +364,14 @@ describe("issue #52 — the measurement that forbids loosening the threshold", (
 
 	test("estimateRequestTokens still counts prompt, tools and messages from the same bytes", () => {
 		const systemPrompt = "s".repeat(1_000);
-		const tools = [{ type: "function", function: { name: "bash", description: "run", parameters: {} } }];
+		const tools = [
+			{
+				type: "function",
+				function: { name: "bash", description: "run", parameters: {} },
+			},
+		];
 		const messages = PHANTOM_TURN;
-		const expected =
-			systemPrompt.length + JSON.stringify(tools).length + JSON.stringify(messages).length;
+		const expected = systemPrompt.length + JSON.stringify(tools).length + JSON.stringify(messages).length;
 		expect(estimateRequestTokens({ systemPrompt, tools, messages } as never)).toBe(
 			Math.ceil(expected / ESTIMATED_CHARS_PER_TOKEN),
 		);

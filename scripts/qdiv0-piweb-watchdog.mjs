@@ -38,9 +38,8 @@ const args = process.argv.slice(2);
 const once = args.includes("--once");
 const dryRun = args.includes("--dry-run");
 const idleMinutesFlag = args.indexOf("--idle-minutes");
-const idleMinutes = idleMinutesFlag >= 0
-	? Number(args[idleMinutesFlag + 1])
-	: Number(process.env.WATCHDOG_IDLE_MINUTES ?? 20);
+const idleMinutes =
+	idleMinutesFlag >= 0 ? Number(args[idleMinutesFlag + 1]) : Number(process.env.WATCHDOG_IDLE_MINUTES ?? 20);
 const idleMs = (Number.isFinite(idleMinutes) && idleMinutes > 0 ? idleMinutes : 20) * 60_000;
 
 async function fetchJson(path, init) {

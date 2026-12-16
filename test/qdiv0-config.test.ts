@@ -26,14 +26,16 @@ describe("parseQdiv0Config", () => {
 	});
 
 	test("every router field is optional and validated", () => {
-		const config = parseQdiv0Config(JSON.stringify({
-			router: {
-				policy: "always",
-				decider: { provider: "qdiv0", model: "custom-decider" },
-				routing: { complex: "kimi-k3.1-pro", standard: "qwen3.6-35b" },
-				classifyTimeoutMs: 500,
-			},
-		}));
+		const config = parseQdiv0Config(
+			JSON.stringify({
+				router: {
+					policy: "always",
+					decider: { provider: "qdiv0", model: "custom-decider" },
+					routing: { complex: "kimi-k3.1-pro", standard: "qwen3.6-35b" },
+					classifyTimeoutMs: 500,
+				},
+			}),
+		);
 		expect(config?.router).toEqual({
 			policy: "always",
 			decider: { provider: "qdiv0", model: "custom-decider" },
@@ -43,16 +45,18 @@ describe("parseQdiv0Config", () => {
 	});
 
 	test("unknown policy values and wrong types fall back per-field", () => {
-		const config = parseQdiv0Config(JSON.stringify({
-			router: {
-				policy: "sometimes",
-				decider: { provider: "openrouter" },
-				routing: { complex: 42 },
-				classifyTimeoutMs: -5,
-				futureField: true,
-			},
-			unknownTopLevel: 1,
-		}));
+		const config = parseQdiv0Config(
+			JSON.stringify({
+				router: {
+					policy: "sometimes",
+					decider: { provider: "openrouter" },
+					routing: { complex: 42 },
+					classifyTimeoutMs: -5,
+					futureField: true,
+				},
+				unknownTopLevel: 1,
+			}),
+		);
 		// Every field was invalid, so the router block itself is dropped.
 		expect(config?.router).toBeUndefined();
 	});
@@ -92,7 +96,9 @@ describe("resolveRouterConfig", () => {
 	});
 
 	test("partial config merges over the defaults", () => {
-		const resolved = resolveRouterConfig({ router: { policy: "never", routing: { standard: "qwen3.6-35b" } } });
+		const resolved = resolveRouterConfig({
+			router: { policy: "never", routing: { standard: "qwen3.6-35b" } },
+		});
 		expect(resolved.policy).toBe("never");
 		expect(resolved.standardModel).toBe("qwen3.6-35b");
 		// Unset fields keep the ladder resolution (undefined), not a stale default id.

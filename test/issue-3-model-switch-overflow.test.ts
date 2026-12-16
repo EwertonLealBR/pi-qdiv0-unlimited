@@ -48,7 +48,10 @@ import { baselineModels } from "../src/fetch-models.ts";
 import { createQdiv0CompatibleProvider } from "../src/provider-factory.ts";
 import { QDIV0_PROVIDER } from "../src/providers.ts";
 
-const SOURCE = { providerId: "qdiv0", baseUrl: QDIV0_PROVIDER.baseUrl } as const;
+const SOURCE = {
+	providerId: "qdiv0",
+	baseUrl: QDIV0_PROVIDER.baseUrl,
+} as const;
 
 /** The exact generic body QDivZero's gateway returns for an over-window request. */
 const GENERIC_QDIV0_400 = "GPU selection or capacity is unavailable.";
@@ -113,7 +116,11 @@ function emptyUsage(): Record<string, unknown> {
  */
 function crossModelReasoningSession(reasoningChars: number): TestMessage[] {
 	return [
-		{ role: "user", content: "research the codebase and report back", timestamp: 1 },
+		{
+			role: "user",
+			content: "research the codebase and report back",
+			timestamp: 1,
+		},
 		{
 			role: "assistant",
 			provider: "qdiv0",
@@ -122,7 +129,12 @@ function crossModelReasoningSession(reasoningChars: number): TestMessage[] {
 			content: [
 				{ type: "thinking", thinking: "R".repeat(reasoningChars) },
 				{ type: "text", text: "I inspected the repository." },
-				{ type: "toolCall", id: "call_1", name: "bash", arguments: { command: "ls -R" } },
+				{
+					type: "toolCall",
+					id: "call_1",
+					name: "bash",
+					arguments: { command: "ls -R" },
+				},
 			],
 			usage: emptyUsage(),
 			stopReason: "toolUse",
@@ -189,7 +201,11 @@ function okSse(text: string): Response {
 function generic400(): Response {
 	return new Response(
 		JSON.stringify({
-			error: { message: GENERIC_QDIV0_400, type: "invalid_request_error", code: "invalid_request" },
+			error: {
+				message: GENERIC_QDIV0_400,
+				type: "invalid_request_error",
+				code: "invalid_request",
+			},
 		}),
 		{ status: 400, headers: { "content-type": "application/json" } },
 	);
@@ -206,7 +222,10 @@ interface MockGateway {
  * real gateway does today); everything else succeeds. `alwaysFail` forces the
  * generic 400 even for within-window requests (a non-overflow 400).
  */
-function createGateway(model: ReturnType<typeof baselineModels>[number], options: { alwaysFail?: boolean } = {}): MockGateway {
+function createGateway(
+	model: ReturnType<typeof baselineModels>[number],
+	options: { alwaysFail?: boolean } = {},
+): MockGateway {
 	let bodyChars = 0;
 	let body: Record<string, unknown> = {};
 	const fetchImpl = (async (_url: unknown, init?: RequestInit) => {
@@ -234,7 +253,11 @@ async function runTurn(
 	const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
 	const stream = provider.stream(
 		model,
-		normalizeContext({ systemPrompt: SYSTEM_PROMPT, messages: messages as never, tools: [] }),
+		normalizeContext({
+			systemPrompt: SYSTEM_PROMPT,
+			messages: messages as never,
+			tools: [],
+		}),
 		{ apiKey: "sk-test", fetch: gateway.fetchImpl },
 	);
 	const events: Array<Record<string, unknown>> = [];

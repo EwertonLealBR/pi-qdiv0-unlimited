@@ -43,11 +43,20 @@ describe("issue #68 — one bounded sink, three delegating creators", () => {
 	test("the public creators delegate instead of carrying their own write loop", () => {
 		for (const name of ["response-rays.ts", "http-attempts.ts"]) {
 			const text = read(name);
-			expect({ name, delegates: countIn(text, "createBoundedJsonlSink({") }).toEqual({ name, delegates: 1 });
+			expect({
+				name,
+				delegates: countIn(text, "createBoundedJsonlSink({"),
+			}).toEqual({ name, delegates: 1 });
 			// A copy is the regression this rule exists to prevent (issue #68 §Goal).
-			expect({ name, append: countIn(text, "appendFileSync") }).toEqual({ name, append: 0 });
+			expect({ name, append: countIn(text, "appendFileSync") }).toEqual({
+				name,
+				append: 0,
+			});
 			expect({ name, compact: countIn(text, "sidecarCompactionPlan") }).toEqual({ name, compact: 0 });
-			expect({ name, plan: countIn(text, "keepAfterCompact") }).toEqual({ name, plan: 0 });
+			expect({ name, plan: countIn(text, "keepAfterCompact") }).toEqual({
+				name,
+				plan: 0,
+			});
 		}
 	});
 
@@ -57,18 +66,25 @@ describe("issue #68 — one bounded sink, three delegating creators", () => {
 			const targets: Array<{ file: string; record: (entry: unknown) => void }> = [
 				{
 					file: join(dir, "rays.jsonl"),
-					record: (entry) => createResponseRayFileSink(join(dir, "rays.jsonl"), { maxLines: 50 }).record(entry as never),
+					record: (entry) =>
+						createResponseRayFileSink(join(dir, "rays.jsonl"), {
+							maxLines: 50,
+						}).record(entry as never),
 				},
 				{
 					file: join(dir, "attempts.jsonl"),
 					record: (entry) =>
-						createHttpAttemptFileSink(join(dir, "attempts.jsonl"), { maxLines: 50 }).record(entry as never),
+						createHttpAttemptFileSink(join(dir, "attempts.jsonl"), {
+							maxLines: 50,
+						}).record(entry as never),
 				},
 			];
 			for (const target of targets) {
 				target.record({ n: 1 });
 				target.record({ n: 2 });
-				const lines = readFileSync(target.file, "utf8").split("\n").filter((line) => line.length > 0);
+				const lines = readFileSync(target.file, "utf8")
+					.split("\n")
+					.filter((line) => line.length > 0);
 				expect(lines.map((line) => JSON.parse(line))).toEqual([{ n: 1 }, { n: 2 }]);
 			}
 		} finally {
@@ -84,8 +100,17 @@ describe("issue #68 — one isObject, unchanged verdicts", () => {
 	});
 
 	test("the former owners import it instead of redeclaring it", () => {
-		for (const name of ["cache-anomaly.ts", "http-attempts.ts", "debug-report.ts", "provider-factory.ts", "platform-features.ts"]) {
-			expect({ name, imports: countIn(read(name), 'from "./value-utils.ts"') }).toEqual({ name, imports: 1 });
+		for (const name of [
+			"cache-anomaly.ts",
+			"http-attempts.ts",
+			"debug-report.ts",
+			"provider-factory.ts",
+			"platform-features.ts",
+		]) {
+			expect({
+				name,
+				imports: countIn(read(name), 'from "./value-utils.ts"'),
+			}).toEqual({ name, imports: 1 });
 		}
 	});
 
