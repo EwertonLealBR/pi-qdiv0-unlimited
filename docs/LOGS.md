@@ -221,3 +221,10 @@ Chronological, append-only journal of working sessions on this repository.
 - **Files:** docs/LOGS.md
 - **Summary:** Hang-path patch session note: the narrative entry above (2026-12-16T18:06:07Z) carries this conversation's Summary and Next — landed in git via concurrent commit 26ef572 alongside a sibling session's entry; recorded here so the close guard sees the sanctioned append.
 - **Next:** Same as the 18:06:07Z entry: restart pi-web-sessiond on owner authorization, then watch qdiv0-http-attempts.jsonl for QDIV0_STREAM_IDLE_ABORT rows pairing with successful retries.
+
+## 2026-12-16T18:36:29Z — main — narrative
+- **Commits:** 7 (`1c23a8c1…aa17446d` since the session's base `0f86185`)
+- **Files:** docs/LOGS.md
+- **Summary:** Micro-session that closed the issue-#3 thread end-to-end: resolved the `/apply issue #3` intent as mismatch (the fix was already applied and VERIFIED, 0 blockers — unit dir `docs/fix/3-idle-watchdog-tool-silence/`, commits `c30aa73` + `486c257`), reported the state with evidence instead of re-implementing, then executed the owner's one-line correction order in Spanish ("cierra la issue indicando que ya se hizo y el número de commit, en inglés"): `gh issue close 3` with an English completion comment citing commit `486c257`, the change summary, the evidence and the unit-dir pointer.
+- **Decisions:** No code change, so no version bump (repo semver rule keys on code). The closing comment cites the recorded unit evidence rather than re-arguing the fix, and the manual append of a session note to docs/LOGS.md was made before this entry and superseded by it conceptually — this narrative entry is the canonical record.
+- **Next:** Push `main` when the maintainer decides (the branch carries the closed-issue work plus companion-session commits); the running pi-web sessiond still holds pre-fix code until a daemon restart, then watch the sidecar for QDIV0_STREAM_IDLE_ABORT rows. Open threads from companion sessions: context-ceiling 40% guard removal (owner-ordered) and the GLM 400-burst investigation.
