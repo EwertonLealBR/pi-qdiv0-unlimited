@@ -40,6 +40,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | `unlimited:qwen/qwen-3.8-27b` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
+| `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-17) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | texto + imagen | sí | none … max (el único que acepta `minimal` y `max`) |
 
 `minimal` está excluido en los modelos Qwen (HTTP 400, medido) y `max` no se ofrece allí; GLM 5.3 Flash acepta la escalera completa. En las filas del plan con coste en créditos la escalera completa respondió HTTP 200 salvo `minimal` en la familia OpenAI (HTTP 503 persistente, 3/3). `off` mapea a `none` en todos los modelos con reasoning (medido: 0 reasoning tokens).
@@ -85,6 +86,7 @@ el gateway y la página de suscripción:
 | `unlimited:qwen/qwen-3.8-27b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen3.6-35b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen4-35b` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen4-35b-pi` | unlimited (0 créditos) |
 | `unlimited:z.ai/glm-5.3-flash` | unlimited (0 créditos) |
 | `subscription:z.ai/glm-5.3` | subscription (por créditos) |
 | `subscription:deepseek/deepseek-v4.1-flash` | subscription (por créditos) |

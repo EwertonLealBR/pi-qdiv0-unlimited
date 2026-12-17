@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.4] - 2026-12-17
+
+### Added
+
+- **`unlimited:qwen/qwen4-35b-pi` — the pi-tuned LoRA specialization of qwen4-35b, measured and catalogued** (launch announced by the provider on 2026-12-17; -hermes/-opencode stay outside the catalog per owner scope, and `unlimited:qwen/qwen4-35b-cyber` is gated per-account, never surfaces for this key). Owner-authorized live probe battery 2026-12-17 (same prompts as the 2026-12-09 procedure): effort ladder `none/low/medium/high/xhigh` → 200 with `minimal` and `max` → HTTP 400 (same measured ladder as the base), `max_tokens` 64 at effort `high` → `finish_reason: length` with `completion_tokens: 64` and empty content (bounds reasoning PLUS answer), `max_tokens` 262,144 → 200, red-PNG vision probe answered `red`, and an OpenAI function tool produced a correct `get_weather` call. Context 262,144 from the live row; credits endpoint names it `Qwen4 35B-A3B Pi` and bills 0 credits (unlimited tier). Live-row ids are visible for every plan key: the gateway only filters request-gated models like `-cyber` (measured: 62 ids listed, 31 credit rows, no `-cyber` for a key without activation). Catalog row in `scripts/manual-overrides.ts`, model facts declared with the new `measured-1217` source id, both README tables updated. Usage-shape drift recorded in the entry note: `completion_tokens_details.reasoning_tokens` no longer appears in usage chunks (2026-12-09 probes read it); reasoning arrives as `message.reasoning`.
+
 ## [1.10.3] - 2026-12-17
 
 ### Added

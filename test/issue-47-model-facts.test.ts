@@ -173,12 +173,13 @@ describe("public export (S19, S20)", () => {
 	test("one entry per catalog chat model, keyed by id, no non-chat id", () => {
 		expect(Object.keys(QDIV0_MODEL_FACTS).sort()).toEqual(CATALOG_IDS);
 		// The plan catalog: 5 unlimited ids + the 12 chat subscription ids
-		// measured on 2026-12-09, plus the System One decider the decision
-		// router resolves (a classifier row, never in /model — 18 entries; the
+		// measured on 2026-12-09, plus the qwen4-35b-pi LoRA row measured on
+		// 2026-12-17, plus the System One decider the decision
+		// router resolves (a classifier row, never in /model — 19 entries; the
 		// plan's embedding/whisper rows are not chat models and stay out), and
 		// public:clef-2 (the preferred decider, 2026-12-12 launch — also a
-		// classifier row) for 19 entries.
-		expect(CATALOG_IDS).toHaveLength(19);
+		// classifier row) for 20 entries.
+		expect(CATALOG_IDS).toHaveLength(20);
 		for (const id of CATALOG_IDS) {
 			expect(NON_CHAT_MODEL_IDS[id], `${id} must stay out of the chat facts`).toBeUndefined();
 			expect(factsById[id]!.id).toBe(id);

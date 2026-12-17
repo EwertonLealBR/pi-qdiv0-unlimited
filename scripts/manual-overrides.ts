@@ -198,6 +198,28 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"cost 0: unlimited tier, no AI Credits.",
 	},
 
+	"unlimited:qwen/qwen4-35b-pi": {
+		name: "Qwen4 35B-A3B Pi",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 262_144,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh"],
+		thinkingLevelMap: { off: "none", minimal: null, xhigh: "xhigh" },
+		note:
+			"Unlimited-tier Qwen4 35B-A3B Pi — the LoRA specialization of unlimited:qwen/qwen4-35b tuned for pi, " +
+			"launched 2026-12-17 (owner announcement; the credits endpoint names it 'Qwen4 35B-A3B Pi', " +
+			"GET /v1/billing/subscriptions/credits, measured 2026-12-17). " +
+			"contextWindow 262144 from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-17 with the maintainer's key. " +
+			"maxTokens 262144 MEASURED: max_tokens 262144 with reasoning_effort none answered HTTP 200. " +
+			"Effort ladder MEASURED 2026-12-17: none/low/medium/high/xhigh → HTTP 200, minimal and max → HTTP 400 — same measured ladder as the base qwen4-35b, minimal excluded (null map entry), max not offered. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-17: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64, empty content). " +
+			"input text+image MEASURED 2026-12-17: red-PNG probe answered 'red'. " +
+			"tool calling MEASURED 2026-12-17: an OpenAI function tool produced a correct get_weather call with finish_reason tool_calls. " +
+			"Usage-shape note (2026-12-17): completion_tokens_details.reasoning_tokens no longer appears in the usage chunk (the 2026-12-09 probes read it); reasoning arrives as message.reasoning and high effort grew completion_tokens — the model reasons, the usage reporting shape changed gateway-side. " +
+			"cost 0: unlimited tier, no AI Credits.",
+	},
+
 	"unlimited:fusion": {
 		name: "Fusion",
 		reasoning: false,

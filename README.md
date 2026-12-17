@@ -40,6 +40,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=O4BdXrT8C
 | `unlimited:qwen/qwen-3.8-27b` | 262,144 | 262,144 | text + image | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | text + image | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | text + image | yes | none, low, medium, high, xhigh |
+| `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | text + image | yes | none, low, medium, high, xhigh (measured 2026-12-17) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | text + image | yes | none … max (the only model accepting `minimal` and `max`) |
 
 `minimal` is excluded on the Qwen models (HTTP 400, measured) and `max` is not offered there; GLM 5.3 Flash accepts the full ladder. On the plan's credit-priced rows the full ladder answered HTTP 200 everywhere except `minimal` on the OpenAI family (persistent HTTP 503, 3/3). `off` maps to `none` on every reasoning model (measured: 0 reasoning tokens).
@@ -85,6 +86,7 @@ and the subscription page use:
 | `unlimited:qwen/qwen-3.8-27b` | unlimited (0 credits) |
 | `unlimited:qwen/qwen3.6-35b` | unlimited (0 credits) |
 | `unlimited:qwen/qwen4-35b` | unlimited (0 credits) |
+| `unlimited:qwen/qwen4-35b-pi` | unlimited (0 credits) |
 | `unlimited:z.ai/glm-5.3-flash` | unlimited (0 credits) |
 | `subscription:z.ai/glm-5.3` | subscription (credit-priced) |
 | `subscription:deepseek/deepseek-v4.1-flash` | subscription (credit-priced) |

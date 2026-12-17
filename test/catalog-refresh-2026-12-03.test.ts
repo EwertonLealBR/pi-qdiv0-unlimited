@@ -4,7 +4,8 @@ import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/model
 /**
  * Catalog provenance pins for the QDivZero port (owner order 2026-12-09).
  *
- * The catalog is the five measured `unlimited:*` models — every value traces
+ * The catalog was the five measured `unlimited:*` models (2026-12-09); it is
+ * now six — the 2026-12-17 launch added the measured qwen4-35b-pi LoRA row.
  * to a live probe or https://qdiv0.com/en/docs/unlimited/ recorded in each
  * entry's notes, and the live `GET /v1/models` shape (`context_length`,
  * `capabilities`) is what the runtime overlay applies. The capability pins
@@ -14,8 +15,8 @@ import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/model
 
 const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 
-describe("QDivZero unlimited catalog (2026-12-09)", () => {
-	test("the catalog covers the plan: the five measured unlimited models plus the 12 credit-priced subscription ids", () => {
+describe("QDivZero unlimited catalog (2026-12-09, +pi row 2026-12-17)", () => {
+	test("the catalog covers the plan: the measured unlimited models plus the 12 credit-priced subscription ids", () => {
 		const ids = QDIV0_GENERATED_MODELS.map((m) => m.id);
 		// Clef 2 (public:clef-2, 2026-12-12 launch) is a classifier row like the
 		// decider: chat-only assertions below keep it out of the unlimited and
@@ -26,6 +27,7 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
+			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
 		// The plan's premium shared list (credits endpoint, 2026-12-09): the 12
@@ -46,8 +48,8 @@ describe("QDivZero unlimited catalog (2026-12-09)", () => {
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 		]);
-		// 18 plan ids + the preferred decider public:clef-2 (classifier row).
-		expect(ids).toHaveLength(19);
+		// 19 plan ids + the preferred decider public:clef-2 (classifier row).
+		expect(ids).toHaveLength(20);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {

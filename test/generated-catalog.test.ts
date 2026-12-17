@@ -18,7 +18,8 @@ const byId = new Map(QDIV0_GENERATED_MODELS.map((entry) => [entry.id, entry]));
 describe("manual overrides in the generated catalog", () => {
 	test("catalog covers the whole plan: unlimited ids + the credit-priced subscription ids (2026-12-09)", () => {
 		// The plan is the credits endpoint's model list (measured 2026-12-09):
-		// 5 `unlimited:*` ids at 0 credits + 15 `subscription:*` rows at
+		// 5 `unlimited:*` ids at 0 credits at the time (the 2026-12-17 launch
+		// added qwen4-35b-pi, also 0 credits) + 15 `subscription:*` rows at
 		// per-Mtok credit rates. The catalog registers the 12 chat subscription
 		// rows too (the embedding/whisper/clef rows are not chat models), so
 		// everything the plan serves appears in the selector. The `public:*`
@@ -29,6 +30,7 @@ describe("manual overrides in the generated catalog", () => {
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
+			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
 		expect(ids.filter((id) => id.startsWith("subscription:"))).toEqual([
