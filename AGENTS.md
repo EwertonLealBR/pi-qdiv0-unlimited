@@ -202,6 +202,10 @@ The `factory is shared` test in `test/provider-factory.test.ts` guards this.
 
 ## Version policy (strict semver, pi-aligned scheme)
 
+**Everything lands through a PR from `main` 2026-12-17 onward** — no direct
+pushes to `main` anymore (git push to `main` should be blocked with a branch
+protection rule). Every fix or feature goes: branch off `main` → PR → merge.
+
 Every PR that changes code MUST bump `package.json` version in the same PR.
 The package version **aligns its MAJOR.MINOR with the pi release line the
 release is verified against** (pi 1.10.0 → package `1.10.x`). The npm
