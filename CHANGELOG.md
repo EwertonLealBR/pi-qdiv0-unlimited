@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.1] - 2026-12-17
+
+### Fixed
+
+- **Idle watchdog loads from npm installs** — `src/idle-watchdog.ts` resolved `getAgentDir` through `../node_modules/@earendil-works/pi-coding-agent/dist/index.js`, a path that exists only in the development checkout; every npm install failed extension loading with `Cannot find module` as soon as the watchdog registered. The sink now uses the same bare `@earendil-works/pi-coding-agent` import and static `./jsonl-sink.ts` import as the rest of the package. `test/idle-watchdog-installed-layout.test.ts` reproduces the hoisted npm layout and guards shipped sources against relative `node_modules/` paths.
+
 ## [1.10.0] - 2026-12-12
 
 Single unpublished release folding the 1.10.0/1.10.1/1.10.2 line: pi SDK baseline

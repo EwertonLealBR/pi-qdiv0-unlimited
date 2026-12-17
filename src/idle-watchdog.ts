@@ -112,6 +112,9 @@ export type IdleWatchdogActivityEvent =
 	| "input"
 	| "provider_stream_event";
 
+import { join } from "node:path";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
+import { createBoundedJsonlSink } from "./jsonl-sink.ts";
 import { PROVIDERS } from "./providers.ts";
 
 const ACTIVITY_EVENTS: readonly IdleWatchdogActivityEvent[] = [
@@ -249,17 +252,6 @@ export function resolveIdleWatchdogOptions(options: IdleWatchdogOptions = {}): R
 
 /** Issue #77 bounded sink over `qdiv0-watchdog.jsonl`; never throws. */
 export function createIdleWatchdogFileSink(filePath?: string): IdleWatchdogSink {
-	const { join } = require("node:path") as typeof import("node:path");
-	const { getAgentDir } = require("../node_modules/@earendil-works/pi-coding-agent/dist/index.js") as {
-		getAgentDir(): string;
-	};
-	const { createBoundedJsonlSink } = require("./jsonl-sink.ts") as {
-		createBoundedJsonlSink: (options: {
-			resolvePath: () => string;
-			maxLines: number;
-			warn: (error: unknown) => void;
-		}) => IdleWatchdogSink;
-	};
 	return createBoundedJsonlSink({
 		resolvePath: () => filePath ?? join(getAgentDir(), WATCHDOG_SIDECAR_FILE),
 		maxLines: 5000,
