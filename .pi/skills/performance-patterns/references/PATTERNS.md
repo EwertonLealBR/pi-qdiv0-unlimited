@@ -216,7 +216,7 @@ to ship it.
 
 ### P12 — The estimator was innocent
 
-A session wedged on NaN's generic 400 for two hours, and the first conclusion was
+A session wedged on a gateway's generic 400 for two hours, and the first conclusion was
 "the token estimator under-counts". Measured: the real ratio was 3.867 bytes per
 token, so the 3.47 divisor *over*-estimates by 11.4 %, and the proposed ÷2.0
 would have fabricated 1,085,214 tokens for a request at 53.5 % of the window.
@@ -252,7 +252,7 @@ before moving it.
 | served-set composition | `AGENTS.md`, issue #65 bullet; `test/issue-65-served-set-pipeline.test.ts` |
 | sidecar watermark | `AGENTS.md`, issue #77 bullet; `test/issue-77-sidecar-compaction.test.ts` |
 | shared helpers and rounding | `AGENTS.md`, issue #68 bullet; `test/issue-68-shared-helpers.test.ts` |
-| fused-pass refutation | `AGENTS.md`, issue #69 bullet; `docs/fix/issue-69-sanitizer-single-pass/SPEC.md` |
+| fused-pass refutation | `AGENTS.md`, issue #69 bullet; `bench/issue-69-sanitizer-single-pass/` receipt |
 | estimator vs payload defect | `AGENTS.md`, issue #52 bullet; `test/issue-52-empty-tool-call-ids.test.ts` |
 
 ## Re-measuring

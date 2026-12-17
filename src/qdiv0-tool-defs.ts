@@ -1,7 +1,6 @@
 /**
- * QDivZero native multimodal tool definitions — four `pi.registerTool()` tools
- * (the pi-nan-provider issue #85 pattern) exposing the 2026-12-12 launch
- * surface (https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/):
+ * QDivZero native multimodal tool definitions — four `pi.registerTool()`
+ * tools exposing the 2026-12-12 launch surface (https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/):
  *
  *   - qdiv0_generate_image  — H3 Image, POST /v1/images/generations
  *   - qdiv0_edit_image      — H3 Image, POST /v1/images/edits (multipart)

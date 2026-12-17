@@ -2,7 +2,7 @@
  * Idle-turn watchdog — best-effort recovery for the inter-turn park.
  *
  * Measured wedge class (six incidents, 2026-12-11 → 2026-12-12; see
- * docs/fix/qdiv0-port/decisions.md and jmfederico/pi-web#569): the last
+ * the wedged-session unit ledger and jmfederico/pi-web#569): the last
  * transcript entry is a persisted `toolResult`, the last model request
  * answered 200 `finish_reason: tool_calls`, then zero model requests and
  * zero transcript writes for hours while pi reports the session as

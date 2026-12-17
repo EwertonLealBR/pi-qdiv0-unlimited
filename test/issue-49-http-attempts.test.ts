@@ -6,7 +6,7 @@
  * attempt number, process-scoped concurrency/rate counts and payload size —
  * and nothing else.
  *
- * Frozen-failure corpus for docs/fix/issue-49-qdiv0-debug-http-attempts/SPEC.md
+ * Frozen-failure corpus for the issue-49 http-attempts unit (SPEC)
  * (O1–O8). Every case below reproduces RED before `src/http-attempts.ts`
  * exists.
  *

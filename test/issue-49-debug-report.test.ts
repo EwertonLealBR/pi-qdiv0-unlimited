@@ -7,7 +7,7 @@
  * artifact carries no prompt/response/tool content; `topic` and path labels
  * are hashed; the emission timestamp names the artifact.
  *
- * Frozen-failure corpus for docs/fix/issue-49-qdiv0-debug-http-attempts/SPEC.md
+ * Frozen-failure corpus for the issue-49 http-attempts unit (SPEC)
  * (O9–O15, O21).
  *
  * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/49

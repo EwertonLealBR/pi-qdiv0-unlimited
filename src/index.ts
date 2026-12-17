@@ -91,7 +91,7 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	for (const config of PROVIDERS) {
 		await registerProviderCompat(pi, config);
 	}
-	// Native multimodal tools (the pi-nan-provider #85 pattern): image
+	// Native multimodal tools registered with `pi.registerTool()`: image
 	// generation/edit (H3 Image), video (H3 Lite) and document staging for the
 	// chat `file` part. Deferred by default — they spend credits per call —
 	// except attach_document, which only stages locally.

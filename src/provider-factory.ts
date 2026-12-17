@@ -135,9 +135,8 @@ function modelSendsMaxCompletionTokens(model: unknown): boolean {
  * The physical gateway id behind a host-facing model selection. Retired
  * 2026-12-15 with the whole short-id/alias layer: the catalog serves only the
  * physical ids, so the wire and the selection are always the same id and no
- * rewrite is needed. Kept removed — see the unit ledger
- * docs/fix/pi-web-alias-wire-model-id for the measured history of the
- * short-id empty-200 wedge.
+ * rewrite is needed. Kept removed — the unit ledger keeps the measured
+ * history of the short-id empty-200 wedge.
  */
 export function wrapApiForStrictSanitization(api: ProviderStreams): ProviderStreams {
 	const withSanitizer = <TOptions extends object | undefined>(options: TOptions): TOptions => {

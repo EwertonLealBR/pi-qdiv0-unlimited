@@ -48,7 +48,7 @@ Requirements, verbatim from issue #3, in the order the issue states them.
 **S5 — the root cause.**
 > `ACTIVITY_EVENTS` records `tool_execution_start` once, but nothing arrives during a long-running tool (no `provider_stream_event`, no `tool_execution_end`). `tick()` (30 s cadence) then compares `now - lastActivityAt` against the timeline and escalates to `abort` at 90 s — while the tool is still executing normally and the LLM stream has nothing to report by design.
 >
-> Timing math that matched every observed abort: tool duration 95–125 s ⇒ `escalate("abort")` fires while the run is active; the abort lands either on the in-flight continuation request or in the toolResult→next-request window, producing the `aborted dur=1` signature. Provider-independent (confirmed on `nan/deepseek-v4-flash` and `qdiv0/unlimited:z.ai/glm-5.3-flash`).
+> Timing math that matched every observed abort: tool duration 95–125 s ⇒ `escalate("abort")` fires while the run is active; the abort lands either on the in-flight continuation request or in the toolResult→next-request window, producing the `aborted dur=1` signature. Provider-independent (confirmed on `qdiv0/unlimited:z.ai/glm-5.3-flash`).
 
 **S6 — why the current design misses it.**
 > The watchdog targets the "inter-turn park" wedge, but its idle metric cannot distinguish:
@@ -66,7 +66,7 @@ Requirements, verbatim from issue #3, in the order the issue states them.
 **S8 — the reproduction recipe.**
 > 1. Parent session spawns a tracked subsession; parent runs `sleep 110` in bash.
 > 2. Subsession completes around the parent's toolResult.
-> 3. Parent's next turn aborts with `durationMs: 1` and no provider request (see `nan-http-attempts.jsonl` / `qdiv0-http-attempts.jsonl` — zero attempts for that turn).
+> 3. Parent's next turn aborts with `durationMs: 1` and no provider request (see `qdiv0-http-attempts.jsonl` — zero attempts for that turn).
 >
 > Observed repeatedly 2026-12-13 (session 01a26dae…, 01a2702d…), and pre-restart in session 01a26dae (8 aborts across 04:34–16:39).
 
@@ -218,7 +218,7 @@ README.es.md,CHANGELOG.md`):
 ## Known pre-existing issues
 
 - `test/issue-3-model-switch-overflow.test.ts` shares the issue *number* three
-  from the pre-port (NaN-era) issue list and is unrelated; it is untouched and
+  from the pre-port issue list and is unrelated; it is untouched and
   green — does not affect this unit.
 - The inherited shell exports `BUN_INSPECT=127.0.0.1:9229`, which collides
   with the host debugger and makes `bun test` exit with `EADDRINUSE` before

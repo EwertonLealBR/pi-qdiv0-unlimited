@@ -11,25 +11,22 @@
  * the plan's clef-flash as the credit-free fallback — see
  * DECIDER_MODEL_CANDIDATES.
  *
- * ## Decider conflict strategy (pi-nan-provider coexistence)
+ * ## Decider conflict strategy
  *
- * Both this package and `@gtrabanco/pi-nan-provider` may one day serve a
- * System One classifier. Registering the same `provider/model` pair from
- * two extensions would make pi's model registry nondeterministic, so the
- * resolution is AVAILABILITY-BASED with an explicit precedence:
+ * Registering the same `provider/model` pair from two extensions would make
+ * pi's model registry nondeterministic, so the resolution is
+ * AVAILABILITY-BASED with an explicit precedence:
  *
  * 1. an explicit `router.decider` (`provider` + optional `model`) in
  *    `pi-qdiv0-config.json` always wins — the user pinned the decider;
  * 2. `provider: "auto"` (the default) probes, in order, the providers the
  *    HOST registry already has configured and that carry a System One
  *    classifier model (clef-2 preferred, clef-flash as the credit-free
- *    fallback), preferring OTHER providers (e.g. `nan`) over this
- *    package's own `qdiv0` entry — the rationale: a provider that already
- *    ships System One keeps serving it, and this package only contributes
- *    its own decider when nobody else has one. The concrete precedence list
- *    is supplied by the caller (wired in `src/index.ts` from
- *    `ctx.modelRegistry`) so this module stays registry-agnostic and
- *    testable;
+ *    fallback) — a provider that already ships System One keeps serving it,
+ *    and this package only contributes its own decider when nobody else
+ *    has one. The concrete precedence list is supplied by the caller
+ *    (wired in `src/index.ts` from `ctx.modelRegistry`) so this module
+ *    stays registry-agnostic and testable;
  * 3. when nothing resolves, the router routes by the fallback rule and
  *    never spends a credit.
  *
@@ -65,7 +62,7 @@ export const DECIDER_FALLBACK_MODEL_ID = "subscription:cloudflare/clef-flash";
 export const DECIDER_MODEL_CANDIDATES = [DECIDER_MODEL_ID, DECIDER_FALLBACK_MODEL_ID] as const;
 
 /** Provider ids probed, in precedence order, for a System One decider. */
-export const DECIDER_PROVIDER_PRECEDENCE = ["nan", "qdiv0"] as const;
+export const DECIDER_PROVIDER_PRECEDENCE = ["qdiv0"] as const;
 
 /** The classifier API pi-ai's shared System One transport serves. */
 export const DECIDER_API = "typesafe-system-one" as const;
@@ -144,9 +141,7 @@ export function resolveDecider(
 ): ResolvedDecider | undefined {
 	const wantedProvider = config.deciderProvider === "qdiv0" ? "qdiv0" : undefined;
 	const wantedModel = config.deciderModel;
-	const order = wantedProvider
-		? [wantedProvider]
-		: availableProviders.filter((id) => (DECIDER_PROVIDER_PRECEDENCE as readonly string[]).includes(id));
+	const order = wantedProvider ? [wantedProvider] : [...DECIDER_PROVIDER_PRECEDENCE];
 	for (const providerId of order) {
 		const model = findDeciderModel(registry, providerId);
 		if (!model) continue;

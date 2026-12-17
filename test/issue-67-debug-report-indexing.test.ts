@@ -5,7 +5,7 @@
  * lookup, anomalies are grouped once by `model` + `date`, and the per-model
  * average line is one grouped pass over `rows`. Outputs stay byte-identical.
  *
- * Frozen-failure corpus for docs/fix/issue-67-debug-report-indexing/SPEC.md
+ * Frozen-failure corpus for the issue-67 debug-report indexing unit (SPEC)
  * (O1–O3, C1–C3).
  *
  * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/67

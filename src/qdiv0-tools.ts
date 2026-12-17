@@ -1,8 +1,7 @@
 /**
  * QDivZero native multimodal tools — runtime core for the tools registered in
- * src/qdiv0-tool-defs.ts via `pi.registerTool()` (the pi-nan-provider #85
- * pattern: native tools work on every host, including PI WEB, where MCP
- * servers never connect).
+ * src/qdiv0-tool-defs.ts via `pi.registerTool()` — native tools work on
+ * every host, including PI WEB, where MCP servers never connect.
  *
  * Endpoints (https://qdiv0.com/es/api-reference/ and the 2026-12-12 launch
  * post https://qdiv0.com/es/blog/nuevos-modelos-ia-pdf-busqueda-web/):
@@ -188,7 +187,7 @@ export async function qdiv0Bytes(request: Omit<JsonRequest, "form">): Promise<Ui
 
 // ── output writing ─────────────────────────────────────────────────────────
 
-/** Cap any text bound for the conversation (matches the nan-provider rule). */
+/** Cap any text bound for the conversation (the tool text cap rule). */
 export function capText(text: string): string {
 	return Buffer.byteLength(text) <= MAX_REMOTE_TEXT_BYTES
 		? text

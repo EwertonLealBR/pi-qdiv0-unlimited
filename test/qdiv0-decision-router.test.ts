@@ -1,6 +1,6 @@
 /**
  * The decision router (`qdiv0/auto`): the decider precedence that keeps
- * `pi-nan-provider` and this package from fighting over the System One
+ * this package from re-registering a System One decider already served
  * classifier, the per-policy classification contract, and the router's
  * silent-fallback behaviour. Everything here runs against injected fakes —
  * no network, no real registry.
@@ -39,9 +39,9 @@ function classifierModel(provider: string) {
 	} as never;
 }
 
-describe("decider precedence (nan/qdiv0 coexistence)", () => {
-	test("the precedence list puts nan before qdiv0: a provider that already ships System One keeps serving it", () => {
-		expect([...DECIDER_PROVIDER_PRECEDENCE]).toEqual(["nan", "qdiv0"]);
+describe("decider precedence (availability)", () => {
+	test("the precedence list resolves this package's own qdiv0 decider", () => {
+		expect([...DECIDER_PROVIDER_PRECEDENCE]).toEqual(["qdiv0"]);
 	});
 
 	test("the preferred decider is public:clef-2 with the plan's clef-flash as the credit-free fallback", () => {
@@ -81,7 +81,7 @@ describe("decider precedence (nan/qdiv0 coexistence)", () => {
 			...DEFAULT_ROUTER_CONFIG,
 			deciderProvider: "qdiv0" as const,
 		};
-		const order = config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"];
+		const order = config.deciderProvider === "qdiv0" ? ["qdiv0"] : [...DECIDER_PROVIDER_PRECEDENCE];
 		expect(order).toEqual(["qdiv0"]);
 	});
 
@@ -90,18 +90,16 @@ describe("decider precedence (nan/qdiv0 coexistence)", () => {
 			findOfType: (_t: string, _p: string, _id: string) => undefined,
 			hasConfiguredAuth: () => true,
 		};
-		// Simulate the resolveDecider loop over nan (no classifier) then qdiv0.
-		for (const providerId of ["nan", "qdiv0"]) {
+		// Simulate the resolveDecider loop over the precedence order (no classifier registered).
+		for (const providerId of DECIDER_PROVIDER_PRECEDENCE) {
 			const model = registry.findOfType("classifier", providerId, DECIDER_MODEL_ID);
-			if (providerId === "nan") expect(model).toBeUndefined();
+			expect(model).toBeUndefined();
 		}
 	});
 
 	test("an unconfigured provider is skipped even when it ships the classifier", () => {
-		const hasConfiguredAuth = (id: string) => id !== "nan";
-		// nan ships clef but has no credentials → qdiv0 answers.
-		const order = ["nan", "qdiv0"];
-		const picked = order.find((id) => hasConfiguredAuth(id));
+		const configured = new Set(["qdiv0"]);
+		const picked = DECIDER_PROVIDER_PRECEDENCE.find((id) => configured.has(id));
 		expect(picked).toBe("qdiv0");
 	});
 });
@@ -285,7 +283,7 @@ describe("resolveDecider registry contract", () => {
 				configured: provider === "qdiv0",
 			}),
 		};
-		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
+		const decider = resolveDecider(registry as never, config, DECIDER_PROVIDER_PRECEDENCE);
 		expect(decider?.provider).toBe("qdiv0");
 		expect(decider?.model.id).toBe(DECIDER_MODEL_ID);
 	});
@@ -299,7 +297,7 @@ describe("resolveDecider registry contract", () => {
 				configured: provider === "qdiv0",
 			}),
 		};
-		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
+		const decider = resolveDecider(registry as never, config, DECIDER_PROVIDER_PRECEDENCE);
 		expect(decider?.provider).toBe("qdiv0");
 	});
 
@@ -308,7 +306,7 @@ describe("resolveDecider registry contract", () => {
 			findOfType: () => undefined,
 			getProviderAuthStatus: () => ({ configured: false }),
 		};
-		expect(resolveDecider(registry as never, config, ["nan", "qdiv0"])).toBeUndefined();
+		expect(resolveDecider(registry as never, config, DECIDER_PROVIDER_PRECEDENCE)).toBeUndefined();
 	});
 
 	test("a status without the configured flag is treated as unconfigured", () => {
@@ -320,17 +318,29 @@ describe("resolveDecider registry contract", () => {
 	});
 
 	test("a config pin skips the precedence and only resolves the pinned provider", () => {
-		const registry = {
-			findOfType: (_t: string, provider: string) => (provider === "nan" ? classifierOf("nan") : undefined),
+		// Only clef-2 is registered; the pin asks for clef-flash — skipped.
+		const clef2Only = {
+			findOfType: (_t: string, provider: string, id: string) =>
+				provider === "qdiv0" && id === DECIDER_MODEL_ID ? classifierOf("qdiv0") : undefined,
 			getProviderAuthStatus: () => ({ configured: true }),
 		};
 		const pinned = {
 			...DEFAULT_ROUTER_CONFIG,
 			deciderProvider: "qdiv0" as const,
+			deciderModel: DECIDER_FALLBACK_MODEL_ID,
 		};
-		expect(resolveDecider(registry as never, pinned, ["nan", "qdiv0"])).toBeUndefined();
-		const decider = resolveDecider(registry as never, config, ["nan", "qdiv0"]);
-		expect(decider?.provider).toBe("nan"); // precedence keeps nan serving it
+		expect(resolveDecider(clef2Only as never, pinned, DECIDER_PROVIDER_PRECEDENCE)).toBeUndefined();
+		// Register exactly the pinned model → the pinned provider + pinned model answers.
+		const flashOnly = {
+			findOfType: (_t: string, provider: string, id: string) =>
+				provider === "qdiv0" && id === DECIDER_FALLBACK_MODEL_ID
+					? ({ type: "classifier", id, provider, api: "typesafe-system-one", input: ["text", "image"] } as const)
+					: undefined,
+			getProviderAuthStatus: () => ({ configured: true }),
+		};
+		const decider = resolveDecider(flashOnly as never, pinned, DECIDER_PROVIDER_PRECEDENCE);
+		expect(decider?.provider).toBe("qdiv0"); // the pinned provider + pinned model answers
+		expect(decider?.model.id).toBe(DECIDER_FALLBACK_MODEL_ID);
 	});
 });
 

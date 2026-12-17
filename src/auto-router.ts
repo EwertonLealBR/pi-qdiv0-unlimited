@@ -24,11 +24,11 @@
  * reason a session wedges.
  *
  * The decider is resolved per routing call (cheap registry lookups), with
- * the nan/qdiv0 coexistence precedence from src/decision-router.ts: a
- * config-pinned decider wins, else the first provider in the precedence
- * list that serves a System One classifier — so if `pi-nan-provider` ships its own
- * System One classifier first, the router uses it; only when nobody else
- * has one does this package contribute its own.
+ * the availability precedence from src/decision-router.ts: a config-pinned
+ * decider wins, else the first provider in the precedence list that serves
+ * a System One classifier — a provider that already ships the classifier
+ * keeps serving it; only when nobody has one does this package contribute
+ * its own.
  */
 
 import type { ExtensionAPI, ExtensionContext, ModelRoute, ModelRouteRequest } from "@earendil-works/pi-coding-agent";
@@ -37,6 +37,7 @@ import {
 	COMPLEX_DEFAULT_LADDER,
 	DECIDER_API,
 	DECIDER_MODEL_ID,
+	DECIDER_PROVIDER_PRECEDENCE,
 	STANDARD_DEFAULT_LADDER,
 	classifyComplexity,
 	lastUserText,
@@ -83,7 +84,7 @@ function resolveDeciderFor(config: ResolvedRouterConfig, ctx: RoutableContext) {
 	return resolveDecider(
 		ctx.modelRegistry as never,
 		config,
-		config.deciderProvider === "qdiv0" ? ["qdiv0"] : ["nan", "qdiv0"],
+		config.deciderProvider === "qdiv0" ? ["qdiv0"] : DECIDER_PROVIDER_PRECEDENCE,
 	);
 }
 

@@ -5,7 +5,7 @@
  * excess bills the quota — send max_completion_tokens as the interim bound."
  * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/34
  *
- * QDivZero's measurement is the opposite of the NaN-era case: `max_tokens` bounds the TOTAL
+ * QDivZero's measurement: `max_tokens` bounds the TOTAL
  * (reasoning plus answer) — measured 2026-12-09: `max_tokens: 64` with
  * `reasoning_effort: high` returned `finish_reason: "length"`,
  * `completion_tokens: 64`, empty content. Every catalog model therefore

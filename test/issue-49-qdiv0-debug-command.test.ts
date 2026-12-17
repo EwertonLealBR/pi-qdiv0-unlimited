@@ -4,7 +4,7 @@
  * names, the content flags (`--include-prompts`, `--include-tools`, `--all`),
  * the sharing preview, and the usage-window zip exclusion.
  *
- * Frozen-failure corpus for docs/fix/issue-49-qdiv0-debug-http-attempts/SPEC.md
+ * Frozen-failure corpus for the issue-49 http-attempts unit (SPEC)
  * (O16–O18).
  *
  * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/49

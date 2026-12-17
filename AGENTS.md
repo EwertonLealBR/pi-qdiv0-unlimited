@@ -176,7 +176,7 @@ note citing the date and the probe; `bun run generate-models` regenerates
 `scripts/models.generated.ts`. A measurement beats the docs; re-verify when the
 endpoint changes.
 
-## Live NaN/QDivZero API during diagnosis
+## Live QDivZero API during diagnosis
 
 Diagnostic calls against the real gateway spend the maintainer's quota (0 AI
 Credits on the unlimited tier, but fair use applies), so they are

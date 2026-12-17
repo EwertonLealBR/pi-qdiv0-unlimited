@@ -102,8 +102,8 @@ el gateway y la página de suscripción:
 
 Nunca los acortes: un id truncado (`qwen4-35b`, `kimi-k3.1-pro`) no es un id
 del gateway — el comportamiento medido es un HTTP 200 con completion vacía
-(usage a cero), no un error (registrado el 2026-12-15 en
-docs/fix/pi-web-alias-wire-model-id). Selecciona con `pi --provider qdiv0
+(usage a cero), no un error (medido el 2026-12-15,
+registrado en el ledger de la unidad). Selecciona con `pi --provider qdiv0
 --model 'unlimited:qwen/qwen4-35b'`, o elige en `/model`, que lista exactly
 estas filas.
 
@@ -169,7 +169,7 @@ Los gates leen dos fuentes por petición: la sección `platform` del fichero de 
 | `router.policy` | `default` (por defecto) | clasifica una vez por rama de sesión; la fase es estado del router, sobrevive a la compactación y los turnos siguientes no cuestan nada. |
 | | `always` | clasifica en cada petición enrutada (modo gasto deliberado). |
 | | `never` | nunca clasifica; cada petición va al modelo `complex`. |
-| `router.decider.provider` | `auto` (por defecto) | precedencia por disponibilidad: el primer proveedor de `nan` → `qdiv0` que registre el clasificador Y tenga credenciales — si `pi-nan-provider` sirve su propio decisor System One, sigue sirviéndolo. |
+| `router.decider.provider` | `auto` (por defecto) | precedencia por disponibilidad: el primer proveedor de la lista de candidatos de `qdiv0` que registre el clasificador Y tenga credenciales. |
 | | `qdiv0` | fija el decisor al provider de este paquete. |
 | `router.decider.model` | cualquier id de clasificador | sustituye el modelo decisor. |
 | `router.routing.complex` | sin valor por defecto | el modelo físico para trabajo complejo. Sin valor resuelve la escalera sin créditos: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, el primero que la clave pueda usar. Un id explícito (incluido uno con coste — gasto autorizado por el propietario) se resuelve estricto y falla ruidosamente si la clave no puede usarlo. |

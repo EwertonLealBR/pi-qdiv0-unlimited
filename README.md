@@ -102,8 +102,8 @@ and the subscription page use:
 
 Never shorten these: a truncated id (`qwen4-35b`, `kimi-k3.1-pro`) is not a
 gateway id — the measured behaviour is an HTTP 200 with an empty completion
-(zero usage), not an error (recorded 2026-12-15 in
-docs/fix/pi-web-alias-wire-model-id). Select with `pi --provider qdiv0 --model
+(zero usage), not an error (measured 2026-12-15,
+recorded in the unit ledger). Select with `pi --provider qdiv0 --model
 'unlimited:qwen/qwen4-35b'`, or pick from `/model`, which lists exactly these
 rows.
 
@@ -170,7 +170,7 @@ The gates read two sources per request: the config file's `platform` section (se
 | `router.policy` | `default` (default) | classify once per session branch; the phase is router state, so it survives compaction and follow-up turns cost nothing. |
 | | `always` | classify on every routed request (deliberate spend mode). |
 | | `never` | never classify; every request goes to the `complex` model. |
-| `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `nan` → `qdiv0` that registers a candidate decider (clef-2 preferred, clef-flash fallback) AND has credentials — if `pi-nan-provider` ships its own System One decider, it keeps serving it. |
+| `router.decider.provider` | `auto` (default) | availability precedence: the first provider in `qdiv0`'s candidate list that registers a candidate decider (clef-2 preferred, clef-flash fallback) AND has credentials. |
 | | `qdiv0` | pin the decider to this package's provider. |
 | `router.decider.model` | any classifier id | override the decider model (e.g. `subscription:cloudflare/clef-flash` to force the credit-free plan decider). |
 | `router.routing.complex` | unset by default | the physical model for complex work. Unset resolves the credit-free ladder: `glm-5.3-flash` → `qwen4-35b` → `qwen3.6-35b` → `qwen-3.8-27b` → `fusion`, first one the key can use. An explicit id (including a credit-priced one — owner-authorized spend) is resolved strictly and fails loudly when the key cannot use it. |

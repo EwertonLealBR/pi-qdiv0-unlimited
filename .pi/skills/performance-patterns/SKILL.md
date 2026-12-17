@@ -20,7 +20,7 @@ Two rules bound the whole skill:
 - **No unmeasured multiple.** A number this repository did not produce is not
   advice; it is folklore with a citation-shaped hole. The rows in
   [`references/PATTERNS.md`](references/PATTERNS.md) carry only figures from
-  `docs/fix/**` and `AGENTS.md`.
+  `AGENTS.md` and the bench/ receipts.
 - **A rejected optimisation is a result.** Two of the strongest rows here are
   "this looked worth doing and measured worthless" (P11) and "the estimator was
   blamed for a payload defect" (P12). Deleting them would leave the next reader
@@ -127,7 +127,7 @@ and a clone would lose the command this page names.
 - **Never optimise a path that runs once per process.** The per-turn chain
   (P1–P7) is where the budget goes; a startup path costs nothing per request.
 - **Never let a speed change alter a record shape.** The sidecars are joined by
-  tests and by `/nan-debug`; a faster writer that changes a field breaks an
+  tests and by `/qdiv0-debug`; a faster writer that changes a field breaks an
   evidence contract.
 
 ## Done when

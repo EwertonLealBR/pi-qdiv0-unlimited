@@ -3,7 +3,7 @@
  * cf-ray of EVERY response: persistent sidecar + `turns.jsonl` join.
  *
  * Frozen-failure corpus for criteria C16/C17 of
- * docs/fix/issue-35-cf-ray-cache-evidence/SPEC.md — every test below
+ * Issue #35's cf-ray response-ray corpus — every test below
  * reproduced RED before the implementation landed. The anomaly pair capture
  * (S8–S10) is pinned unchanged by test/issue-35-cache-anomaly-capture.test.ts.
  *

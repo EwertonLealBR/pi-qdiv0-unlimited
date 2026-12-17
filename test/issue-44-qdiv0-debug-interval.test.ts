@@ -5,7 +5,7 @@
  * `sessions/` redaction scope.
  *
  * Frozen-failure corpus for the blockers B2–B5 and advisory A3 of
- * docs/fix/issue-35-cf-ray-cache-evidence/external-verify.md (2026-11-18):
+ * The issue-35 external verification (2026-11-18):
  * every test in the "frozen failures" describes blocks reproduced RED before
  * the batch; the remaining blocks pin the previously verified behavior so the
  * fix cannot regress it.

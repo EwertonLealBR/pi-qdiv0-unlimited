@@ -4,8 +4,8 @@
  * first-class catalog entry, generated like every chat row, and the shared
  * factory serves pi-ai's lazy classifier implementation for it.
  *
- * Measured facts (2026-12-09, live probes — see docs/fix/qdiv0-port/
- * decision-router.md and bench/qdiv0-parameter-discovery/probe.ts):
+ * Measured facts (2026-12-09, live probes — see
+ * bench/qdiv0-parameter-discovery/probe.ts):
  * - context window 16384 (live /models row), classifier-only capabilities
  *   (`decision,vision`, no `completion`).
  * - the credits endpoint prices it `execution_priced: true` with 0/0

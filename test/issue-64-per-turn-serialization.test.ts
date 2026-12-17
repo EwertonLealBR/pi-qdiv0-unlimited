@@ -6,7 +6,7 @@
  *
  * https://github.com/gtrabanco/pi-qdiv0-unlimited/issues/64
  *
- * Frozen-failure corpus for docs/fix/issue-64-per-turn-serialization/SPEC.md
+ * Frozen-failure corpus for the issue-64 per-turn serialization unit (SPEC)
  * (O1–O6). Every case below reproduces RED on the base commit:
  *   - cache-anomaly serialized + hashed the payload on every logical request,
  *   - `readRequestParams` allocated a `TextEncoder` per turn,
