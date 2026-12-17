@@ -38,6 +38,18 @@
  *   spend; an id the key cannot use fails loudly instead of downgrading.
  * - `router.classifyTimeoutMs` — classify deadline before the silent
  *   fallback applies (default 20000).
+ * - `platform` — the gateway-side features the request path injects (the
+ *   same surfaces `/qdiv0-settings` toggles; env vars override the file):
+ *   - `platform.webSearch: true` — append the gateway's `web_search` tool.
+ *   - `platform.vectorDb: "<slug>"` — the Retrieval tool for that database,
+ *     with optional `vectorTopK`, `vectorAllowWrite`, `vectorDescription`.
+ *   - `platform.paranoid: "off" | "mask" | "redacted"` — the `x-paranoid`
+ *     request headers (`"off"` disables them).
+ *
+ * Precedence: a SET env var overrides its own file field (it can also turn a
+ * feature off with `0`/`off`); the file decides when the env is unset. This
+ * keeps the documented env behaviour intact while `/qdiv0-settings` gains a
+ * persistent place to write that survives sessions.
  *
  * Missing file, unparsable JSON, or unknown values fall back to the defaults
  * with a one-line warning — the router must never fail startup.
@@ -75,8 +87,32 @@ export interface RouterConfig {
 	classifyTimeoutMs?: number;
 }
 
+/** Paranoid-mode value. `"off"` disables the `x-paranoid` headers. */
+export type ParanoidMode = "off" | "mask" | "redacted";
+
+interface PlatformRawConfig {
+	webSearch?: unknown;
+	vectorDb?: unknown;
+	vectorTopK?: unknown;
+	vectorAllowWrite?: unknown;
+	vectorDescription?: unknown;
+	paranoid?: unknown;
+}
+
+/** The `platform` section of the config file, after field-by-field pruning. */
+export interface PlatformFileConfig {
+	webSearch?: boolean;
+	vectorDb?: string;
+	vectorTopK?: number;
+	vectorAllowWrite?: boolean;
+	vectorDescription?: string;
+	paranoid?: ParanoidMode;
+}
+
 export interface Qdiv0Config {
 	router?: RouterConfig;
+	/** Gateway-side features shared with the `QDIV0_*` env gates. */
+	platform?: PlatformFileConfig;
 }
 
 export interface ResolvedRouterConfig {
@@ -92,6 +128,7 @@ export interface ResolvedRouterConfig {
 
 const ROUTER_POLICY_VALUES: readonly RouterPolicy[] = ["default", "always", "never"];
 const DECIDER_PROVIDER_VALUES: readonly DeciderProvider[] = ["qdiv0", "auto"];
+export const PARANOID_MODE_VALUES: readonly ParanoidMode[] = ["off", "mask", "redacted"];
 
 export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
 	policy: "default",
@@ -113,6 +150,34 @@ export const DEFAULT_ROUTER_CONFIG: ResolvedRouterConfig = {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Prune the parsed `platform` section field by field: unknown shapes are
+ * dropped (falling back to the env gates), never an error — the platform
+ * toggles must not break startup any more than the router ones.
+ */
+export function parsePlatformConfig(raw: unknown): PlatformFileConfig | undefined {
+	if (!isRecord(raw)) return undefined;
+	const input = raw as PlatformRawConfig;
+	const platform: PlatformFileConfig = {};
+	if (typeof input.webSearch === "boolean") platform.webSearch = input.webSearch;
+	if (typeof input.vectorDb === "string" && input.vectorDb.trim().length > 0) platform.vectorDb = input.vectorDb.trim();
+	if (typeof input.vectorTopK === "number" && Number.isInteger(input.vectorTopK) && input.vectorTopK > 0) {
+		platform.vectorTopK = input.vectorTopK;
+	}
+	if (typeof input.vectorAllowWrite === "boolean") platform.vectorAllowWrite = input.vectorAllowWrite;
+	if (typeof input.vectorDescription === "string" && input.vectorDescription.trim().length > 0) {
+		platform.vectorDescription = input.vectorDescription.trim();
+	}
+	if (
+		typeof input.paranoid === "string" &&
+		input.paranoid !== "off" &&
+		(PARANOID_MODE_VALUES as readonly string[]).includes(input.paranoid)
+	) {
+		platform.paranoid = input.paranoid as ParanoidMode;
+	}
+	return Object.keys(platform).length > 0 ? platform : undefined;
 }
 
 /**
@@ -167,6 +232,8 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
 		}
 		if (Object.keys(resolved).length > 0) config.router = resolved;
 	}
+	const platform = parsePlatformConfig(parsed.platform);
+	if (platform) config.platform = platform;
 	return config;
 }
 

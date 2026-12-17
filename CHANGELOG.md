@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.3] - 2026-12-17
+
+### Added
+
+- **`/qdiv0-settings` — view and toggle the platform features in-session** — the gateway-side features (`web_search`, vector-DB retrieval, paranoid mode) were env-gated only, so switching one on meant leaving pi and setting `QDIV0_*` in the shell. The command reads the resolved `pi-qdiv0-config.json` (workspace upward, then the agent dir — same search the decision router uses) and persists toggles in its new `platform` section: `/qdiv0-settings` shows the effective values, `/qdiv0-settings web_search on`, `vector_db <slug>`, `paranoid mask`, … write it (creating a workspace-root file when none exists, read-modify-write so a hand-written `router` section survives, and an unparsable file is reported instead of overwritten). The platform resolvers (`src/platform-features.ts`) now read the file's `platform` section per request and a SET `QDIV0_*` env var still overrides its own field (including disabling with `0`/`off`), so the documented env behaviour is unchanged and a toggle applies from the next request without restarting pi. Config parsing gains `parsePlatformConfig` (field-by-field pruning; unknown shapes fall back to env, never an error). Corpus: `test/qdiv0-settings-command.test.ts` (11 tests: file-fed resolvers, env precedence, write/persist/report paths, and the end-to-end `paranoid redacted` → headers turn).
+
 ## [1.10.2] - 2026-12-17
 
 ### Fixed

@@ -112,6 +112,8 @@ estas filas.
 | `/qdiv0-usage` | Allowance de AI Credits, período y tarifas por modelo (sin key: guía estática). |
 | `/qdiv0-usage help` | línea de uso. |
 | `/qdiv0-debug [tema] [--window N] [--interval …] [--emit] …` | informe local de evidencia redactado desde los sidecars de la sesión; nada se sube salvo que compartas el zip emitido. |
+| `/qdiv0-settings` | muestra la configuración de plataforma efectiva (web search, base vectorial, modo paranoico) del `pi-qdiv0-config.json` resuelto. |
+| `/qdiv0-settings <clave> <valor>` | conmuta una feature de plataforma y la persiste en la sección `platform` de ese fichero — `web_search on/off`, `vector_db <slug>/off`, `paranoid off/mask/redacted`, `vector_top_k <n>`, `vector_allow_write on/off`. Aplica desde la siguiente petición; una variable `QDIV0_*` DEFINIDA sigue prevaleciendo sobre su campo. |
 
 ## ⚙️ Configuration
 
@@ -141,6 +143,8 @@ estas filas.
 ### Platform tools y modo paranoico
 
 Ambos están OFF por defecto. Las platform tools se añaden en un hook `onPayload` *dentro* del sanitizador estricto, para que las entradas de tool-type del gateway sobrevivan la reconciliación del payload; los headers paranoicos viajan en `StreamOptions.headers`. Ningún valor se envía si su gate no está activo.
+
+Los gates leen dos fuentes por petición: la sección `platform` del fichero de configuración (ver la ruta de búsqueda del fichero en la sección del router) y las variables de entorno `QDIV0_*`. Una variable DEFINIDA prevalece sobre su campo del fichero (incluido desactivar con `0`/`off` una feature activada en el fichero); si la entorno no está definida decide el fichero. `/qdiv0-settings` escribe el fichero, así que sus toggles persisten entre sesiones sin tocar el entorno del shell.
 
 ### Enrutador de decisiones (`qdiv0/auto`)
 

@@ -112,6 +112,8 @@ rows.
 | `/qdiv0-usage` | AI Credits allowance, period and per-model rates (no key: static guidance). |
 | `/qdiv0-usage help` | usage line. |
 | `/qdiv0-debug [topic] [--window N] [--interval …] [--emit] …` | redacted local evidence report from the session sidecars; nothing is uploaded unless you share the emitted zip. |
+| `/qdiv0-settings` | show the effective platform settings (web search, vector DB, paranoid mode) from the resolved `pi-qdiv0-config.json`. |
+| `/qdiv0-settings <key> <value>` | toggle a platform feature and persist it in that file's `platform` section — `web_search on/off`, `vector_db <slug>/off`, `paranoid off/mask/redacted`, `vector_top_k <n>`, `vector_allow_write on/off`. Applies from the next request; a SET `QDIV0_*` env var still overrides its own field. |
 
 ## ⚙️ Configuration
 
@@ -142,6 +144,8 @@ rows.
 ### Platform tools and paranoid mode
 
 Both are OFF by default. Platform tools are appended in an `onPayload` hook *inside* the strict sanitizer, so the gateway's tool-type entries survive payload reconciliation; paranoid headers ride `StreamOptions.headers`. Neither value is sent unless its gate is set.
+
+The gates read two sources per request: the config file's `platform` section (see the router section for the file's search path) and the `QDIV0_*` environment variables. A SET env var overrides its own file field (including disabling a file-enabled feature with `0`/`off`); when the env is unset the file decides. `/qdiv0-settings` writes the file, so its toggles persist across sessions without touching the shell environment.
 
 ### Decision router (`qdiv0/auto`)
 

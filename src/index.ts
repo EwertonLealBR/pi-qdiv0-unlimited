@@ -27,6 +27,7 @@ import type { Provider } from "@earendil-works/pi-ai";
 import { configureProviderAttribution, resolveProviderAttributionEnabled } from "./attribution.ts";
 import { registerQdiv0UsageCommand } from "./usage.ts";
 import { registerQdiv0DebugCommand } from "./debug-command.ts";
+import { registerQdiv0SettingsCommand } from "./settings-command.ts";
 import { baselineModels } from "./fetch-models.ts";
 import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
 import { registerQdiv0IdleWatchdog } from "./idle-watchdog.ts";
@@ -106,6 +107,7 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	if (typeof pi.registerCommand === "function") {
 		registerQdiv0UsageCommand(pi);
 		registerQdiv0DebugCommand(pi);
+		registerQdiv0SettingsCommand(pi);
 	}
 	// Idle-turn watchdog (wedged-session fix 4): detects the measured
 	// inter-turn park (last event a persisted tool result, then silence during
