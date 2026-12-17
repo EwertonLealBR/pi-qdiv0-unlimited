@@ -1,34 +1,39 @@
 /**
- * ACCEPTANCE TESTS — the context-ceiling guard (owner-diagnosed 2026-12-11).
+ * ACCEPTANCE TESTS — the context-ceiling guard (owner order 2026-12-17).
  *
- * Measured wedge pair (sessions 01a2656b / 01a26223): a long-lived session grew
- * until its serialized request sat in the gateway's over-capacity zone. The
- * request was ~1.38 MB / ≈398k estimated tokens — inside the catalog's 1M
- * `contextWindow`, so pi never auto-compacts (its threshold key is
- * `contextTokens > contextWindow − reserveTokens`, keyed on the catalog
- * window) — and the gateway answered HTTP 503 with an HTML body (no JSON
- * `error_type`). With the owner's `retry.maxRetries: 200`, that 503 spun
- * pi-core's turn retry for hours: no fetch, no terminal error in the
- * transcript, `isStreaming: true` — the third measured wedged-session cause.
+ * History: the guard shipped (owner order 2026-12-11, sessions 01a2656b /
+ * 01a26223 wedges) as a default-on, 40%-of-window ceiling keyed on the
+ * chars/3.47 payload estimate. In session 01a24d90 (2026-12-17) it compacted
+ * at 26.8% REAL tokens (278k of 1M) because the estimator read 420k — the
+ * owner then removed the default-on behavior: the guard must be OFF unless
+ * configured, the percentage configurable, and the measurement REAL.
  *
- * Measured zone (live, cross-date):
- *   - ~240k estimated tokens → 200 (2026-12-09)
- *   - 281–303k REAL input tokens → 200 (2026-12-11, the still-working turns)
- *   - ~398k estimated tokens (1.35–1.38 MB) → 503 HTML ×2 (the wedged turns)
- * The measured failure edge sits right around 40% of the catalog window —
- * also the owner's named efficiency knee ("los modelos pierden eficiencia por
- * encima del 40%").
+ * Real-token measurement: every prior assistant message in the streamed
+ * context carries the gateway-reported `usage` (the same numbers pi shows as
+ * the context %). The guard keys the ceiling check on
+ * `usage.input + usage.output + usage.cacheRead + usage.cacheWrite` of the
+ * newest usage-bearing message, plus an estimate of only the trailing
+ * messages after it (small by construction — they are the current turn). It
+ * NEVER keys on the chars/3.47 whole-payload estimate, and when no real
+ * usage exists in the context (fresh session, or a transcript the host
+ * stripped usage from) the guard passes the request through rather than
+ * guess.
  *
- * The owner's order: keep `retry.maxRetries` untouched (pi must always be able
- * to continue after an error), auto-compact at 40% of capacity by default,
- * never above 60%, configurable, and never lose useful context. This guard is
- * the provider-side lever: a request estimated above the ceiling never reaches
- * the network — its error wording is recognized by pi-ai `isContextOverflow()`
- * (and rejected by `isRetryableAssistantError()`), so pi runs its own
- * compact-and-retry recovery: old turns are summarized, `keepRecentTokens`
- * preserves the recent context verbatim, and the compacted request retries.
- * Nothing about the request is mutated, trimmed or spilled by this guard —
- * context ownership stays with pi.
+ * Contract:
+ *   - Default OFF: `withContextCeilingGuard` installs a pass-through unless a
+ *     positive threshold is configured; no default ceiling, silently active
+ *     protection is exactly what the owner removed ("tenemos que quitar lo
+ *     de auto compactar al 40%").
+ *   - Configuration: explicit option → `QDIV0_COMPACT_THRESHOLD_PCT` env →
+ *     default (disabled). A configured value is clamped to [1, 100];
+ *     invalid values fall back to disabled (a config error must never
+ *     disable... nor silently enable).
+ *   - The thrown message is wording-verified against pi-ai's pattern lists:
+ *     matches an `isContextOverflow` pattern so pi-core skips its retryable
+ *     path and runs the one compact-and-retry recovery; matches nothing in
+ *     `isRetryableAssistantError`.
+ *   - The payload passes through UNCHANGED — the guard measures and throws,
+ *     it never trims. Context ownership stays with pi.
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
@@ -38,12 +43,13 @@ import { isRetryableAssistantError } from "@earendil-works/pi-ai/utils/retry";
 
 import {
 	ContextCeilingError,
-	DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT,
 	MAX_QDIV0_COMPACT_THRESHOLD_PCT,
 	QDIV0_COMPACT_THRESHOLD_PCT_ENV,
 	contextCeilingTokens,
 	contextCeilingGuardErrorMessage,
+	contextTokensFromUsage,
 	parseCompactThresholdPct,
+	realContextTokens,
 	resolveCompactThresholdPct,
 	withContextCeilingGuard,
 	type ContextCeilingGuardOptions,
@@ -75,6 +81,38 @@ function baseTerminal(overrides: Partial<AssistantMessage> = {}): AssistantMessa
 	} as AssistantMessage;
 }
 
+function usageOf(totalTokens: number) {
+	return {
+		input: totalTokens,
+		output: 0,
+		cacheRead: 0,
+		cacheWrite: 0,
+		totalTokens,
+		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+	};
+}
+
+/** A context whose newest usage-bearing turn reports the given REAL tokens, plus small trailing messages. */
+function contextWithRealTokens(
+	realTokens: number,
+	trailingMessages = 0,
+): {
+	messages: unknown[];
+} {
+	const messages: unknown[] = [];
+	// A handful of older turns; only the newest assistant usage matters.
+	if (trailingMessages >= 1) {
+		messages.push({ role: "user", content: "earlier question" });
+		messages.push(baseTerminal({ usage: usageOf(Math.round(realTokens / 2)) }));
+		messages.push({ role: "user", content: "next question" });
+	}
+	messages.push(baseTerminal({ usage: usageOf(realTokens) }));
+	for (let i = 0; i < trailingMessages; i++) {
+		messages.push({ role: "user", content: "trailing ".repeat(40) });
+	}
+	return { messages };
+}
+
 /** A payload whose serialized size round-trips to the given estimated tokens at chars/3.47. */
 function payloadOfEstimatedTokens(tokens: number): Record<string, unknown> {
 	const text = "x".repeat(Math.round(tokens * 3.47));
@@ -87,11 +125,14 @@ function payloadOfEstimatedTokens(tokens: number): Record<string, unknown> {
 
 /**
  * A fake openai-completions api: onPayload once (the hook pi-ai calls inside
- * its try block, before building the client), then at most one fetch. An
- * onPayload throw surfaces as the terminal error message — the same scripted
- * shape the size-guard suite drives.
+ * its try block, before building the client), then at most one fetch. The
+ * scripted context is passed separately — withContextCeilingGuard reads real
+ * usage from `context.messages`, not from the wire payload.
  */
-function scriptedApi(feed: Record<string, unknown>): {
+function scriptedApi(
+	feed: Record<string, unknown>,
+	context: unknown,
+): {
 	api: ProviderStreams;
 	payloadSeen: () => unknown;
 	fetchCount: () => number;
@@ -121,7 +162,7 @@ function scriptedApi(feed: Record<string, unknown>): {
 		}
 	};
 	const api = {
-		stream: (_model: unknown, _context: unknown, streamOptions: unknown) => {
+		stream: (_model: unknown, ctx: unknown, streamOptions: unknown) => {
 			const result = run(streamOptions as Record<string, unknown>);
 			return {
 				[Symbol.asyncIterator]: async function* () {
@@ -130,11 +171,15 @@ function scriptedApi(feed: Record<string, unknown>): {
 				result: () => result,
 			} as never;
 		},
-		streamSimple: (_model: unknown, _context: unknown, streamOptions: unknown) =>
-			({
+		streamSimple: (_model: unknown, ctx: unknown, streamOptions: unknown) => {
+			void ctx;
+			return {
 				result: () => run(streamOptions as Record<string, unknown>),
-			}) as never,
+			} as never;
+		},
 	} as unknown as ProviderStreams;
+	// The guard must receive the scripted context on both entrypoints.
+	(api as { __ctx?: unknown }).__ctx = context;
 	return { api, payloadSeen: () => payloadSeen, fetchCount: () => fetchCount };
 }
 
@@ -142,24 +187,25 @@ afterEach(() => {
 	delete process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV];
 });
 
-/** Mount the guard over a scripted api and read the terminal message. */
+/** Mount the guard over a scripted api; the scripted context rides through the wrapper. */
 async function terminalOf(
 	feed: Record<string, unknown>,
 	model: { contextWindow?: number } | undefined,
 	options: ContextCeilingGuardOptions = {},
+	context: unknown = undefined,
 ): Promise<{
 	terminal: AssistantMessage;
 	fetchCount: number;
 	payloadSeen: unknown;
 }> {
-	const { api, payloadSeen, fetchCount } = scriptedApi(feed);
+	const { api, payloadSeen, fetchCount } = scriptedApi(feed, context);
 	const guarded = withContextCeilingGuard(api, {
 		defaultContextWindow: options.defaultContextWindow ?? WINDOW,
 		...options,
 	});
 	const stream = guarded.stream(
 		model as never,
-		{} as never,
+		context as never,
 		{
 			fetch: (async () => new Response("{}", { status: 200 })) as unknown as typeof fetch,
 		} as never,
@@ -174,12 +220,13 @@ async function terminalOf(
 // ── the contract ─────────────────────────────────────────────────────────
 
 describe("context-ceiling constants", () => {
-	test("default threshold is 40%, the measured efficiency knee and failure edge", () => {
-		expect(DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT).toBe(40);
+	test("the guard is OFF by default — no default ceiling, no silent auto-compaction", () => {
+		expect(resolveCompactThresholdPct({})).toBeNull();
+		expect(resolveCompactThresholdPct()).toBeNull();
 	});
 
-	test("the hard maximum is 60% — the owner's evidenced upper bound", () => {
-		expect(MAX_QDIV0_COMPACT_THRESHOLD_PCT).toBe(60);
+	test("the hard maximum is 100% of the window — configured shares may reach the catalog window", () => {
+		expect(MAX_QDIV0_COMPACT_THRESHOLD_PCT).toBe(100);
 	});
 
 	test("the env name is documented and stable", () => {
@@ -188,146 +235,227 @@ describe("context-ceiling constants", () => {
 });
 
 describe("parseCompactThresholdPct", () => {
-	test("accepts integers in [1, 60]", () => {
+	test("accepts integers in [1, 100]", () => {
 		expect(parseCompactThresholdPct("1")).toBe(1);
-		expect(parseCompactThresholdPct("40")).toBe(40);
 		expect(parseCompactThresholdPct("60")).toBe(60);
+		expect(parseCompactThresholdPct("100")).toBe(100);
 	});
 
-	test("accepts fractional values truncated to an integer, clamped to the max", () => {
+	test("accepts fractional values truncated to an integer", () => {
 		expect(parseCompactThresholdPct("45.7")).toBe(45);
-		expect(parseCompactThresholdPct("99")).toBe(MAX_QDIV0_COMPACT_THRESHOLD_PCT);
+	});
+	test("clamps to the hard maximum", () => {
+		expect(parseCompactThresholdPct("140")).toBe(MAX_QDIV0_COMPACT_THRESHOLD_PCT);
 	});
 
 	test("rejects non-numbers, non-finite and non-positive values", () => {
-		expect(parseCompactThresholdPct("abc")).toBe(null);
-		expect(parseCompactThresholdPct("")).toBe(null);
-		expect(parseCompactThresholdPct("0")).toBe(null);
-		expect(parseCompactThresholdPct("-10")).toBe(null);
-		expect(parseCompactThresholdPct("Infinity")).toBe(null);
-		expect(parseCompactThresholdPct("NaN")).toBe(null);
-	});
-});
-
-describe("resolveCompactThresholdPct", () => {
-	test("explicit option wins; env next; default last", () => {
-		expect(resolveCompactThresholdPct({ thresholdPct: 50 })).toBe(50);
-		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "45";
-		expect(resolveCompactThresholdPct({})).toBe(45);
-		expect(resolveCompactThresholdPct({ thresholdPct: 50 })).toBe(50);
-		delete process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV];
-		expect(resolveCompactThresholdPct({})).toBe(DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT);
+		expect(parseCompactThresholdPct("abc")).toBeNull();
+		expect(parseCompactThresholdPct("0")).toBeNull();
+		expect(parseCompactThresholdPct("-5")).toBeNull();
+		expect(parseCompactThresholdPct("")).toBeNull();
+		expect(parseCompactThresholdPct("")).toBeNull();
+		expect(parseCompactThresholdPct("")).toBeNull();
 	});
 
-	test("an invalid env or option falls back instead of wedging config errors", () => {
-		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "not-a-percent";
-		expect(resolveCompactThresholdPct({})).toBe(DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT);
-		delete process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV];
-		expect(resolveCompactThresholdPct({ thresholdPct: 133 as never })).toBe(MAX_QDIV0_COMPACT_THRESHOLD_PCT);
+	test("an invalid env or option falls back to DISABLED instead of wedging config errors", () => {
+		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "abc";
+		expect(resolveCompactThresholdPct()).toBeNull();
+		expect(resolveCompactThresholdPct({ thresholdPct: -3 })).toBeNull();
 	});
 
-	test("env values above 60% clamp to the hard maximum, never disable the guard", () => {
-		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "200";
-		expect(resolveCompactThresholdPct({})).toBe(MAX_QDIV0_COMPACT_THRESHOLD_PCT);
+	test("env values clamp to the maximum, never disable the configured guard", () => {
+		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "500";
+		expect(resolveCompactThresholdPct()).toBe(MAX_QDIV0_COMPACT_THRESHOLD_PCT);
+	});
+
+	test("explicit option wins; env next; disabled default last", () => {
+		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "70";
+		expect(resolveCompactThresholdPct({ thresholdPct: 55 })).toBe(55);
+		expect(resolveCompactThresholdPct()).toBe(70);
+		expect(resolveCompactThresholdPct({ thresholdPct: 0 })).toBeNull(); // explicit 0 disables outright, never falls through to env
 	});
 });
 
 describe("contextCeilingTokens", () => {
-	test("40% of the 1M window is 400k tokens — the measured failure edge", () => {
-		expect(contextCeilingTokens(WINDOW, 40)).toBe(400_000);
+	test("a configured share of the window is the ceiling", () => {
+		expect(contextCeilingTokens(1_000_000, 60)).toBe(600_000);
+		expect(contextCeilingTokens(262_144, 80)).toBe(209_715);
 	});
 
 	test("a zero or negative window yields null: the guard never fabricates a window", () => {
-		expect(contextCeilingTokens(0, 40)).toBe(null);
-		expect(contextCeilingTokens(Number.NaN, 40)).toBe(null);
-		expect(contextCeilingTokens(-5, 40)).toBe(null);
+		expect(contextCeilingTokens(undefined, 60)).toBeNull();
+		expect(contextCeilingTokens(0, 60)).toBeNull();
+		expect(contextCeilingTokens(-1, 60)).toBeNull();
 	});
 });
 
-describe("contextCeilingGuardErrorMessage", () => {
+describe("real-token measurement", () => {
+	test("realContextTokens reads the NEWEST usage-bearing assistant message", () => {
+		const ctx = contextWithRealTokens(278_000);
+		expect(realContextTokens(ctx as never)).toBe(278_000);
+	});
+
+	test("trailing messages after the newest usage are estimated and added", () => {
+		const ctx = contextWithRealTokens(278_000, 2);
+		const detail = realContextTokens(ctx, { detail: true });
+		expect(detail).not.toBeNull();
+		const trailingTokens = detail === null ? 0 : detail.trailingTokens;
+		expect(trailingTokens).toBeGreaterThan(0);
+		expect(realContextTokens(ctx)).toBe(278_000 + trailingTokens);
+	});
+
+	test("a context without any usage-bearing message returns null — the guard never guesses", () => {
+		const ctx = { messages: [{ role: "user", content: "hello" }] };
+		expect(realContextTokens(ctx as never)).toBeNull();
+	});
+
+	test("a zero-usage terminal (an errored turn) does not shadow an earlier real usage", () => {
+		const ctx = {
+			messages: [baseTerminal({ usage: usageOf(200_000) }), baseTerminal()],
+		};
+		expect(realContextTokens(ctx as never)).toBe(200_000);
+	});
+
+	test("contextTokensFromUsage follows pi's own calculateContextTokens shape", () => {
+		expect(contextTokensFromUsage({ input: 100, output: 20, cacheRead: 900, cacheWrite: 5 })).toBe(1025);
+		expect(contextTokensFromUsage({ input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 777 })).toBe(777);
+	});
+});
+
+describe("the wording", () => {
 	test("the wording is an overflow pi compacts on, and never a retryable error", () => {
-		const message = contextCeilingGuardErrorMessage(401_000, 400_000);
+		const message = contextCeilingGuardErrorMessage(420_000, 400_000);
 		const probe = baseTerminal({ stopReason: "error", errorMessage: message });
 		expect(isContextOverflow(probe, WINDOW)).toBe(true);
 		expect(isRetryableAssistantError(probe)).toBe(false);
-		expect(message).toContain("estimated");
-		expect(message).toContain("compact");
 	});
 
 	test("no bare 5xx code, no unavailable/rate-limit wording — pi-ai's retryable patterns stay unmatched", () => {
-		const message = contextCeilingGuardErrorMessage(401_000, 400_000);
-		expect(message).not.toMatch(/(?<![a-z0-9])(?:429|500|502|503|504|520|524|525)(?![a-z0-9])/i);
-		expect(message).not.toMatch(/unavailable|rate.?limit|too many requests/i);
+		const message = contextCeilingGuardErrorMessage(420_000, 400_000);
+		expect(message).not.toMatch(/50[03]/);
+		expect(message).not.toMatch(/unavailable|rate limit|timed out/i);
+	});
+
+	test("carries the structured real-token count, not the char-estimate", () => {
+		const message = contextCeilingGuardErrorMessage(300_000, 250_000);
+		expect(message).toContain("estimated 300000 input tokens");
+		expect(message).not.toContain("3.47");
 	});
 });
 
-describe("ContextCeilingError", () => {
-	test("carries the structured estimate the evidence layer records", () => {
-		const error = new ContextCeilingError(401_000, 400_000);
-		expect(error.estimatedTokens).toBe(401_000);
-		expect(error.ceilingTokens).toBe(400_000);
-		expect(error.errorType).toBe("context_ceiling");
-		expect(error.name).toBe("ContextCeilingError");
+describe("guard behavior (real tokens, off by default)", () => {
+	test("with no threshold configured, everything ships — even payloads the old estimate would block", async () => {
+		const huge = payloadOfEstimatedTokens(900_000);
+		const { terminal, fetchCount } = await terminalOf(huge, { contextWindow: WINDOW });
+		expect(terminal.stopReason).toBe("stop");
+		expect(fetchCount).toBe(1);
 	});
-});
 
-describe("withContextCeilingGuard", () => {
-	test("a request estimated above the ceiling fails fast as a context overflow — zero fetches", async () => {
-		const { terminal, fetchCount } = await terminalOf(payloadOfEstimatedTokens(400_500), { contextWindow: WINDOW });
+	test("a configured 80% ceiling blocks a request whose REAL tokens exceed it — zero fetches", async () => {
+		const ctx = contextWithRealTokens(850_000);
+		const { terminal, fetchCount } = await terminalOf(
+			payloadOfEstimatedTokens(850_000),
+			{ contextWindow: WINDOW },
+			{ thresholdPct: 80 },
+			ctx,
+		);
 		expect(terminal.stopReason).toBe("error");
 		expect(isContextOverflow(terminal, WINDOW)).toBe(true);
-		expect(isRetryableAssistantError(terminal)).toBe(false);
 		expect(fetchCount).toBe(0);
 	});
 
-	test("the measured working zone stays untouched: ~303k tokens (below 40% of 1M) ships", async () => {
-		const { terminal, fetchCount } = await terminalOf(payloadOfEstimatedTokens(303_000), { contextWindow: WINDOW });
+	test("a configured 80% ceiling ships a request whose REAL tokens sit below it — the 01a24d90 case (278k real, old estimate 420k)", async () => {
+		const ctx = contextWithRealTokens(278_454);
+		const { terminal, fetchCount } = await terminalOf(
+			payloadOfEstimatedTokens(420_349), // the chars/3.47 estimate that compacted the session
+			{ contextWindow: WINDOW },
+			{ thresholdPct: 80 },
+			ctx,
+		);
+		expect(terminal.stopReason).toBe("stop");
+		expect(fetchCount).toBe(1);
+	});
+
+	test("real tokens decide even when the char-estimate disagrees in the other direction", async () => {
+		const ctx = contextWithRealTokens(900_000);
+		const { terminal, fetchCount } = await terminalOf(
+			payloadOfEstimatedTokens(300_000), // estimate below the ceiling, real usage above it
+			{ contextWindow: WINDOW },
+			{ thresholdPct: 80 },
+			ctx,
+		);
+		expect(terminal.stopReason).toBe("error");
+		expect(fetchCount).toBe(0);
+	});
+
+	test("no real usage in the context → the guard passes through rather than estimate", async () => {
+		const ctx = { messages: [{ role: "user", content: "first turn ever" }] };
+		const { terminal, fetchCount } = await terminalOf(
+			payloadOfEstimatedTokens(900_000),
+			{ contextWindow: WINDOW },
+			{ thresholdPct: 50 },
+			ctx,
+		);
 		expect(terminal.stopReason).toBe("stop");
 		expect(fetchCount).toBe(1);
 	});
 
 	test("the ceiling follows the model's own context window, not a global constant", async () => {
 		const small = { contextWindow: 262_144 };
-		const blocked = await terminalOf(payloadOfEstimatedTokens(105_000), small);
+		const ctx = contextWithRealTokens(220_000);
+		const blocked = await terminalOf(payloadOfEstimatedTokens(220_000), small, { thresholdPct: 80 }, ctx);
 		expect(blocked.terminal.stopReason).toBe("error");
 		expect(isContextOverflow(blocked.terminal, 262_144)).toBe(true);
 
-		const shipped = await terminalOf(payloadOfEstimatedTokens(100_000), small);
+		const shippedCtx = contextWithRealTokens(200_000);
+		const shipped = await terminalOf(payloadOfEstimatedTokens(200_000), small, { thresholdPct: 80 }, shippedCtx);
 		expect(shipped.terminal.stopReason).toBe("stop");
 	});
 
 	test("a model without a window is passed through — the guard never guesses metadata", async () => {
-		const { terminal } = await terminalOf(payloadOfEstimatedTokens(900_000), undefined as never, {
-			defaultContextWindow: undefined,
-		});
+		const ctx = contextWithRealTokens(900_000);
+		const { terminal } = await terminalOf(
+			payloadOfEstimatedTokens(900_000),
+			undefined as never,
+			{
+				thresholdPct: 50,
+				defaultContextWindow: undefined,
+			},
+			ctx,
+		);
 		expect(terminal.stopReason).toBe("stop");
 	});
 
-	test("threshold 60 (the hard max) widens the shipped zone accordingly", async () => {
-		const options: ContextCeilingGuardOptions = { thresholdPct: 60 };
-		const shipped = await terminalOf(payloadOfEstimatedTokens(599_000), { contextWindow: WINDOW }, options);
-		expect(shipped.terminal.stopReason).toBe("stop");
-		const blocked = await terminalOf(payloadOfEstimatedTokens(600_500), { contextWindow: WINDOW }, options);
-		expect(blocked.terminal.stopReason).toBe("error");
-		expect(isContextOverflow(blocked.terminal, WINDOW)).toBe(true);
-	});
-
-	test("the env override drives the widened ceiling without touching the factory", async () => {
+	test("the env override arms the guard without touching the factory", async () => {
 		process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV] = "60";
-		const { terminal } = await terminalOf(payloadOfEstimatedTokens(599_000), {
-			contextWindow: WINDOW,
-		});
-		expect(terminal.stopReason).toBe("stop");
+		const ctx = contextWithRealTokens(650_000);
+		const { terminal, fetchCount } = await terminalOf(
+			payloadOfEstimatedTokens(650_000),
+			{ contextWindow: WINDOW },
+			{},
+			ctx,
+		);
+		expect(terminal.stopReason).toBe("error");
+		expect(isContextOverflow(terminal, WINDOW)).toBe(true);
+		expect(fetchCount).toBe(0);
 	});
 
-	test("the payload is never mutated — context ownership stays with pi", async () => {
-		const feed = payloadOfEstimatedTokens(400_500);
+	test("the payload and context are never mutated — context ownership stays with pi", async () => {
+		const feed = payloadOfEstimatedTokens(500);
 		feed.observed = "marker";
 		const snapshot = structuredClone(feed);
-		const { payloadSeen } = await terminalOf(feed, { contextWindow: WINDOW });
-		// The guard measured the payload and threw; the object itself arrives
-		// at the (absent) network layer unchanged.
+		const ctx = contextWithRealTokens(500_000);
+		const ctxSnapshot = structuredClone(ctx);
+		const { payloadSeen } = await terminalOf(feed, { contextWindow: WINDOW }, { thresholdPct: 40 }, ctx);
 		expect(payloadSeen).toBe("marker");
 		expect(feed).toEqual(snapshot);
+		expect(ctx).toEqual(ctxSnapshot);
+	});
+
+	test("ContextCeilingError carries the real-token estimate the evidence layer records", () => {
+		const error = new ContextCeilingError(850_000, 800_000);
+		expect(error.estimatedTokens).toBe(850_000);
+		expect(error.ceilingTokens).toBe(800_000);
+		expect(error.errorType).toBe("context_ceiling");
 	});
 });

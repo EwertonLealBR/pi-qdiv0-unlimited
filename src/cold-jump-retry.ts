@@ -45,17 +45,31 @@ import type {
 export const QDIV0_NO_PUBLIC_DIAGNOSTIC_SIGNAL = "The runtime returned no public diagnostic.";
 
 /** Bounded retries inside the guard (total turn retry budget stays pi's own). */
-export const COLD_JUMP_MAX_RETRIES = 2;
+export const COLD_JUMP_MAX_RETRIES = 3;
 
-/** Exponential backoff (ms): first retry at ~2 s, second at ~5 s. */
-const BACKOFF_BASE_MS = 2_000;
+/**
+ * Backoff schedule (ms): ~15 s, ~45 s, ~90 s.
+ *
+ * Measured 2026-12-17 against the live gateway and the sidecar: rejected
+ * cold allocations fail in ~300 ms — a GPU-pool decision made BEFORE the
+ * prompt is read (prompt_tokens 0) — while cold requests that succeed take
+ * 8–18 s to first header, and a payload rejected 3× at T+10s was served 200
+ * to a sibling request seconds later; the same rejected payload served 200
+ * two minutes later on a manual retry (requests 23e0bdce/a3261107 vs
+ * 640b4868/e73c4173). Capacity at this edge fluctuates on the order of a
+ * minute, so the original 2 s/5 s schedule burned both retries inside the
+ * same refusal window and the turn still died. The schedule now spans it:
+ * the first retry at ~15 s, then ~45 s, then ~90 s (~2.5 min total), which
+ * is exactly the recovery window the manual retry measured.
+ */
+const BACKOFF_BASE_MS = 15_000;
 
 export interface ColdJumpRetryOptions {
 	/** Sleep implementation for tests (default: real timer). */
 	sleep?: (ms: number) => Promise<void>;
-	/** Backoff schedule (default: 2 s, 5 s). */
+	/** Backoff schedule (default: 15 s, 45 s, 90 s). */
 	retryDelayMs?: (attempt: number) => number;
-	/** Max re-invocations (default 2). */
+	/** Max re-invocations (default 3). */
 	maxRetries?: number;
 }
 
@@ -84,7 +98,7 @@ function numberOrZero(value: number | undefined): number {
  */
 export function withColdJumpRetry(api: ProviderStreams, options: ColdJumpRetryOptions = {}): ProviderStreams {
 	const maxRetries = options.maxRetries ?? COLD_JUMP_MAX_RETRIES;
-	const backoff = options.retryDelayMs ?? ((attempt: number) => BACKOFF_BASE_MS * (attempt === 0 ? 1 : 2.5));
+	const backoff = options.retryDelayMs ?? ((attempt: number) => BACKOFF_BASE_MS * (attempt === 0 ? 1 : 3 * attempt));
 	const sleep = options.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
 
 	const retryStream = (run: () => AssistantMessageEventStream): AssistantMessageEventStream => {

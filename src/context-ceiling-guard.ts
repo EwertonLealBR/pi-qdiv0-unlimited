@@ -1,64 +1,51 @@
 /**
- * Context-ceiling guard — the proactive half of the third wedged-session fix
- * (owner order 2026-12-11: "hay que aplicar el fix 2 ya").
+ * Context-ceiling guard — config-gated, real-token measured (owner order
+ * 2026-12-17: "podemos tenerlo pero no activo por defecto y el % debe ser
+ * configurable, además tiene que usar el % real, no estimarlo").
  *
- * Root cause (measured against `~/.pi/agent/qdiv0-http-attempts.jsonl`, the
- * live transcripts of sessions 01a2656b and 01a26223, 2026-12-10/11): a
- * long-lived session grows until its serialized request sits in the gateway's
- * over-capacity zone. The wedged turns carried ~1.35–1.38 MB payloads
- * (≈398k estimated tokens at the chars/3.47 ratio) — inside the catalog's 1M
- * `contextWindow`, so pi's auto-compaction (`contextTokens > contextWindow −
- * reserveTokens`) never fired — and QDivZero answered HTTP 503 with an HTML
- * "503 · Service unavailable | Valendra" body: no JSON, no `error_type`. The
- * owner keeps `retry.maxRetries: 200` on purpose (pi must always be able to
- * continue after an error), so pi-core retried that turn with exponential
- * backoff for hours: no fetches, no terminal error, `isStreaming: true`.
- *
- * Measured zones (live, cross-date):
- *   - ~240k estimated tokens → 200 (2026-12-09 capacity probe)
- *   - 281k–303k REAL input tokens → 200 (the same sessions' working turns)
- *   - ~398k estimated tokens → 503 HTML, twice, minutes apart (the wedges)
- * The failure edge lands on the owner's named efficiency knee: "los modelos
- * pierden eficiencia por encima del 40%". 40% of the window is therefore the
- * default ceiling, 60% the hard maximum, and both are configurable.
+ * History: the guard shipped on 2026-12-11 as a default-on, 40%-of-window
+ * ceiling keyed on the chars/3.47 payload estimate (the 01a2656b / 01a26223
+ * 503-HTML wedges). In session 01a24d90 (2026-12-17) it auto-compacted a
+ * session sitting at 26.8% REAL tokens: the estimator read 420k where the
+ * gateway-reported context was 278k. The owner removed the default-on
+ * behavior; the measured 503 wedge case stays covered reactively by
+ * `src/context-overflow-classifier.ts` (the capacity-503 branch).
  *
  * Contract:
- *   - The guard wraps `onPayload` — the hook pi-ai calls inside its try block
- *     after the strict sanitizer and platform extensions, before the OpenAI
- *     client is built. An above-ceiling estimate throws before any socket:
- *     zero fetches, zero retries, the error becomes the turn's terminal
- *     message.
- *   - The thrown message is wording-verified against pi-ai 1.9.0's pattern
- *     lists: it MUST match an `isContextOverflow` overflow pattern so pi-core
- *     skips its retryable-error path (`_isRetryableError` returns false for
- *     overflow) and instead runs its one compact-and-retry recovery — old
- *     turns summarized, `keepRecentTokens` recent context preserved verbatim,
- *     then the request retried. It must NOT match any
- *     `isRetryableAssistantError` pattern (no bare 5xx digits, no
- *     "unavailable", no "rate limit", no "timed out"): a message that reads as
- *     retryable would spin the very retry loop this guard exists to stop.
- *   - The payload object passes through UNCHANGED — the guard measures and
- *     throws, it never trims. Context ownership stays with pi: pi's
- *     compaction decides what is summarized and what is kept.
+ *   - OFF by default: `withContextCeilingGuard` installs a pure pass-through
+ *     until a positive threshold is configured. Silent default-on protection
+ *     is exactly what the owner removed.
+ *   - Configuration: explicit option → `QDIV0_COMPACT_THRESHOLD_PCT` env →
+ *     disabled. Configured values clamp to [1, 100]; an invalid value falls
+ *     back to disabled — a config error must never silently enable, nor
+ *     wedge startup.
+ *   - REAL tokens: the measurement is the gateway-reported usage of the
+ *     newest usage-bearing assistant message in the streamed context (the
+ *     same numbers pi renders as the context percentage), plus an estimate
+ *     of only the trailing messages after it — the current turn, small by
+ *     construction. The chars/3.47 whole-payload estimate never decides.
+ *     Without a real usage in the context the guard passes through rather
+ *     than guess.
+ *   - An above-ceiling request throws before any socket: zero fetches, zero
+ *     retries. The thrown message matches an `isContextOverflow` pattern so
+ *     pi-core skips its retryable-error path and runs its one
+ *     compact-and-retry recovery — old turns summarized, recent context
+ *     preserved verbatim — and matches nothing in
+ *     `isRetryableAssistantError` (no bare 5xx digits, no "unavailable", no
+ *     "rate limit", no "timed out").
+ *   - The payload passes through UNCHANGED — the guard measures and throws,
+ *     it never trims. Context ownership stays with pi.
  *   - The ceiling is relative to the model's own `contextWindow`: a model
  *     without a window is passed through untouched (the guard never guesses
  *     metadata). `defaultContextWindow` covers wrapper chains that pass a
  *     windowless placeholder model.
- *   - Configuration: `QDIV0_COMPACT_THRESHOLD_PCT` env override, threshold
- *     clamped to [1, 60]; invalid values fall back to the default (a config
- *     error must never disable the protection silently, nor wedge startup).
  */
 
-import { Buffer } from "node:buffer";
-import type { ProviderStreams } from "@earendil-works/pi-ai";
-import { ESTIMATED_CHARS_PER_TOKEN, memoizedRequestTokens } from "./context-overflow-classifier.ts";
+import type { AssistantMessage, ProviderStreams } from "@earendil-works/pi-ai";
 import { isObject } from "./value-utils.ts";
 
-/** Default ceiling: 40% of the model's context window (owner order 2026-12-11). */
-export const DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT = 40;
-
-/** The hard maximum: 60% of the window, whatever configuration asks for. */
-export const MAX_QDIV0_COMPACT_THRESHOLD_PCT = 60;
+/** The hard maximum: the whole window, whatever configuration asks for. */
+export const MAX_QDIV0_COMPACT_THRESHOLD_PCT = 100;
 
 /** Env override read once per wrap, documented in the README. */
 export const QDIV0_COMPACT_THRESHOLD_PCT_ENV = "QDIV0_COMPACT_THRESHOLD_PCT";
@@ -66,9 +53,18 @@ export const QDIV0_COMPACT_THRESHOLD_PCT_ENV = "QDIV0_COMPACT_THRESHOLD_PCT";
 /** The sidecar `error_type` this guard's error maps to. */
 export const CONTEXT_CEILING_ERROR_TYPE = "context_ceiling";
 
-/** Resolution order: explicit option → env (when parseable) → default; clamped to the max. */
-export function resolveCompactThresholdPct(options: { thresholdPct?: number } = {}): number {
-	if (typeof options.thresholdPct === "number" && Number.isFinite(options.thresholdPct) && options.thresholdPct > 0) {
+/** There is no default ceiling: the guard is off until configured (owner order 2026-12-17). */
+export const DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT = null;
+
+/**
+ * Resolution order: explicit option → env (when parseable) → disabled.
+ * A positive option or env clamps to [1, 100]; anything else disables the
+ * guard rather than guessing. An explicit `thresholdPct: 0` is a deliberate
+ * disable that outranks the env — it never falls through.
+ */
+export function resolveCompactThresholdPct(options: { thresholdPct?: number } = {}): number | null {
+	if (typeof options.thresholdPct === "number" && Number.isFinite(options.thresholdPct)) {
+		if (options.thresholdPct <= 0) return DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT;
 		return Math.min(Math.trunc(options.thresholdPct), MAX_QDIV0_COMPACT_THRESHOLD_PCT);
 	}
 	const raw = process.env[QDIV0_COMPACT_THRESHOLD_PCT_ENV];
@@ -79,7 +75,7 @@ export function resolveCompactThresholdPct(options: { thresholdPct?: number } = 
 	return DEFAULT_QDIV0_COMPACT_THRESHOLD_PCT;
 }
 
-/** Parse one threshold string: a positive number truncated to an integer, 1..60; else null. */
+/** Parse one threshold string: a positive number truncated to an integer, 1..100; else null (disabled). */
 export function parseCompactThresholdPct(raw: string): number | null {
 	const parsed = Number(raw);
 	if (!Number.isFinite(parsed) || parsed <= 0) return null;
@@ -92,11 +88,120 @@ export function contextCeilingTokens(contextWindow: number | undefined, threshol
 	return Math.floor((contextWindow * thresholdPct) / 100);
 }
 
+/** An estimated trailing-message token count, for callers that want the breakdown. */
+export interface RealContextTokenDetail {
+	realTokens: number;
+	trailingTokens: number;
+}
+
+/** Rough trailing-message size: text/thinking/tool-call chars at 4 chars/token (pi's own estimateTokens ratio). */
+function estimateTrailingTokens(message: unknown): number {
+	if (!isObject(message)) return 0;
+	const m = message as {
+		role?: unknown;
+		content?: unknown;
+		toolCall?: unknown;
+		toolName?: unknown;
+		arguments?: unknown;
+	};
+	let chars = 0;
+	if (typeof m.content === "string") {
+		chars = m.content.length;
+	} else if (Array.isArray(m.content)) {
+		for (const block of m.content) {
+			if (!isObject(block)) continue;
+			const b = block as { type?: unknown; text?: unknown; thinking?: unknown; arguments?: unknown; name?: unknown };
+			if (typeof b.text === "string") chars += b.text.length;
+			if (typeof b.thinking === "string") chars += b.thinking.length;
+			if (typeof b.name === "string") chars += b.name.length;
+			if (b.arguments !== undefined) {
+				try {
+					chars += JSON.stringify(b.arguments)?.length ?? 0;
+				} catch {
+					// non-serializable arguments contribute nothing to the estimate
+				}
+			}
+		}
+	}
+	if (typeof m.role === "string" && m.role === "toolResult") {
+		chars += typeof m.toolName === "string" ? m.toolName.length : 0;
+	}
+	return Math.ceil(chars / 4);
+}
+
+/**
+ * The context share pi itself reports: `totalTokens` when the provider sent
+ * one, else `input + output + cacheRead + cacheWrite` (pi-core's
+ * `calculateContextTokens` shape). 0 when unusable.
+ */
+export function contextTokensFromUsage(
+	usage: { input?: number; output?: number; cacheRead?: number; cacheWrite?: number; totalTokens?: number } | undefined,
+): number {
+	if (!isObject(usage)) return 0;
+	const u = usage as {
+		input?: unknown;
+		output?: unknown;
+		cacheRead?: unknown;
+		cacheWrite?: unknown;
+		totalTokens?: unknown;
+	};
+	const total = typeof u.totalTokens === "number" ? u.totalTokens : undefined;
+	if (typeof total === "number" && Number.isFinite(total) && total > 0) return total;
+	const sum = [u.input, u.output, u.cacheRead, u.cacheWrite].reduce(
+		(acc: number, v) => acc + (typeof v === "number" && Number.isFinite(v) ? v : 0),
+		0,
+	);
+	return sum > 0 ? sum : 0;
+}
+
+/**
+ * REAL context tokens for the streamed context: the usage of the NEWEST
+ * usage-bearing assistant message (zero-usage terminals — errored turns — do
+ * not shadow an earlier real reading), plus an estimate of only the trailing
+ * messages after it. Returns null when no message carries a positive usage:
+ * the guard never fabricates a number.
+ */
+export function realContextTokens(context: { messages?: unknown } | undefined): number | null;
+export function realContextTokens(
+	context: { messages?: unknown } | undefined,
+	options: { detail: true },
+): RealContextTokenDetail | null;
+export function realContextTokens(
+	context: { messages?: unknown } | undefined,
+	options?: { detail?: boolean },
+): number | RealContextTokenDetail | null {
+	const messages =
+		isObject(context) && Array.isArray((context as { messages?: unknown }).messages)
+			? (context as { messages: unknown[] }).messages
+			: [];
+	let realTokens: number | null = null;
+	let trailingIndex = messages.length;
+	for (let i = messages.length - 1; i >= 0; i--) {
+		const message = messages[i];
+		if (!isObject(message) || (message as { role?: unknown }).role !== "assistant") continue;
+		const usage = (message as { usage?: unknown }).usage;
+		const tokens = contextTokensFromUsage(usage as never);
+		if (tokens > 0) {
+			realTokens = tokens;
+			trailingIndex = i;
+			break;
+		}
+	}
+	const detail = options?.detail === true;
+	if (realTokens === null) return detail ? null : null;
+	let trailingTokens = 0;
+	for (let i = trailingIndex + 1; i < messages.length; i++) {
+		trailingTokens += estimateTrailingTokens(messages[i]);
+	}
+	const total = realTokens + trailingTokens;
+	return detail ? { realTokens, trailingTokens } : total;
+}
+
 /**
  * The terminal, overflow-worded error message. The phrasing is verified
- * against pi-ai 1.9.0's lists (see the test suite): it matches the LiteLLM
- * overflow pattern pi-ai and pi-core key compaction on, and matches nothing in
- * the retryable pattern list — pi must compact, never blind-retry.
+ * against pi-ai's pattern lists (see the test suite): it matches the
+ * overflow pattern pi-ai and pi-core key compaction on, and matches nothing
+ * in the retryable pattern list — pi must compact, never blind-retry.
  */
 export function contextCeilingGuardErrorMessage(estimatedTokens: number, ceilingTokens: number): string {
 	return (
@@ -129,7 +234,7 @@ export class ContextCeilingError extends Error {
 }
 
 export interface ContextCeilingGuardOptions {
-	/** Ceiling percentage of the context window. Default 40, clamped to at most 60. */
+	/** Ceiling percentage of the context window. Default: disabled (null). */
 	thresholdPct?: number;
 	/**
 	 * Window used when the streamed model object carries none (wrapper-chain
@@ -156,12 +261,17 @@ function effectiveContextWindow(model: unknown, defaultContextWindow: number | u
 }
 
 /**
- * Install the ceiling guard on an api. The guard wraps `onPayload` — the same
- * tap the strict sanitizer, platform features and request-size guard use — so
- * an above-ceiling request never reaches `retryProviderRequest`, never opens a
- * socket and never enters any retry loop. The caller's own `onPayload` is
- * preserved and chained AFTER the guard's measurement; the measured payload
- * object is passed through UNCHANGED.
+ * Install the ceiling guard on an api. Without a configured threshold the
+ * returned wrapper is a pure pass-through (the owner's 2026-12-17 order:
+ * the guard exists, but is never on by default). When configured, the guard
+ * wraps `onPayload` — the same tap the strict sanitizer, platform features
+ * and request-size guard use — so an above-ceiling request never reaches
+ * `retryProviderRequest`, never opens a socket and never enters any retry
+ * loop. The measured token count is the REAL gateway-reported usage of the
+ * streamed context's newest usage-bearing turn plus trailing messages, never
+ * the chars/3.47 whole-payload estimate. The caller's own `onPayload` is
+ * preserved and chained AFTER the guard's measurement; the payload and the
+ * context pass through UNCHANGED.
  */
 export function withContextCeilingGuard(
 	api: ProviderStreams,
@@ -170,7 +280,17 @@ export function withContextCeilingGuard(
 	const thresholdPct = resolveCompactThresholdPct(options);
 	const defaultContextWindow = options.defaultContextWindow;
 
-	const guardPayload = <TOpts extends object | undefined>(streamOptions: TOpts, model: unknown): TOpts => {
+	// OFF by default: a pure pass-through, by construction indistinguishable
+	// from the unguarded api.
+	if (thresholdPct === null) {
+		return api;
+	}
+
+	const guardPayload = <TOpts extends object | undefined>(
+		streamOptions: TOpts,
+		model: unknown,
+		context: unknown,
+	): TOpts => {
 		const opts = { ...((streamOptions ?? {}) as Record<string, unknown>) };
 		const userOnPayload = opts.onPayload;
 		opts.onPayload = (payload: unknown, streamModel: unknown): unknown => {
@@ -178,9 +298,9 @@ export function withContextCeilingGuard(
 				effectiveContextWindow(streamModel, undefined) ?? effectiveContextWindow(model, defaultContextWindow);
 			const ceiling = contextCeilingTokens(window, thresholdPct);
 			if (ceiling !== null) {
-				const estimated = memoizedRequestTokens(payload as never);
-				if (Number.isFinite(estimated) && estimated > ceiling) {
-					throw new ContextCeilingError(estimated, ceiling);
+				const realTokens = realContextTokens(context as { messages?: unknown });
+				if (realTokens !== null && realTokens > ceiling) {
+					throw new ContextCeilingError(realTokens, ceiling);
 				}
 			}
 			if (typeof userOnPayload === "function") {
@@ -193,11 +313,8 @@ export function withContextCeilingGuard(
 
 	return {
 		...api,
-		stream: (model, context, streamOptions) => api.stream(model, context, guardPayload(streamOptions, model)),
+		stream: (model, context, streamOptions) => api.stream(model, context, guardPayload(streamOptions, model, context)),
 		streamSimple: (model, context, streamOptions) =>
-			api.streamSimple(model, context, guardPayload(streamOptions, model)),
+			api.streamSimple(model, context, guardPayload(streamOptions, model, context)),
 	};
 }
-
-/** chars-per-token ratio re-exported for docs/tests (single source stays the estimator). */
-export const CONTEXT_CEILING_CHARS_PER_TOKEN = ESTIMATED_CHARS_PER_TOKEN;

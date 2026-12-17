@@ -98,7 +98,9 @@ describe("withColdJumpRetry", () => {
 		expect(final?.stopReason).toBe("error");
 		expect(final?.errorMessage).toContain(QDIV0_NO_PUBLIC_DIAGNOSTIC_SIGNAL);
 		expect(calls.count()).toBe(1 + COLD_JUMP_MAX_RETRIES);
-		expect(COLD_JUMP_MAX_RETRIES).toBe(2);
+		// 2026-12-17 measured schedule (see src/cold-jump-retry.ts): 3 retries spanning
+		// ~2.5 min — the capacity-refusal window the old 2-retry schedule never outlived.
+		expect(COLD_JUMP_MAX_RETRIES).toBe(3);
 	});
 
 	test("never retries an unrelated 400, even with the same zero usage", async () => {

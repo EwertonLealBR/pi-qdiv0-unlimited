@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.10.2] - 2026-12-17
+
+### Fixed
+
+- **Context-ceiling guard is opt-in and measured in REAL tokens (2026-12-17 owner order)** — the 2026-12-11 guard auto-compacted at a default 40% of the window keyed on the chars/3.47 payload estimate. In session 01a24d90 (2026-12-17) it compacted a session sitting at **26.8% real tokens** (278k of 1M gateway-reported): the estimator read 420k where the provider's own usage said 278k, and the compact fired cold. The contract now follows the owner's order: the guard is **OFF unless configured** (with `QDIV0_COMPACT_THRESHOLD_PCT` unset, `withContextCeilingGuard` returns a pure pass-through); the percentage is configurable in [1, 100] (clamped, invalid values fall back to disabled, explicit `thresholdPct: 0` disables outright); and the measurement is the **real gateway-reported usage** — the newest usage-bearing assistant message in the streamed context (same numbers pi renders as the context percentage, `totalTokens` or `input + output + cacheRead + cacheWrite`) plus an estimate of only the trailing current-turn messages, never the whole-payload estimate. Without a real usage in the context the guard passes through rather than guess. The 503-capacity wedge the guard was built for stays covered reactively by the always-on capacity-503 classifier branch. Frozen issue #3's over-window case updated to the new always-on path (the shipped request's opaque 400 is reclassified by the response-side classifier); `test/context-ceiling-guard.test.ts` rewritten RED-first for the new contract (30 tests).
+- **Cold-start retry schedule measured against live capacity windows (2026-12-17, pre-existing tree work folded)** — retries 2 → 3 with a 15 s/45 s/90 s backoff: rejected cold allocations fail in ~300 ms while served cold requests take 8–18 s, and the same rejected payload served 200 seconds-to-minutes later, so the old 2 s/5 s schedule burned both retries inside one refusal window. `test/cold-jump-retry.test.ts`'s pinned constant updated to the measured value.
+
 ## [1.10.1] - 2026-12-17
 
 ### Fixed

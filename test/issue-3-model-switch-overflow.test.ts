@@ -23,18 +23,21 @@
  *     supported pi now ships the upstream drop, so the replayed-thinking
  *     scenario can no longer overflow. The first test below pins that
  *     upstream behavior through the real adapter.
- *  2. The provider **re-checks the request size on the way out**: when a
- *     request still exceeds the target model's context window and the gateway
- *     answers the generic 400, that error has to be surfaced as a recognizable
- *     context overflow. pi's auto-compaction keys on pi-ai's
+ *  2. The provider **re-checks the outcome on the way back**: when a request
+ *     still exceeds the target model's context window and the gateway answers
+ *     the generic 400, that error is reclassified into a recognizable context
+ *     overflow. pi's auto-compaction keys on pi-ai's
  *     `isContextOverflow()`; the generic text does not match it, so today the
  *     session wedges permanently at the ceiling (upstream
  *     earendil-works/pi#9409, listed by the issue). Reclassifying the error lets
- *     pi compact and retry instead of stalling. This layer stays mandatory and
- *     is tested with an over-window request pi-ai cannot shrink (oversized USER
- *     content): users legitimately paste hundreds of thousands of tokens into
- *     a 262K window, the gateway still answers the opaque generic 400, and pi
- *     must still be able to recognize it as an overflow.
+ *     pi compact and retry instead of stalling. Since the owner's 2026-12-17
+ *     order the pre-send context-ceiling guard is opt-in
+ *     (`QDIV0_COMPACT_THRESHOLD_PCT`), so this response-side layer is the
+ *     always-on rescue path and is tested with an over-window request pi-ai
+ *     cannot shrink (oversized USER content): users legitimately paste
+ *     hundreds of thousands of tokens into a 262K window, the gateway answers
+ *     the opaque generic 400, and pi must still be able to recognize it as an
+ *     overflow.
  *
  * These tests are FROZEN acceptance criteria. They drive the real pi-ai
  * `openai-completions` adapter end-to-end through the real provider and a mock
@@ -286,21 +289,21 @@ describe("issue #3 — an over-window replay must not wedge the session on QDivZ
 		expect((final.content ?? []).map((block) => block.text).join("")).toContain("done");
 	});
 
-	test("a genuinely over-window request pi-ai cannot shrink fails fast as a context overflow before any network I/O", async () => {
+	test("a genuinely over-window request pi-ai cannot shrink is still rescued: the shipped request's opaque 400 is reclassified as a context overflow", async () => {
 		// Oversized USER content (~2.5x qwen3.6's window) — pi-ai never drops user
-		// text. Since the 2026-12-11 context-ceiling guard (the measured wedge fix),
-		// the request never ships at all: the guard's estimate is far over the
-		// ceiling share of the window, so the turn fails fast with zero gateway
-		// reach and the overflow wording pi compacts on (compact-and-retry keeps
-		// recent context verbatim — no useful context is lost). The opaque-400
-		// reclassification branch for requests that DO ship keeps its unit corpus
-		// in test/context-overflow-classifier.test.ts.
+		// text. Since the owner's 2026-12-17 order the context-ceiling guard is
+		// OFF unless configured, so this request SHIPS and the gateway answers its
+		// opaque generic 400; the response-side classifier rewrites that body into
+		// the overflow wording pi compacts on (compact-and-retry keeps recent
+		// context verbatim — no useful context is lost). The pre-send guard
+		// remains the opt-in fast path (QDIV0_COMPACT_THRESHOLD_PCT); its unit
+		// corpus lives in test/context-ceiling-guard.test.ts.
 		const messages = overWindowUserSession(1_200_000);
 		const gateway = createGateway(TARGET);
 		const { final } = await runTurn(messages as never, gateway);
 
-		// Never reached the gateway — the wedge prevention IS the contract now.
-		expect(gateway.lastBodyChars()).toBe(0);
+		// Guard off by default: the request shipped (the gateway saw the body).
+		expect(gateway.lastBodyChars()).toBeGreaterThan(0);
 		expect(final.stopReason).toBe("error");
 
 		// The decisive contract is unchanged: pi must recognize this as a context
