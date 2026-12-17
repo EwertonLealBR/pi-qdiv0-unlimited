@@ -42,13 +42,15 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 	});
 
 	test("plan subscription models carry their measured 131,072 ceiling", () => {
-		// Measured 2026-12-09: max_tokens 131072 answered HTTP 200 on every
-		// probed plan subscription model; 262,144 was never probed there, so
-		// the catalog records the largest verified value per id.
+		// Measured 2026-12-09 (first battery) and 2026-12-17 (refresh: five new
+		// chat rows + the subscription clef-2 classifier row; probes in
+		// /tmp/qdiv0-probe-1217): max_tokens 131072 answered HTTP 200 on every
+		// probed plan subscription model, 262144 too on the new ids — the
+		// catalog records the conservative family value per id.
 		const subscription = QDIV0_GENERATED_MODELS.filter((entry) => entry.id.startsWith("subscription:"));
-		// 12 chat subscription ids + the classifier decider (a System One row
-		// with no chat max_tokens semantics; its own note records the shape).
-		expect(subscription.length).toBe(13);
+		// 17 chat subscription ids + the two classifier deciders (System One
+		// rows with no chat max_tokens semantics; their notes record the shape).
+		expect(subscription.length).toBe(19);
 		for (const entry of subscription) {
 			if (entry.type === "classifier") continue;
 			expect(entry.maxTokens, entry.id).toBe(131_072);
@@ -85,17 +87,29 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 			// The measurement and its date, plus the entry's own measured
 			// ceiling (262144 on the unlimited ids, 131072 on the plan's
 			// credit-priced rows). public:clef-2 was measured on 2026-12-12
-			// (the 2026-12-12 launch-day probe window).
-			expect(note, `${id} note`).toContain(id === "public:clef-2" ? "2026-12-12" : "2026-12-09");
+			// (the 2026-12-12 launch-day probe window); the 2026-12-17 rows were
+			// probed that day (battery in /tmp/qdiv0-probe-1217).
+			const measuredOn =
+				id === "public:clef-2" || id === "subscription:cloudflare/clef-2"
+					? "2026-12-12"
+					: note.includes("2026-12-17")
+						? "2026-12-17"
+						: "2026-12-09";
+			expect(note, `${id} note`).toContain(measuredOn);
 			if (id === "public:clef-2") {
 				// MEASURED 2026-12-12: the ceiling is the live row's context_length
 				// (65536, capabilities decision+vision); a decision model has no
 				// max_tokens ceiling.
 				expect(note, `${id} note`).toContain("65536");
 			} else if (id === "subscription:cloudflare/clef-flash") {
-				// The decider's ceiling is its context window (16384, the live
-				// row's context_length); chat max_tokens semantics do not apply.
+				// The clef-flash decider's ceiling is its context window (16384,
+				// the live row's context_length); chat max_tokens semantics do
+				// not apply to a decision model.
 				expect(note, `${id} note`).toContain("16384");
+			} else if (id === "subscription:cloudflare/clef-2") {
+				// The subscription clef-2 twin: ceiling mirrors the measured
+				// public:clef-2 classifier (context window 65536, live row).
+				expect(note, `${id} note`).toContain("65536");
 			} else {
 				expect(note, `${id} note`).toContain(id.startsWith("unlimited:") ? "262144" : "131072");
 			}

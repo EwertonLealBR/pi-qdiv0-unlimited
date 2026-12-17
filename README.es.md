@@ -41,13 +41,13 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-17) |
-| `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | texto + imagen | sí | none … max (el único que acepta `minimal` y `max`) |
+| `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | texto + imagen | sí | none … max (el único ilimitado que acepta que acepta `minimal` y `max`) |
 
 `minimal` está excluido en los modelos Qwen (HTTP 400, medido) y `max` no se ofrece allí; GLM 5.3 Flash acepta la escalera completa. En las filas del plan con coste en créditos la escalera completa respondió HTTP 200 salvo `minimal` en la familia OpenAI (HTTP 503 persistente, 3/3). `off` mapea a `none` en todos los modelos con reasoning (medido: 0 reasoning tokens).
 
 ### Modelos del plan con coste en créditos (tier subscription, AI Credits)
 
-El plan también comparte una lista premium facturada en AI Credits a tarifas por modelo (`GET /v1/billing/subscriptions/credits`, 2026-12-09); esos ids también están en el catálogo y se registran — medidos 2026-12-09 igual que los unlimited (batería por modelo: escalera de esfuerzo, `max_tokens` 131072, visión red-PNG donde la fila declara `vision`):
+El plan también comparte una lista premium facturada en AI Credits a tarifas por modelo (`GET /v1/billing/subscriptions/credits`; batería 2026-12-09, refresco 2026-12-17 — las tarifas de los ids existentes no cambiaron; la bolsa Pro subió de 15.000 a 20.000); esos ids también están en el catálogo y se registran (batería por modelo: escalera de esfuerzo, `max_tokens`, visión red-PNG donde fue posible):
 
 | id | contexto | maxTokens | input | escalera | créditos (in/out por Mtok) |
 | --- | --- | --- | --- | --- | --- |
@@ -62,7 +62,12 @@ El plan también comparte una lista premium facturada en AI Credits a tarifas po
 | `subscription:openai/gpt-6.1-terra` | 1,050,000 | 131,072 | texto + imagen | none…max (sin `minimal`) | 920 / 4,600 |
 | `subscription:openai/gpt-6-astra` | 1,050,000 | 131,072 | texto + imagen | none…max (sin `minimal`) | 4,600 / 23,000 |
 | `subscription:openai/gpt-6-luna` | 1,050,000 | 131,072 | texto + imagen | none…max (sin `minimal`) | 46 / 230 |
+| `subscription:openai/gpt-6.2-sol` | 1,048,576 | 131,072 | texto + imagen | none…max (sin `minimal`, medido 2026-12-17) | 920 / 4,600 |
+| `subscription:openai/gpt-6.2-astra` | 1,048,576 | 131,072 | texto + imagen | none…max (sin `minimal`, medido 2026-12-17) | 3.680 / 18.400 |
+| `subscription:openai/gpt-6.3-astra` | 1,048,576 | 131,072 | texto + imagen | none…max (sin `minimal`, medido 2026-12-17) | 7.360 / 36.800 |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | texto | none…max | 920 / 2,760 |
+| `subscription:z.ai/glm-5.4` | 1,048,576 | 131,072 | texto + imagen | DECLARADA POR FAMILIA (ningún probe respondió 200 el 2026-12-17: 503 y luego 402; re-probar cuando haya disponibilidad) | 1.288 / 4.048 |
+| `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | texto (el probe de visión respondió 200 — conflicto registrado) | none…max (medido 2026-12-17) | 55,2 / 220,8 |
 
 Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes; `minimal` respondió HTTP 503 persistente allí (3/3) así que no se ofrece. Los chunks de usage de Kimi K3.1 Pro omiten `reasoning_tokens`. Amazon Ergo 1.0 está tras una disponibilidad visiblemente intermitente (HTTP 503 que respondió 200 en un reintento posterior) — ningún nivel se excluyó por un 503 a secas. Las filas no-chat del plan (embedding, whisper) se quedan fuera del catálogo. El tier `public:` es pay-as-you-go, no forma parte del plan, y no se registra.
 
@@ -73,7 +78,7 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 | `public:clef-2` | 16,384 (fijado; prueba pendiente) | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`) | por token de entrada — 220,8 créditos/Mtok (página de precios, 2026-12-12) |
 | `subscription:cloudflare/clef-flash` | 16,384 | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`, medido 2026-12-09) | por tiempo de ejecución (`execution_priced: true`, 0/0 por Mtok; el plan dimensiona ~225,000 decisiones/mes ≈ 0,07 créditos por decisión de 150 ms) |
 
-Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 medido el 2026-12-12: paridad de protocolo System One con clef-flash (choice → confianza + probabilidades; bool → `noul` en el wire), ventana 65536 de la fila en vivo.
+Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado. Clef 2 también existe bajo el precio por créditos del plan desde el refresco del 2026-12-17 (`subscription:cloudflare/clef-2`, en el catálogo como classifier que refleja la fila pública medida, a in 220,8 / out 0 por Mtok) — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 medido el 2026-12-12: paridad de protocolo System One con clef-flash (choice → confianza + probabilidades; bool → `noul` en el wire), ventana 65536 de la fila en vivo.
 
 ### Ids de modelo
 

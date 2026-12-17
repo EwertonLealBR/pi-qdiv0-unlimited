@@ -494,6 +494,110 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model.",
 	},
 
+	"subscription:openai/gpt-6.2-sol": {
+		name: "GPT-6.2 Sol",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6.2 Sol — launched 2026-12-17 (membership page, 'GPT-6.2 Sol'). " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length; capabilities text/vision), measured 2026-12-17 with the maintainer's key. " +
+			"maxTokens 131072 KEPT at the family value: the sibling rows measure 131072 and max_tokens 262144 also answered HTTP 200 on this id (2026-12-17), so 131072 is conservative, not an endpoint figure. " +
+			"Effort ladder MEASURED 2026-12-17: none/low/medium/high/xhigh/max answer HTTP 200 while 'minimal' answered HTTP 503 — the OpenAI-family shape (persistent 503 on minimal on the 2026-12-09 probes), so minimal is not offered. " +
+			"Unlike gpt-6-luna, 'max' DID answer HTTP 200 on this id (probe 2026-12-17); the OpenAI family never emits reasoning_content. " +
+			"input text+image declared from the live row's vision capability; the vision probe could not complete (HTTP 402 'insufficient AI Credits' — image input bills faster than the remaining pool, 2026-12-17), no completed image probe on this id. " +
+			"credits: in 920 / out 4600 / cached 46 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6.2-astra": {
+		name: "GPT-6.2 Astra",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6.2 Astra — launched 2026-12-17 (membership page, 'GPT-6.2 Astra'). " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length; text/vision), measured 2026-12-17. " +
+			"maxTokens 131072 KEPT at the family value: max_tokens 262144 also answered HTTP 200 on this id (2026-12-17). " +
+			"Effort ladder MEASURED 2026-12-17: none/low/medium/high/xhigh/max answer HTTP 200; 'minimal' answered HTTP 503 — not offered (OpenAI-family shape). " +
+			"input text+image declared from the live row's vision capability; the vision probe hit HTTP 402 'insufficient AI Credits' (2026-12-17), no completed image probe on this id. " +
+			"credits: in 3680 / out 18400 / cached 184 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:openai/gpt-6.3-astra": {
+		name: "GPT-6.3 Astra",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced GPT-6.3 Astra — launched 2026-12-17 (membership page, 'GPT-6.3 Astra'); the most expensive id in the plan (in 7360 / out 36800 per Mtok). " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length; text/vision), measured 2026-12-17. " +
+			"maxTokens 131072 KEPT at the family value: max_tokens 262144 also answered HTTP 200 on this id (2026-12-17). " +
+			"Effort ladder MEASURED 2026-12-17: none/low/medium/high/xhigh/max answer HTTP 200 (grew up to ct 20 at max against ct 5 at none); 'minimal' answered HTTP 503 — not offered (OpenAI-family shape). " +
+			"input text+image declared from the live row's vision capability; the vision probe hit HTTP 402 'insufficient AI Credits' (2026-12-17), no completed image probe on this id. " +
+			"credits: in 7360 / out 36800 / cached 368 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:z.ai/glm-5.4": {
+		name: "GLM 5.4",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
+		note:
+			"Plan credit-priced GLM 5.4 — launched 2026-12-17 (membership page, 'GLM 5.4'). NOT PROBE-VERIFIED YET: every probe against this id answered HTTP 503 (2026-12-17, 7 ladder attempts + plain chat + maxtok 262144 + vision), and a later single call returned HTTP 402 'insufficient AI Credits' while ~1057 credits remained — the id is NOT ANSWERING, so the ladder, maxTokens and imagery here are the GLM family's gateway contract (mirrors glm-5.3/glm-5.3-flash, measured 2026-12-09), not measurements for this id. " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length; text/vision), measured 2026-12-17. " +
+			"maxTokens 131072 kept at the GLM subscription-family value (glm-5.3 measured 131072). " +
+			"Ladder DECLARED per the GLM family contract: all seven values answer 200 on glm-5.3 and glm-5.3-flash, so GLM carries the full declarable ladder once the id answers; re-probe when availability arrives (a 503 alone never excludes a level — the ergo-1.0 precedent, 2026-12-09). " +
+			"credits: in 1288 / out 4048 / cached 239.2 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:deepseek/deepseek-v4.1-flash-1214": {
+		name: "DeepSeek V4.1 Flash 1214",
+		reasoning: true,
+		input: ["text"],
+		contextWindow: 1_048_576,
+		maxTokens: 131_072,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none" },
+		note:
+			"Plan credit-priced DeepSeek V4.1 Flash 1214 snapshot — launched 2026-12-17 (membership page, 'DeepSeek V4.1 Flash 1214'). " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length), measured 2026-12-17. " +
+			"maxTokens 131072 KEPT at the DeepSeek family value: max_tokens 262144 also answered HTTP 200 on this id (2026-12-17). " +
+			"Effort ladder MEASURED 2026-12-17: ALL SEVEN levels answer HTTP 200 — 'none'/'minimal' answered directly with no reasoning_content (completion_tokens 2), low…max returned message.reasoning_content (ct 10–16): full ladder, unlike the 2026-12-09 siblings measured before the 'minimal' vocabulary existed on the DeepSeek rows. " +
+			"input text-only per the live row (no vision capability); CONFLICT recorded: the red-PNG probe answered HTTP 200 'Red' (2026-12-17) — the modality field follows the ENDPOINT ROW (text-only) per the row-first policy, the probe is kept here as evidence for a future re-verification. " +
+			"credits: in 55.2 / out 220.8 / cached 2.76 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:cloudflare/clef-2": {
+		name: "Clef 2 (decision, subscription)",
+		reasoning: false,
+		input: ["text", "image"],
+		contextWindow: 65_536,
+		maxTokens: 65_536,
+		type: "classifier",
+		note:
+			"The SAME Clef 2 model as public:clef-2 now served under the plan's credit pricing — the GET /v1/billing/subscriptions/credits model list carries subscription:cloudflare/clef-2 since the 2026-12-17 refresh (in 220.8 / out 0 per Mtok), so the tier moved from pay-as-you-go-only to plan credit-priced; the public row stays registered (it was measured 2026-12-12 and remains the preferred decider id, DECIDER_MODEL_ID in src/decision-router.ts). " +
+			"Every capability value here mirrors the measured public:clef-2 entry: POST /v1/systemone with the native System One protocol (choice → confidence + probabilities; bool → wire 'noul'), contextWindow 65536 from the live GET /v1/models row, decision+vision capabilities, no completion — a decision model never receives chat/completions parameters. " +
+			"DECIDER note: the plan's clef-2 now bills through the monthly pool at 220.8 credits/Mtok of input, which may make the execution-priced clef-flash (~0.067 credits per 150 ms decision) the cheaper decider under load; candidate order is unchanged and pin-able via router.decider.model. " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
 	"subscription:amazon/ergo-1.0": {
 		name: "Amazon Ergo 1.0",
 		reasoning: true,

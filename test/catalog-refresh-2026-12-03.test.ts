@@ -30,26 +30,35 @@ describe("QDivZero unlimited catalog (2026-12-09, +pi row 2026-12-17)", () => {
 			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
-		// The plan's premium shared list (credits endpoint, 2026-12-09): the 12
-		// chat subscription rows register too, plus the System One decider (a
-		// classifier row, never in /model — the decision router resolves it).
-		expect(ids.filter((id) => id.startsWith("subscription:")).sort()).toEqual([
+		// The plan's premium shared list (credits endpoint, 2026-12-09 battery
+		// + the 2026-12-17 refresh): the chat subscription rows register too,
+		// plus the System One deciders (classifier rows, never in /model — the
+		// decision router resolves them). The 2026-12-17 refresh added five
+		// chat ids (gpt-6.2-sol, gpt-6.2-astra, gpt-6.3-astra, glm-5.4,
+		// deepseek-v4.1-flash-1214) and moved clef-2 into the subscription tier.
+		expect(ids.filter((id) => id.startsWith("subscription:"))).toEqual([
 			"subscription:amazon/ergo-1.0",
+			"subscription:cloudflare/clef-2",
 			"subscription:cloudflare/clef-flash",
 			"subscription:deepseek/deepseek-v4-flash-0731",
 			"subscription:deepseek/deepseek-v4.1-flash",
 			"subscription:deepseek/deepseek-v4.1-flash-1017",
+			"subscription:deepseek/deepseek-v4.1-flash-1214",
 			"subscription:moonshotai/kimi-k3",
 			"subscription:moonshotai/kimi-k3.1-pro",
 			"subscription:openai/gpt-6-astra",
 			"subscription:openai/gpt-6-luna",
 			"subscription:openai/gpt-6.1-sol",
 			"subscription:openai/gpt-6.1-terra",
+			"subscription:openai/gpt-6.2-astra",
+			"subscription:openai/gpt-6.2-sol",
+			"subscription:openai/gpt-6.3-astra",
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
+			"subscription:z.ai/glm-5.4",
 		]);
-		// 19 plan ids + the preferred decider public:clef-2 (classifier row).
-		expect(ids).toHaveLength(20);
+		// 25 plan ids + the preferred decider public:clef-2 (classifier row).
+		expect(ids).toHaveLength(26);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {

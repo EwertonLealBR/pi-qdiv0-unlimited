@@ -35,18 +35,24 @@ describe("manual overrides in the generated catalog", () => {
 		]);
 		expect(ids.filter((id) => id.startsWith("subscription:"))).toEqual([
 			"subscription:amazon/ergo-1.0",
+			"subscription:cloudflare/clef-2",
 			"subscription:cloudflare/clef-flash",
 			"subscription:deepseek/deepseek-v4-flash-0731",
 			"subscription:deepseek/deepseek-v4.1-flash",
 			"subscription:deepseek/deepseek-v4.1-flash-1017",
+			"subscription:deepseek/deepseek-v4.1-flash-1214",
 			"subscription:moonshotai/kimi-k3",
 			"subscription:moonshotai/kimi-k3.1-pro",
 			"subscription:openai/gpt-6-astra",
 			"subscription:openai/gpt-6-luna",
 			"subscription:openai/gpt-6.1-sol",
 			"subscription:openai/gpt-6.1-terra",
+			"subscription:openai/gpt-6.2-astra",
+			"subscription:openai/gpt-6.2-sol",
+			"subscription:openai/gpt-6.3-astra",
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
+			"subscription:z.ai/glm-5.4",
 		]);
 		expect(
 			ids.every((id) => id.startsWith("unlimited:") || id.startsWith("subscription:") || id === "public:clef-2"),

@@ -120,6 +120,16 @@ const EXPECTED: Readonly<Record<string, ExpectedFacts>> = {
 		billingClass: "quota-only",
 		structuredOutput: "unmeasured",
 	},
+	// The 2026-12-17 DeepSeek snapshot measured max_tokens bounding the total
+	// (max_tokens 64 + effort high → finish_reason length, ct 64).
+	"subscription:deepseek/deepseek-v4.1-flash-1214": {
+		toolCalling: "openai-tools",
+		maxTokensSemantics: "bounds-total",
+		thinkingBudget: "unmeasured",
+		cacheMode: "unmeasured",
+		billingClass: "credit-standard",
+		structuredOutput: "unmeasured",
+	},
 	// The plan's credit-priced rows: same measured tool protocol, billing from
 	// the standard credit pool (the credits endpoint's per-Mtok rates).
 	...Object.fromEntries(
@@ -134,8 +144,12 @@ const EXPECTED: Readonly<Record<string, ExpectedFacts>> = {
 			"subscription:openai/gpt-6-luna",
 			"subscription:openai/gpt-6.1-sol",
 			"subscription:openai/gpt-6.1-terra",
+			"subscription:openai/gpt-6.2-astra",
+			"subscription:openai/gpt-6.2-sol",
+			"subscription:openai/gpt-6.3-astra",
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
+			"subscription:z.ai/glm-5.4",
 		].map((id) => [
 			id,
 			{
@@ -172,14 +186,15 @@ describe("public export (S19, S20)", () => {
 
 	test("one entry per catalog chat model, keyed by id, no non-chat id", () => {
 		expect(Object.keys(QDIV0_MODEL_FACTS).sort()).toEqual(CATALOG_IDS);
-		// The plan catalog: 5 unlimited ids + the 12 chat subscription ids
-		// measured on 2026-12-09, plus the qwen4-35b-pi LoRA row measured on
-		// 2026-12-17, plus the System One decider the decision
-		// router resolves (a classifier row, never in /model — 19 entries; the
-		// plan's embedding/whisper rows are not chat models and stay out), and
-		// public:clef-2 (the preferred decider, 2026-12-12 launch — also a
-		// classifier row) for 20 entries.
-		expect(CATALOG_IDS).toHaveLength(20);
+		// The plan catalog: 6 unlimited ids (5 base + the LoRA qwen4-35b-pi
+		// row measured 2026-12-17), the 18 subscription ids
+		// (17 chat rows after the 2026-12-17 refresh + the
+		// subscription:cloudflare/clef-2 classifier row), the System One
+		// deciders the decision router resolves (classifier rows, never in
+		// /model), and public:clef-2 (the preferred decider, 2026-12-12 launch
+		// — also a classifier row) for 28 entries. The plan's
+		// embedding/whisper/image/audio rows are not chat models and stay out.
+		expect(CATALOG_IDS).toHaveLength(26);
 		for (const id of CATALOG_IDS) {
 			expect(NON_CHAT_MODEL_IDS[id], `${id} must stay out of the chat facts`).toBeUndefined();
 			expect(factsById[id]!.id).toBe(id);
@@ -238,7 +253,12 @@ describe("documented capability matrix (S10-S17, S21)", () => {
 
 	test("every chat model ships a documented tool protocol (no unmeasured cell)", () => {
 		for (const id of CATALOG_IDS) {
-			if (id === "subscription:cloudflare/clef-flash" || id === "public:clef-2") continue; // a classifier never sends a tools array
+			if (factsById[id]!.toolCalling === "unmeasured") {
+				// A classifier never sends a tools array: the three classifier
+				// rows (clef-flash, both clef-2 tier keys) carry no claim.
+				expect(id, `${id} unmeasured toolCalling must be a classifier`).toMatch(/clef/);
+				continue;
+			}
 			expect(["openai-tools", "xml"]).toContain(factsById[id]!.toolCalling);
 		}
 	});
