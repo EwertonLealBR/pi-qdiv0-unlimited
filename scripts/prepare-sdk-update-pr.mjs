@@ -109,7 +109,9 @@ ${bumps.map((b) => `| \`${b.name}\` | ${b.from} | **${b.to}** | \`${peer[b.name]
 - [ ] \`bun test\` + \`bun run typecheck\` green (executed by CI before this PR was opened)
 - [ ] Type-surface diff (below) contains no removals this package uses
 - [ ] Version policy applied: package MAJOR.MINOR realigns with the pi release line
-      (\`package.json\` version bump included in this PR when the pi MINOR moved)
+      (stamp with \`bun run release --pi-align x.y.z --confirm-pi-align\` after the
+      re-verification gate, or the \`publish.yml\` \`pi_align\` + \`confirm_pi_align\`
+      inputs when the pi MINOR moved; this PR carries no version bump)
 
 The results of the two sections below were produced by CI while preparing this PR.
 

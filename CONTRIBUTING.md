@@ -69,18 +69,12 @@ cost when this gate was added (issue #77); the budget rule lives in AGENTS.md.
 
 ## Versioning and releases (strict semver)
 
-Every PR that changes code **must** bump `package.json`'s version in the same PR; CI only publishes when the version changed. The policy lives in `AGENTS.md`; the short version:
-
-| Change | Bump |
-|---|---|
-| Docs, comments, catalog regeneration with identical values | PATCH |
-| New feature (new provider, new MCP tool, new env var, new config option) | MINOR |
-| Breaking change (renamed config, changed env var semantics, removed model/field/behavior) | MINOR while `0.x` (announced in the PR), MAJOR from `1.0.0` |
-| Fixes | PATCH |
+A PR that changes code leaves ONE changeset fragment under `.changesets/` (`bun run changeset --type <type> --issue <n> --text "..."`); it NEVER bumps the version. `bun run release` consumes the pending fragments, stamps `CHANGELOG.md` and moves `package.json` (PATCH by default; `--pi-align x.y.z`, `--breaking` or `--version x.y.z` for the special paths). The policy lives in `AGENTS.md`; the short version:
 
 ## Pull requests
 
-- One logical change per PR; include tests and the version bump.
+- One logical change per PR; include tests and the changeset fragment. CI workflows, release tooling, journal ledgers and editor config carry NO fragment.
+- Releases: `bun run release` (or the `publish.yml` workflow inputs) stamps CHANGELOG/package.json, then CI publishes **only if the version differs from npm**.
 - CI (`publish.yml`) runs on merges to `main` touching `src/**`, `scripts/**`, `test/**`, or `package.json`: it regenerates the catalog, runs tests + typecheck, and publishes **only if the version differs from npm**. Docs-only merges never publish.
 - Set the `NPM_TOKEN` repository secret before the first release (npm automation token with publish rights for the `pi-qdiv0-unlimited` package (unscoped npm name)).
 

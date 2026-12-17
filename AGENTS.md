@@ -206,15 +206,29 @@ The `factory is shared` test in `test/provider-factory.test.ts` guards this.
 pushes to `main` anymore (git push to `main` should be blocked with a branch
 protection rule). Every fix or feature goes: branch off `main` → PR → merge.
 
-Every PR that changes code MUST bump `package.json` version in the same PR.
-The package version **aligns its MAJOR.MINOR with the pi release line the
-release is verified against** (pi 1.10.0 → package `1.10.x`). The npm
-`peerDependencies` range stays independent (`^1.4.0`).
+> **Owner decision, 2026-12-11:** MAJOR and MINOR MUST match the pi release
+> line the release is verified against; PATCH is the package's own cadence and
+> NEVER follows pi. A PATCH release serves internal improvements (features,
+> fixes, docs, catalog work) and re-verification against pi PATCH releases —
+> either because a pi patch broke something or because a dependency pin (pi-ai,
+> pi-coding-agent) moved within the same pi minor line. A MINOR bump happens
+> only when pi ships a minor. Concretely: pi 1.10.0 verified → package `1.10.0`
+> is the MINOR realign (pi shipped a minor); package `1.10.x` is a valid internal
+> PATCH line inside it; `1.11.x` would claim verification against a pi 1.11 that
+> does not exist. Recorded here after D-101-05 read the
+> old PATCH wording as permitting MINOR for internal features — it does not.
 
-- **PATCH**: bug fixes, docs, catalog regeneration with identical values.
-- **MINOR**: tracking pi's minor releases, new features.
-- **MAJOR**: breaking changes.
-- Never reuse a published version; never publish with failing tests.
+Every PR that changes code leaves exactly ONE changeset fragment under `.changesets/` (created with `bun run changeset --type <type> --issue <n> --text "..."`) and NEVER touches `package.json` version (owner decision, 2026-12-17 — lightweight changesets, replacing the previous bump-per-PR rule). The fragment rule covers the RELEASED surface only: `src/`, shipped `scripts/` (`files` in package.json), catalog data and user-facing docs. Changes that never reach the npm tarball — CI workflows, the release tooling itself, editor/session config, journal ledgers — carry NO fragment and NO bump; they are plain commits and the npm version stays where it is until real user-facing work lands. `bun run release` is the only local command that moves the version: it consumes pending fragments, stamps `CHANGELOG.md` and bumps PATCH by default; MAJOR/MINOR only via `--pi-align x.y.z --confirm-pi-align` (after the pi re-verification gate), `--breaking`, or an explicit forced version `--version x.y.z` (must be semver and strictly exceed the current one).
+
+The CI release path (`.github/workflows/publish.yml`, `workflow_dispatch`) mirrors the same modes via inputs: `version` (forced), `version_mode: breaking`, `pi_align` + `confirm_pi_align`, and `skip_changesets` for a version-only stamp when no fragments are pending. The workflow stamps CHANGELOG/package.json, commits the consumption (`release: vX.Y.Z`), pushes, then publishes through the npm diff gate and tags `vX.Y.Z`. A PATCH run with zero pending fragments and no explicit mode fails the workflow by construction (CLI guard + CI predicate), so a published version is never wasted.
+
+Since 1.0.0 the package version **aligns its MAJOR.MINOR with the pi release line the release is verified against** (pi 1.10.0 → package `1.10.x`). The npm `peerDependencies` range stays independent (`^1.4.0`).
+
+- **PATCH** (`1.x.z`): the package's own cadence — internal improvements (new features, fixes, catalog entries, docs, config) and re-verification against pi PATCH releases within the pinned minor line (a pi patch that broke something, or a dependency bump such as pi-ai/pi to a newer patch). It must NOT be used to jump MAJOR or MINOR: those move only with pi.
+- **MINOR** (`x.Y.0`): moves ONLY when pi ships a minor release the release line is re-verified against; it may carry new features that land in the same release.
+- **MAJOR** (`x.0.0`): breaking changes, and re-alignment if pi ever ships a new major.
+- Never reuse a published version; never publish with failing tests (CI gates publish on tests + typecheck).
+- The npm registry is the source of truth for "published"; `.github/workflows/publish.yml` compares `package.json` against `npm view` and publishes only on difference.
 
 ## Verify before done
 
