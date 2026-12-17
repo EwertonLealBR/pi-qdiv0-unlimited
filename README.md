@@ -1,4 +1,4 @@
-# pi-qdiv0-unlimited
+# π-qdiv0-unlimited
 
 QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=O4BdXrT8Cc2zvvjBr4ezpuwQ-KW-sqH7JOZ1LZQYE_0)) provider for [pi](https://pi.dev): registers the unlimited tier with every capability value measured against the live gateway — selection always uses the official `unlimited:*` / `subscription:*` ids, reports your AI Credits pool, and adds the gateway's platform tools and paranoid mode behind env gates.
 
