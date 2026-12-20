@@ -673,6 +673,94 @@ describe("issue #6 — enforce queue (O5, O8, C5, C7, C8)", () => {
 		expect(calls).toEqual(["m1", "m2"]);
 	});
 
+	test("a waiter whose deadline expires exactly at the drain tick times out, it is never admitted (boundary pin)", async () => {
+		// Pins the drain queue's intentional asymmetry (E-6-01): the admit loop's
+		// strict `deadline < nowMs` head check guards capacity admission (a
+		// boundary-expired waiter must not be admitted and hand the caller a
+		// post-deadline send), while the closing `deadline <= nowMs` sweep is
+		// boundary-inclusive. Both paths resolve the identical timeout, so the
+		// observable contract at the deadline instant is: timeout, zero fetch.
+		const timers = new FakeTimers();
+		const { sink, records } = memorySink();
+		const wrapped = withAdmission(fetchApi(), {
+			mode: "enforce",
+			rpm: 1,
+			windowMs: 1_000,
+			maxWaitMs: 100,
+			maxQueued: 4,
+			now: timers.now,
+			setTimeout: timers.setTimeout,
+			clearTimeout: timers.clearTimeout,
+			sink,
+		});
+		const calls: string[] = [];
+		const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+			calls.push((JSON.parse(String(init?.body)) as { model: string }).model);
+			return new Response(null, { status: 200 });
+		}) as unknown as typeof fetch;
+		await send(wrapped, fetchImpl, "m1", { apiKey: "sk-a" });
+		const second = send(wrapped, fetchImpl, "m2", { apiKey: "sk-a" });
+		await Promise.resolve();
+		// Advance exactly to the waiter's deadline instant (arrival + 100ms).
+		await timers.advance(100);
+		let boundaryError: unknown;
+		try {
+			await second;
+		} catch (error) {
+			boundaryError = error;
+		}
+		expect(boundaryError).toBeInstanceOf(AdmissionTimeoutError);
+		expect((boundaryError as AdmissionTimeoutError).errorType).toBe("admission_timeout");
+		expect(calls).toEqual(["m1"]);
+		const row = records.find(
+			(record) => record.kind === "decision" && (record as AdmissionDecisionRecord).model === "m2",
+		) as AdmissionDecisionRecord | undefined;
+		expect(row).toMatchObject({ outcome: "timeout", timeout_reason: "max_wait", waited_ms: 100 });
+	});
+
+	test("a waiter whose deadline lands exactly when a window slot opens is admitted on time, not timed out (boundary-on-time pin)", async () => {
+		// Complement of the timeout boundary pin: admitting at deadline == now is
+		// still inside the budget, so the strict `deadline < nowMs` check in the
+		// admit loop must spend the freshly opened slot on the head instead of
+		// surfacing a spurious timeout (E-6-01).
+		// Geometry: window 100, rpm 2, starts at t=0 and t=50; head queued at
+		// t=50 with maxWaitMs 50 → deadline = 100. The m1 start (t=0) leaves the
+		// window at exactly t=100, so the drain tick at the deadline instant has
+		// capacity with head.deadline == now — on-time admission, not a timeout.
+		const timers = new FakeTimers();
+		const { sink, records } = memorySink();
+		const wrapped = withAdmission(fetchApi(), {
+			mode: "enforce",
+			rpm: 2,
+			windowMs: 100,
+			maxWaitMs: 50,
+			maxQueued: 4,
+			now: timers.now,
+			setTimeout: timers.setTimeout,
+			clearTimeout: timers.clearTimeout,
+			sink,
+		});
+		const calls: string[] = [];
+		const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+			calls.push((JSON.parse(String(init?.body)) as { model: string }).model);
+			return new Response(null, { status: 200 });
+		}) as unknown as typeof fetch;
+		await send(wrapped, fetchImpl, "m1", { apiKey: "sk-a" });
+		await timers.advance(50);
+		await send(wrapped, fetchImpl, "m2", { apiKey: "sk-a" });
+		const third = send(wrapped, fetchImpl, "m3", { apiKey: "sk-a" });
+		await Promise.resolve();
+		await timers.advance(50); // exactly to t=100: m3's deadline instant
+		await third;
+		expect(calls).toEqual(["m1", "m2", "m3"]);
+		const row = records.find(
+			(record) => record.kind === "decision" && (record as AdmissionDecisionRecord).model === "m3",
+		) as AdmissionDecisionRecord | undefined;
+		expect(row).toMatchObject({ outcome: "admitted" });
+		expect(row!.outcome).toBe("admitted");
+		expect((row as unknown as { waited_ms: number }).waited_ms).toBe(50);
+	});
+
 	test("timeout wording is terminal: no pi-ai retryable or overflow pattern matches", () => {
 		const error = new AdmissionTimeoutError("max_wait", 50, 50);
 		expect(isAdmissionTimeoutMessage(error.message)).toBe(true);

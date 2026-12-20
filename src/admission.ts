@@ -752,6 +752,8 @@ export function withAdmission(api: ProviderStreams, options: AdmissionOptions = 
 		pruneStarts(state, nowMs, cfg.windowMs);
 
 		// Expire waiters past their deadline (the timeout row is evidence too).
+		// Strict `<` here: a boundary-expired head (deadline == now) still belongs
+		// to the admit loop below, which owns capacity admission for it (E-6-01).
 		while (state.queue.length > 0 && state.queue[0]!.deadline < nowMs) {
 			const expired = state.queue.shift()!;
 			finishWaiter(state, cfg, expired, "timeout");
@@ -762,6 +764,9 @@ export function withAdmission(api: ProviderStreams, options: AdmissionOptions = 
 			const head = state.queue[0]!;
 			const capacity = state.starts.length < cfg.rpm && nowMs >= state.blockedUntil;
 			if (!capacity) break;
+			// Strict `<`: admitting at deadline == now is on time (still inside the
+			// budget), so a capacity-slot opened at the exact boundary instant is
+			// spent on the head instead of surfacing a spurious timeout (E-6-01).
 			if (head.deadline < nowMs) {
 				state.queue.shift();
 				finishWaiter(state, cfg, head, "timeout");
@@ -771,7 +776,10 @@ export function withAdmission(api: ProviderStreams, options: AdmissionOptions = 
 			finishWaiter(state, cfg, head, "admitted");
 		}
 
-		// Deadline-expired waiters that could not be admitted at this instant.
+		// Boundary-inclusive `<=` sweep: a head refused by capacity at the exact
+		// deadline instant has no future slot to wait for — the admit loop's
+		// strict check lets it survive this tick, so this pass is what resolves
+		// it as a timeout instead of parking it until the next arm (E-6-01).
 		while (state.queue.length > 0 && state.queue[0]!.deadline <= nowMs) {
 			const expired = state.queue.shift()!;
 			finishWaiter(state, cfg, expired, "timeout");
