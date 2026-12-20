@@ -71,3 +71,12 @@ justification | test/issue-49-http-attempts.test.ts | P3 | 2026-12-20 | execute-
 justification | test/issue-49-debug-report.test.ts | P3 | 2026-12-20 | execute-phase | Fixture-only: the typed HttpAttemptRecord helper gains `admission_wait_ms: 0` for the additive issue #6 field; expectations unchanged.
 justification | test/issue-67-debug-report-indexing.test.ts | P3 | 2026-12-20 | execute-phase | Fixture-only: the typed HttpAttemptRecord helper gains `admission_wait_ms: 0` for the additive issue #6 field; expectations unchanged.
 ```
+
+## Test corpus changes (test-budget pass, owner request 2026-12-20 "Can we fix test budget?… Fix it")
+
+```text
+path-protection-records@1
+kind | paths | phase | date | authority | justification
+justification | test/issue-49-http-attempts.test.ts | P4 | 2026-12-20 | execute-phase | Owner-ordered test-budget fix (2026-12-20, "Look for redundancy… Fix it"): timing-only rescale of the never-closing-body reproducer — it now pays a 50 ms QDIV0_ERROR_BODY_READ_TIMEOUT_MS (the env's documented test-only use) instead of the full 2 000 ms production default. Same hang-path, zero-fetch and null-field assertions; no assertion relaxed, no test removed.
+justification | test/issue-78-stream-idle-guard.test.ts | P4 | 2026-12-20 | execute-phase | Owner-ordered test-budget fix (2026-12-20, part 2): timing-only rescale — idle-guard windows/sleeps 60→30, 120→40, 150→75, 80→40 ms, keeping every gap 2–3× above timer jitter and below its window, so the fired/not-fired behaviours assert identically. No assertion relaxed, no test removed.
+```
