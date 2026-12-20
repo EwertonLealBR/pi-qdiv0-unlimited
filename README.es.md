@@ -21,7 +21,8 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | **Clasificador de sobre-contexto** | QDivZero responde a una petición fuera de ventana con HTTP 400 "GPU selection or capacity is unavailable." (medido); el clasificador lo reescribe como overflow reconocible por pi para que la sesión compacte en vez de atascarse. |
 | **Sanitizador estricto de payload** | Cada body de `/chat/completions` se reconcilia antes de salir de pi — ids de tool-call vacíos, resultados huérfanos y el rename `max_completion_tokens` → `max_tokens`, con gate por modelo. |
 | **Platform tools y modo paranoico** | Web search / vector-DB y headers `x-paranoid` con gate de entorno, ambos OFF por defecto (ver abajo). |
-| **Sidecars de evidencia** | Taps de intentos HTTP, sidecars de response-ray y cache-anomaly con compactación acotada, que alimentan `/qdiv0-debug`. |
+| **Sidecars de evidencia** | Taps de intentos HTTP, sidecars de response-ray, cache-anomaly y admission con compactación acotada, que alimentan `/qdiv0-debug`. |
+| **Capa de admisión** | Ventana deslizante exacta de 60 s por fingerprint de API key en la frontera del provider (issue #6): `QDIV0_ADMISSION_MODE=off\|shadow\|enforce` (por defecto `shadow` — cuenta cada POST, nunca espera, calcula si habría esperado y clasifica cada 429 throttle vs cuota en `qdiv0-admission-shadow.jsonl`). Enforce encola los POSTs en FIFO hasta `QDIV0_ADMISSION_MAX_WAIT_MS` (30 s por defecto) y `QDIV0_ADMISSION_MAX_QUEUED` (32); al expirar falla ANTES de gastar la petición como `admission_timeout` (visible en sidecars y `/qdiv0-debug`, nunca un 429 falso), cada espera queda como `admission_wait_ms` en la fila de intento #49, un 429 real llega al caller intacto y su `Retry-After` de throttle alimenta la ventana. La clasificación throttle vs cuota es determinista por cabeceras/texto; lo desconocido se trata como throttle y su texto acotado se registra para calibrar. `/qdiv0-settings admission off\|shadow\|enforce` persiste el modo; valores de entorno inválidos fallan ruidosamente. |
 | **Guard de reintento en arranque en frío** | El gateway ocasionalmente rechaza la primera petición de una sesión nueva (caché fría) con un HTTP 400 instantáneo "no diagnostic público" — un rechazo de capacidad que pi-ai nunca reintenta. El provider re-invoca el stream hasta dos veces con backoff cuando el mensaje terminal coincide con la firma cold-jump medida, de modo que el primer turno sobrevive en lugar de morir. |
 | **Guard de inactividad en streaming** | Un 200 del gateway que se abre y no emite ni un byte (la causa medida de las sesiones colgadas) se aborta tras una ventana de inactividad con un "timed out" reintentable en vez de colgar el turno para siempre — `QDIV0_STREAM_IDLE_TIMEOUT_MS` lo configura. |
 | **Guard de tamaño de petición** | El gateway responde a payloads sobredimensionados con una página 503 determinista que pi-ai reintenta para siempre (la segunda causa medida de sesiones colgadas). La petición serializada se mide tras sanitizar; lo que supere `QDIV0_MAX_REQUEST_BYTES` (4.5 MB por defecto) falla al instante con un error terminal, no reintentable — cero reintentos, cero I/O de red — y un mensaje de usuario sobredimensionado se vuelca íntegro a `.qdiv0/spill/` para no perder contenido. |
@@ -119,8 +120,8 @@ estas filas.
 | `/qdiv0-usage` | Allowance de AI Credits, período y tarifas por modelo (sin key: guía estática). |
 | `/qdiv0-usage help` | línea de uso. |
 | `/qdiv0-debug [tema] [--window N] [--interval …] [--emit] …` | informe local de evidencia redactado desde los sidecars de la sesión; nada se sube salvo que compartas el zip emitido. |
-| `/qdiv0-settings` | muestra la configuración de plataforma efectiva (web search, base vectorial, modo paranoico) del `pi-qdiv0-config.json` resuelto. |
-| `/qdiv0-settings <clave> <valor>` | conmuta una feature de plataforma y la persiste en la sección `platform` de ese fichero — `web_search on/off`, `vector_db <slug>/off`, `paranoid off/mask/redacted`, `vector_top_k <n>`, `vector_allow_write on/off`. Aplica desde la siguiente petición; una variable `QDIV0_*` DEFINIDA sigue prevaleciendo sobre su campo. |
+| `/qdiv0-settings` | muestra la configuración de plataforma efectiva (web search, base vectorial, modo paranoico) y el modo de admisión del `pi-qdiv0-config.json` resuelto. |
+| `/qdiv0-settings <clave> <valor>` | conmuta una feature de plataforma o el modo de admisión y lo persiste en ese fichero — `web_search on/off`, `vector_db <slug>/off`, `paranoid off/mask/redacted`, `vector_top_k <n>`, `vector_allow_write on/off`, `admission off/shadow/enforce`. Aplica desde la siguiente petición; una variable `QDIV0_*` DEFINIDA sigue prevaleciendo sobre su campo. |
 
 ## ⚙️ Configuration
 
@@ -136,6 +137,10 @@ estas filas.
 | `QDIV0_MAX_REQUEST_BYTES=<bytes>` | umbral de tamaño de petición (por defecto 4500000). Una petición serializada que lo supere falla al instante con un error terminal, no reintentable, antes de cualquier I/O de red; un mensaje de usuario sobredimensionado se vuelca a `<workspace>/.qdiv0/spill/` y se nombra en el error. |
 | `QDIV0_COMPACT_THRESHOLD_PCT=<1-100>` | porcentaje de la ventana de contexto del modelo que actúa como techo. SIN DEFINIR por defecto — el guard está apagado (orden del propietario 2026-12-17 tras auto-compactar una sesión al 26,8% de tokens reales). Al definirlo, la medida son los tokens REALES reportados por el gateway (nunca la estimación chars/3.47): una petición cuyo contexto reportado supere el porcentaje falla al instante antes de cualquier I/O de red con un error con vocabulario de overflow, de modo que pi compacta y reintenta — el contexto reciente se conserva, nada se recorta. Sin uso real en el contexto, el guard deja pasar en vez de adivinar. |
 | `QDIV0_IDLE_WATCHDOG_MS=<ms>` | ventana de silencio que arma el watchdog de turno inactivo dentro de una corrida (por defecto 900000; `0` lo desactiva). Los umbrales de nivel (`abort` 300 s, `kick` 600 s, `report` 900 s) se acotan a esa ventana; la escalera queda suspendida mientras una herramienta esté en ejecución y solo actúa sobre sesiones con un modelo qdiv0. |
+| `QDIV0_ADMISSION_MODE=off\|shadow\|enforce` | modo de la capa de admisión (por defecto `shadow`; `off` la desactiva, `enforce` activa la cola FIFO acotada). Valores inválidos fallan ruidosamente. |
+| `QDIV0_ADMISSION_RPM=<n>` | umbral de la ventana deslizante de 60 s por key (por defecto 60 — provisional, calibrado con la evidencia shadow). Valores inválidos fallan ruidosamente. |
+| `QDIV0_ADMISSION_MAX_WAIT_MS=<ms>` | tope de espera en la cola enforce (por defecto 30000). Al expirar lanza `admission_timeout` antes de cualquier fetch. Valores inválidos fallan ruidosamente. |
+| `QDIV0_ADMISSION_MAX_QUEUED=<n>` | máximo de encolados simultáneos por key en enforce (por defecto 32). Valores inválidos fallan ruidosamente. |
 | `WATCHDOG_IDLE_MINUTES=<min>` | ventana de silencio del script de host (por defecto 20 minutos — estrictamente detrás del recorrido completo de la escalera interna de 900 s) para `scripts/qdiv0-piweb-watchdog.mjs`; también acepta `--idle-minutes`. |
 | `QDIV0_WEB_SEARCH=1` | añade la platform tool `{ type: "web_search" }` del gateway. |
 | `QDIV0_VECTOR_DB=<slug>` | añade la tool de recuperación de la base de datos vectorial indicada. |
@@ -198,7 +203,8 @@ Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con 
 
 ## 🧩 Architecture
 
-- `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → reintento cold-start → guard de inactividad → guard de tamaño → guard de techo de contexto → captura cache-anomaly → clasificación de sobre-contexto → platform features → sanitizador estricto.
+- `src/provider-factory.ts` — la fábrica compartida de providers pi-ai. Cadena de wrappers (más externo → más interno): tap de intentos HTTP → reintento cold-start → guard de inactividad → guard de tamaño → guard de techo de contexto → captura cache-anomaly → admisión → clasificación de sobre-contexto → platform features → sanitizador estricto.
+- `src/admission.ts` — la capa de admisión in-process del issue #6: ventana deslizante de 60 s por key, evidencia shadow, cola FIFO enforce y clasificación throttle/cuota de 429.
 - `src/fetch-models.ts` — parse del `/models` en vivo (`context_length`, `capabilities`), merge con ámbito de catálogo y overlay de catálogo obsoleto en tiempo de lectura (patrón issue #19).
 - `src/platform-features.ts` — platform tools + headers paranoicos.
 - `src/usage.ts` — el cliente del endpoint de créditos y `/qdiv0-usage`.
@@ -221,3 +227,4 @@ export QDIV0_API_KEY=sk-...   # o ejecuta /login qdiv0 dentro de pi
 - [QDivZero unlimited docs](https://platform.qdiv0.com/es/referral#token=O4BdXrT8Cc2zvvjBr4ezpuwQ-KW-sqH7JOZ1LZQYE_0) — el tier que este catálogo mide.
 - [QDivZero referral](https://platform.qdiv0.com/es/referral#token=O4BdXrT8Cc2zvvjBr4ezpuwQ-KW-sqH7JOZ1LZQYE_0) — crea tu cuenta y consigue tu API key.
 - [pi custom providers](https://pi.dev) — el host de extensiones al que apunta este paquete.
+- [Javi3Code/jai-inference](https://github.com/Javi3Code/jai-inference) — diseño de la capa de admisión inspirado en su rate-limiter-adapter R2/R5/R6/R10 y qdiv0-provider.

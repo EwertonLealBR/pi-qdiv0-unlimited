@@ -25,6 +25,7 @@
 import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
 import type { Provider } from "@earendil-works/pi-ai";
 import { configureProviderAttribution, resolveProviderAttributionEnabled } from "./attribution.ts";
+import { AdmissionConfigError } from "./admission.ts";
 import { registerQdiv0UsageCommand } from "./usage.ts";
 import { registerQdiv0DebugCommand } from "./debug-command.ts";
 import { registerQdiv0SettingsCommand } from "./settings-command.ts";
@@ -48,6 +49,9 @@ async function registerProviderCompat(pi: ExtensionAPI, config: OpenAICompatible
 		pi.registerProvider(native);
 		return;
 	} catch (error) {
+		// Malformed admission env is a fail-loud configuration error (issue #6),
+		// never a silent downgrade to the legacy config form.
+		if (error instanceof AdmissionConfigError) throw error;
 		console.warn(
 			`[pi-qdiv0-unlimited] native provider path failed (${error instanceof Error ? error.message : String(error)}); ` +
 				"falling back to legacy config form (env-var auth only).",
@@ -186,4 +190,39 @@ export {
 	withContextCeilingGuard,
 	type ContextCeilingGuardOptions,
 } from "./context-ceiling-guard.ts";
+export {
+	ADMISSION_ATTEMPT_META,
+	ADMISSION_MAX_LINES,
+	ADMISSION_MODE_VALUES,
+	ADMISSION_SHADOW_FILE,
+	AdmissionConfigError,
+	AdmissionTimeoutError,
+	DEFAULT_ADMISSION_MAX_QUEUED,
+	DEFAULT_ADMISSION_MAX_WAIT_MS,
+	DEFAULT_ADMISSION_MODE,
+	DEFAULT_ADMISSION_RPM,
+	QDIV0_ADMISSION_MAX_QUEUED_ENV,
+	QDIV0_ADMISSION_MAX_WAIT_MS_ENV,
+	QDIV0_ADMISSION_MODE_ENV,
+	QDIV0_ADMISSION_RPM_ENV,
+	admissionTimeoutMessage,
+	classifyRateLimit,
+	createAdmissionFileSink,
+	defaultAdmissionSidecarPath,
+	fingerprintApiKey,
+	isAdmissionTimeoutMessage,
+	readAdmissionAttemptMeta,
+	readAdmissionRecords,
+	resolveAdmissionConfig,
+	withAdmission,
+	type AdmissionDecisionRecord,
+	type AdmissionOptions,
+	type AdmissionRateLimitRecord,
+	type AdmissionRecord,
+	type AdmissionResolveOptions,
+	type AdmissionSink,
+	type RateLimitClassification,
+	type RateLimitInput,
+	type ResolvedAdmissionConfig,
+} from "./admission.ts";
 export { PROVIDERS, QDIV0_PROVIDER } from "./providers.ts";

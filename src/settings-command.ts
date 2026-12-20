@@ -31,81 +31,97 @@ import {
 	configSearchPaths,
 	parsePlatformConfig,
 	parseQdiv0Config,
+	type AdmissionFileConfig,
+	type AdmissionMode,
 	type ParanoidMode,
 	type PlatformFileConfig,
 } from "./qdiv0-config.ts";
+import { DEFAULT_ADMISSION_MODE } from "./admission.ts";
 
 /** The line `/qdiv0-settings help` prints. */
 export const SETTINGS_USAGE_LINE =
-	"Usage: /qdiv0-settings — show effective platform settings. " +
+	"Usage: /qdiv0-settings — show effective platform settings and admission mode. " +
 	"/qdiv0-settings <key> on|off|<value> — set a value. " +
 	"/qdiv0-settings help — the key list.";
+
+interface SettingsState {
+	platform: PlatformFileConfig;
+	admission: AdmissionFileConfig;
+}
 
 interface SettingSpec {
 	key: string;
 	/** The command words accepted for this key's value. */
 	values: readonly string[];
-	/** Apply one validated command word to a mutable platform config. */
-	apply: (config: PlatformFileConfig, value: string) => void;
-	/** Display the field's effective value given file + env, for `show`. */
-	describes?: (file: PlatformFileConfig) => string | undefined;
+	/** Apply one validated command word to a mutable config state. */
+	apply: (state: SettingsState, value: string) => void;
 }
 
 const OFF = "off";
+const ADMISSION_MODES: readonly AdmissionMode[] = ["off", "shadow", "enforce"];
 
 const SETTINGS: readonly SettingSpec[] = [
 	{
 		key: "web_search",
 		values: ["on", "off"],
-		apply: (c, v) => {
-			c.webSearch = v === "on";
+		apply: (s, v) => {
+			s.platform.webSearch = v === "on";
 		},
 	},
 	{
 		key: "vector_db",
 		values: ["off", "<slug>"],
-		apply: (c, v) => {
-			if (v === OFF) delete c.vectorDb;
-			else c.vectorDb = v;
+		apply: (s, v) => {
+			if (v === OFF) delete s.platform.vectorDb;
+			else s.platform.vectorDb = v;
 		},
 	},
 	{
 		key: "paranoid",
 		values: PARANOID_MODE_VALUES,
-		apply: (c, v) => {
-			if (v === OFF) delete c.paranoid;
-			else c.paranoid = v as ParanoidMode;
+		apply: (s, v) => {
+			if (v === OFF) delete s.platform.paranoid;
+			else s.platform.paranoid = v as ParanoidMode;
 		},
 	},
 	{
 		key: "vector_top_k",
 		values: ["<n>"],
-		apply: (c, v) => {
+		apply: (s, v) => {
 			const n = Number(v);
-			if (Number.isInteger(n) && n > 0) c.vectorTopK = n;
+			if (Number.isInteger(n) && n > 0) s.platform.vectorTopK = n;
 		},
 	},
 	{
 		key: "vector_allow_write",
 		values: ["on", "off"],
-		apply: (c, v) => {
-			c.vectorAllowWrite = v === "on";
+		apply: (s, v) => {
+			s.platform.vectorAllowWrite = v === "on";
+		},
+	},
+	{
+		key: "admission",
+		values: ADMISSION_MODES,
+		apply: (s, v) => {
+			s.admission.mode = v as AdmissionMode;
 		},
 	},
 ];
 
-function describeValue(key: string, file: PlatformFileConfig): string {
+function describeValue(key: string, state: SettingsState): string {
 	switch (key) {
 		case "web_search":
-			return file.webSearch === true ? "on" : "off";
+			return state.platform.webSearch === true ? "on" : "off";
 		case "vector_db":
-			return file.vectorDb ?? OFF;
+			return state.platform.vectorDb ?? OFF;
 		case "paranoid":
-			return file.paranoid ?? OFF;
+			return state.platform.paranoid ?? OFF;
 		case "vector_top_k":
-			return file.vectorTopK !== undefined ? String(file.vectorTopK) : "(unset)";
+			return state.platform.vectorTopK !== undefined ? String(state.platform.vectorTopK) : "(unset)";
 		case "vector_allow_write":
-			return file.vectorAllowWrite === true ? "on" : "off";
+			return state.platform.vectorAllowWrite === true ? "on" : "off";
+		case "admission":
+			return state.admission.mode ?? DEFAULT_ADMISSION_MODE;
 		default:
 			return "(unknown)";
 	}
@@ -123,6 +139,7 @@ function envNotes(file: PlatformFileConfig): string[] {
 	if (process.env.QDIV0_VECTOR_DB !== undefined) notes.push("vector_db" + envOverrideNote());
 	if (process.env.QDIV0_VECTOR_TOP_K !== undefined) notes.push("vector_top_k" + envOverrideNote());
 	if (process.env.QDIV0_VECTOR_ALLOW_WRITE !== undefined) notes.push("vector_allow_write" + envOverrideNote());
+	if (process.env.QDIV0_ADMISSION_MODE !== undefined) notes.push("admission" + envOverrideNote());
 	void file;
 	return notes;
 }
@@ -166,24 +183,30 @@ export function writeSetting(workspaceRoot: string, key: string, value: string):
 
 	const resolved = resolveSettingsFile(workspaceRoot);
 	let parsed: Record<string, unknown> = {};
+	let loaded: ReturnType<typeof parseQdiv0Config>;
 	if (resolved.exists) {
 		if (resolved.raw === undefined) {
 			return { ok: false, message: `The config file at ${resolved.path} could not be read; nothing was written.` };
 		}
-		const loadResult = parseQdiv0Config(resolved.raw);
-		if (loadResult === undefined && resolved.raw.trim().length > 0) {
+		loaded = parseQdiv0Config(resolved.raw);
+		if (loaded === undefined && resolved.raw.trim().length > 0) {
 			return {
 				ok: false,
 				message: `The config file at ${resolved.path} is not valid JSON; fix it by hand before using /qdiv0-settings.`,
 			};
 		}
-		parsed = (loadResult ?? {}) as Record<string, unknown>;
+		parsed = (loaded ?? {}) as Record<string, unknown>;
 	}
 
-	const platform: PlatformFileConfig = { ...(parsed.platform as PlatformFileConfig | undefined) };
-	spec.apply(platform, value);
+	const state: SettingsState = {
+		platform: { ...(loaded?.platform ?? {}) },
+		admission: { ...(loaded?.admission ?? {}) },
+	};
+	spec.apply(state, value);
 
-	parsed.platform = platform;
+	parsed.platform = state.platform;
+	if (Object.keys(state.admission).length > 0) parsed.admission = state.admission;
+	else delete parsed.admission;
 	const body = JSON.stringify(parsed, null, "\t") + "\n";
 	try {
 		mkdirSync(dirname(resolved.path), { recursive: true });
@@ -194,21 +217,22 @@ export function writeSetting(workspaceRoot: string, key: string, value: string):
 			message: `Could not write ${resolved.path} (${error instanceof Error ? error.message : String(error)}).`,
 		};
 	}
-	return { ok: true, message: `${key} = ${describeValue(key, platform)} — written to ${resolved.path}` };
+	return { ok: true, message: `${key} = ${describeValue(key, state)} — written to ${resolved.path}` };
 }
 
 /** The `show` render: effective file values plus the env-override notes. */
 export function buildSettingsMessage(resolved: { path: string; exists: boolean; raw: string | undefined }): string {
-	const file = resolved.raw !== undefined ? (parseQdiv0Config(resolved.raw)?.platform ?? {}) : {};
+	const loaded = resolved.raw !== undefined ? parseQdiv0Config(resolved.raw) : undefined;
+	const state: SettingsState = { platform: loaded?.platform ?? {}, admission: loaded?.admission ?? {} };
 	const lines = [
 		resolved.exists ? `Config: ${resolved.path}` : `Config (no file yet, created on first write): ${resolved.path}`,
 	];
 	for (const spec of SETTINGS) {
 		lines.push(
-			`  ${spec.key}: ${describeValue(spec.key, file)}${spec.values.length > 1 ? `  (${spec.values.join(" | ")})` : ""}`,
+			`  ${spec.key}: ${describeValue(spec.key, state)}${spec.values.length > 1 ? `  (${spec.values.join(" | ")})` : ""}`,
 		);
 	}
-	const notes = envNotes(file);
+	const notes = envNotes(state.platform);
 	if (notes.length > 0) lines.push(`Env overrides active: ${notes.join(", ")}`);
 	return lines.join("\n");
 }
@@ -220,7 +244,7 @@ export function registerQdiv0SettingsCommand(pi: ExtensionAPI, options: { worksp
 
 	pi.registerCommand("qdiv0-settings", {
 		description:
-			"View and toggle QDivZero platform features (web search, vector DB, paranoid mode) in pi-qdiv0-config.json",
+			"View and toggle QDivZero platform features (web search, vector DB, paranoid mode) and admission mode in pi-qdiv0-config.json",
 		getArgumentCompletions: (argumentPrefix: string) => {
 			const prefix = argumentPrefix.trim().toLowerCase();
 			const items: Array<{ value: string; label: string; description: string }> = [

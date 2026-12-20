@@ -489,6 +489,7 @@ describe("issue #49 — payload, request parameters and redaction shape (O6, O7)
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
 		expect(Object.keys(attempt).sort()).toEqual([
+			"admission_wait_ms",
 			"attempt_n",
 			"ended_at",
 			"error_code",
@@ -691,6 +692,7 @@ describe("issue #49 — bounded best-effort sidecar (O8)", () => {
 				error_type: null,
 				error_code: null,
 				transport_error: null,
+				admission_wait_ms: 0,
 			});
 		}
 		const lines = readFileSync(path, "utf8").trim().split("\n");
@@ -757,6 +759,7 @@ describe("issue #49 — bounded best-effort sidecar (O8)", () => {
 					error_type: null,
 					error_code: null,
 					transport_error: null,
+					admission_wait_ms: 0,
 				}),
 				"",
 			].join("\n"),

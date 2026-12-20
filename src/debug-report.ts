@@ -38,6 +38,12 @@ import { VERSION as PI_VERSION, getAgentDir } from "@earendil-works/pi-coding-ag
 import { GENERATED_CATALOG_META } from "../scripts/models.generated.ts";
 import { CACHE_ANOMALY_FILE, defaultCacheAnomalyPath, type CacheAnomalyRecord } from "./cache-anomaly.ts";
 import {
+	ADMISSION_SHADOW_FILE,
+	defaultAdmissionSidecarPath,
+	readAdmissionRecords,
+	type AdmissionRecord,
+} from "./admission.ts";
+import {
 	HTTP_ATTEMPTS_FILE,
 	defaultHttpAttemptPath,
 	readHttpAttempts,
@@ -694,6 +700,8 @@ export interface DebugReport {
 	anomalies: CacheAnomalyRecord[];
 	/** Window-filtered attempt/response rows embedded as `http_attempts.jsonl`. */
 	httpAttempts: HttpAttemptEntry[];
+	/** Window-filtered admission decision/rate-limit rows (issue #6). */
+	admissionRecords: AdmissionRecord[];
 	counts: DebugCounts;
 	metadata: Record<string, unknown>;
 	usageWindow?: unknown;
@@ -718,6 +726,8 @@ export interface BuildDebugReportOptions {
 	raysFile?: string;
 	/** HTTP attempt sidecar; defaults to the agent-dir file (issue #49). */
 	attemptsFile?: string;
+	/** Admission evidence sidecar; defaults to the agent-dir file (issue #6). */
+	admissionFile?: string;
 	sessionsDir?: string;
 }
 
@@ -973,6 +983,56 @@ function pct(part: number, total: number): number {
 }
 
 /** CSV-style aggregates over the window's attempts (issue #49 S14). */
+export interface AdmissionSummary {
+	decisions: number;
+	admitted: number;
+	waits: number;
+	would_wait: number;
+	timeouts: number;
+	aborted: number;
+	rate_limited: number;
+	throttle: number;
+	quota: number;
+	total_wait_ms: number;
+	max_wait_ms: number;
+}
+
+/** Admission evidence aggregates over the window (issue #6). */
+export function summarizeAdmission(records: readonly AdmissionRecord[]): AdmissionSummary {
+	const summary: AdmissionSummary = {
+		decisions: 0,
+		admitted: 0,
+		waits: 0,
+		would_wait: 0,
+		timeouts: 0,
+		aborted: 0,
+		rate_limited: 0,
+		throttle: 0,
+		quota: 0,
+		total_wait_ms: 0,
+		max_wait_ms: 0,
+	};
+	for (const record of records) {
+		if (record.kind === "decision") {
+			summary.decisions += 1;
+			if (record.outcome === "admitted") summary.admitted += 1;
+			else if (record.outcome === "timeout") summary.timeouts += 1;
+			else if (record.outcome === "aborted") summary.aborted += 1;
+			if (record.waited_ms > 0) {
+				summary.waits += 1;
+				summary.total_wait_ms += record.waited_ms;
+				summary.max_wait_ms = Math.max(summary.max_wait_ms, record.waited_ms);
+			}
+			if (record.would_wait) summary.would_wait += 1;
+		} else {
+			summary.rate_limited += 1;
+			if (record.classification === "throttle") summary.throttle += 1;
+			else summary.quota += 1;
+		}
+	}
+	return summary;
+}
+
 export function summarizeAttempts(attempts: readonly HttpAttemptRecord[]): AttemptSummary {
 	const ordered = [...attempts].sort((a, b) => a.started_at.localeCompare(b.started_at));
 	const byStatus: Record<string, number> = {};
@@ -1091,6 +1151,9 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 	const attemptEntries = readAttempts(
 		options.attemptsFile ?? (options.agentDir ? join(agentDir, HTTP_ATTEMPTS_FILE) : defaultHttpAttemptPath()),
 	).filter((entry) => inWindow((entry.kind === "attempt" ? entry.started_at : entry.ended_at).slice(0, 10), window));
+	const admissionRecords = readAdmissionRecords(
+		options.admissionFile ?? (options.agentDir ? join(agentDir, ADMISSION_SHADOW_FILE) : defaultAdmissionSidecarPath()),
+	).filter((record) => inWindow(record.timestamp.slice(0, 10), window));
 	const attemptsOnly = attemptEntries.filter((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
 	// The terminal attempt of a completed logical request is (request_id, attempt_n).
 	// Index it once instead of scanning every attempt per successful turn (issue #67);
@@ -1295,6 +1358,7 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 			byClass: { ...errorCounts },
 		},
 		attempt_summary: summarizeAttempts(attemptsOnly),
+		admission_summary: summarizeAdmission(admissionRecords),
 	};
 
 	const report: DebugReport = {
@@ -1308,6 +1372,7 @@ export async function buildDebugReport(options: BuildDebugReportOptions = {}): P
 		errors: errors.sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
 		anomalies,
 		httpAttempts: attemptEntries,
+		admissionRecords,
 		counts: {
 			sessions: sessionIds.size,
 			turns: turns.length,
@@ -1380,6 +1445,7 @@ function renderReadme(report: DebugReport, versions: Record<string, string>): st
 		"- `errors.jsonl` — one row per errored turn: class, `status`, `cf_ray`, `attempt_n`, the parsed gateway body (`error_type`, `error_code`, `error_param`), its message (200 chars max) and the MD5 hash of the full message. Transport errors carry no message, hash or path. A failed request has no response id, so those three attempt cells are correlated by model and the turn's own span; with concurrent requests to the same model treat them as best-effort — `http_attempts.jsonl` is the authoritative per-attempt record.",
 		'- `http_attempts.jsonl` — one `kind: "attempt"` row per HTTP attempt: `status`, the gateway `error_type`/`error_code` parsed from a non-2xx body, whitelisted response headers, `started_at`/`ended_at`/`time_to_header_ms` (start → headers: the early-rejection signal, not the body read), `attempt_n`, `payload_bytes`, request parameters and the process-scoped inflight/60 s counters. `transport_error` is the fetch-rejection class (`TypeError`, `AbortError`, …), never its message. One `kind: "response"` row per completed request carries the gateway `response_id`/`created`, the terminal `status`, the attempt count, `duration_ms` (first attempt start → completion, retries included), the token `usage` (`prompt_tokens`/`completion_tokens`/`reasoning_tokens`/`cache_read_tokens`) and the raw `finish_reason`. Retries pi-ai hides from the transcript are rows here.',
 		"- `anomalies.jsonl` — duplicate `id`/`created` pairs captured by the provider, with both `cf-ray` values (see issue #35).",
+		"- `admission_shadow.jsonl` — window-filtered admission decisions and 429 classifications (issue #6): mode, hashed key fingerprint, window count, would-wait/waiting ms, outcome/timeout reason, throttle vs quota and the bounded gateway text excerpt. Present only when the admission sidecar has rows in the window.",
 		"- `metadata.json` — versions, catalog provenance, window, `topic_hash`, redaction counters and `attempt_summary` (status counts, 429 ratio per model and per model-hour, longest 429 streak).",
 		"",
 		"## What is never collected",
@@ -1477,6 +1543,9 @@ export function renderDebugReport(
 			report.anomalies.map((record) => JSON.stringify(record)).join("\n") + (report.anomalies.length > 0 ? "\n" : ""),
 		"metadata.json": `${JSON.stringify(metadata, null, 2)}\n`,
 	};
+	if (report.admissionRecords.length > 0) {
+		files["admission_shadow.jsonl"] = report.admissionRecords.map((record) => JSON.stringify(record)).join("\n") + "\n";
+	}
 	if (report.usageWindow !== undefined) {
 		files["usage_window.json"] = `${JSON.stringify(report.usageWindow, null, 2)}\n`;
 	}
@@ -1540,11 +1609,21 @@ export function renderDebugReport(
 		attemptSummary && attemptSummary.total > 0
 			? `http attempts: ${attemptSummary.total} (429: ${attempt429} · 5xx: ${attempt5xx})`
 			: "http attempts: 0";
+	const admissionSummary = (
+		report.metadata as {
+			admission_summary?: { decisions: number; timeouts: number; rate_limited: number; waits: number };
+		}
+	).admission_summary;
+	const admissionLine =
+		admissionSummary && admissionSummary.decisions + admissionSummary.rate_limited > 0
+			? `admission: ${admissionSummary.decisions} decisions (${admissionSummary.waits} waits, ${admissionSummary.timeouts} timeouts) · ${admissionSummary.rate_limited} 429 observations`
+			: null;
 
 	const preview = [
 		`qdiv0-debug report — ${report.window.start} → ${report.window.end} (window: ${report.window.days}d)`,
 		`sessions: ${report.counts.sessions} · turns: ${report.counts.turns} · models: ${report.counts.models.length}`,
 		attemptsLine,
+		...(admissionLine ? [admissionLine] : []),
 		`errors: ${errorCounts.total} total${errorParts.length > 0 ? ` (${errorParts})` : ""}`,
 		`per-model avg tokens/turn: ${perModel.length > 0 ? perModel : "(none)"}`,
 		`anomalies: ${report.counts.anomalies.duplicateIdCreated} duplicate id/created pairs · ${report.counts.anomalies.reasoningOnlyStream} reasoning-only stream · ${report.counts.anomalies.contextOverflow} context overflow`,

@@ -44,6 +44,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { createBoundedJsonlSink } from "./jsonl-sink.ts";
+import { isAdmissionTimeoutMessage, readAdmissionAttemptMeta } from "./admission.ts";
 import { isRequestSizeLimitMessage } from "./request-size-guard.ts";
 import { CONTEXT_CEILING_ERROR_TYPE, isContextCeilingMessage } from "./context-ceiling-guard.ts";
 import { isObject } from "./value-utils.ts";
@@ -111,6 +112,8 @@ export interface HttpAttemptRecord {
 	error_code: string | null;
 	/** Fetch-rejection class (`error.name`), null when a response arrived. */
 	transport_error: string | null;
+	/** Milliseconds the admission queue delayed this POST before send (issue #6; 0 when none). */
+	admission_wait_ms: number;
 }
 
 /** One completed logical request, joining the gateway id back to the turn. */
@@ -211,7 +214,11 @@ export function readHttpAttempts(filePath?: string): HttpAttemptEntry[] {
 				const entry = JSON.parse(line) as unknown;
 				if (!isObject(entry)) continue;
 				if (entry.kind === "attempt" && isAttemptRecord(entry)) {
-					entries.push(entry as unknown as HttpAttemptRecord);
+					const normalized = {
+						...entry,
+						admission_wait_ms: typeof entry.admission_wait_ms === "number" ? entry.admission_wait_ms : 0,
+					};
+					entries.push(normalized as unknown as HttpAttemptRecord);
 				} else if (entry.kind === "response" && isResponseRecord(entry)) {
 					entries.push(entry as unknown as HttpResponseRecord);
 				}
@@ -520,6 +527,7 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 		const baseFetch = (opts.fetch as typeof fetch | undefined) ?? globalThis.fetch;
 		const tapFetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
 			const at = now().getTime();
+			const admissionWaitMs = readAdmissionAttemptMeta(init)?.wait_ms ?? 0;
 			pruneStarts(at);
 			if (state.firstStart === null) state.firstStart = at;
 			const concurrent = countOpen(at, modelId);
@@ -566,6 +574,7 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 					error_type: errorType,
 					error_code: errorCode,
 					transport_error: transportError,
+					admission_wait_ms: admissionWaitMs,
 				};
 				try {
 					options.sink.record(entry);
@@ -623,7 +632,9 @@ export function withHttpAttemptCapture(api: ProviderStreams, options: HttpAttemp
 							? "request_size_limit"
 							: isContextCeilingMessage(message.errorMessage)
 								? CONTEXT_CEILING_ERROR_TYPE
-								: null
+								: isAdmissionTimeoutMessage(message.errorMessage)
+									? "admission_timeout"
+									: null
 						: null);
 				const entry: HttpResponseRecord = {
 					kind: "response",

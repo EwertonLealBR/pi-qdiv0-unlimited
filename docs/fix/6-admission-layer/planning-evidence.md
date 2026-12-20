@@ -1,0 +1,31 @@
+# Planning evidence — issue #6 (in-process admission layer)
+
+Shape: `id | authority-kind | claim | source | freshness | affected-decision-or-obligation`.
+
+| id | authority-kind | claim | source | freshness | affected-decision-or-obligation |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| PE-001 | measurement | Baseline on `93fe5d1`: `bun test` → 801 pass / 0 fail / 5322 expect / 68 files in 5.97 s; `bun run check` → no type errors in 123 files; `bun run typecheck` → exit 0; `package.json` version 1.10.4 | this tree at `93fe5d1`, foreground runs | 2026-12-20 (this unit) | O16, O17 |
+| PE-002 | pinned-code | `StreamOptions` carries `apiKey`, `fetch`, `headers`, `signal`, `onPayload`, `onResponse`; the `fetch` option is forwarded to the OpenAI client, so wrapping it sees every POST attempt including pi-ai retries | `node_modules/@earendil-works/pi-ai/dist/types.d.ts:44-86,110-145` (1.10.0); `dist/api/openai-completions.js:120-127,472-506` | 2026-12-20 (pinned 1.10.0) | O1, O5, O7, O15 |
+| PE-003 | pinned-code | pi-ai's OpenAI client is called with request `maxRetries: 0` and its retry helper only retries errors that carry a status (`isProviderError` requires `status`/`headers`) or assistant messages matching `RETRYABLE_PROVIDER_ERROR_PATTERN`; a thrown fetch error without status/retryable wording is terminal | `node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js:127-131`; `dist/utils/provider-retry.js:4-24,96-115`; `dist/utils/retry.js:35-175` | 2026-12-20 (pinned 1.10.0) | O6, A-4 |
+| PE-004 | pinned-code | `RETRYABLE_PROVIDER_ERROR_PATTERN` matches `timeout`, `timed out`, `rate.?limit`, `too many requests`, bare 5xx/429 digits, `unavailable`, `connection`, `fetch failed`, etc.; wording for `admission_timeout` must avoid all of them (not even the literal token with `timeout`) | `node_modules/@earendil-works/pi-ai/dist/utils/retry.js:35-175` | 2026-12-20 (pinned 1.10.0) | O6 |
+| PE-005 | pinned-doc | The current wrapper chain is `withHttpAttemptCapture(withColdJumpRetry(withStreamIdleGuard(withRequestSizeGuard(withContextCeilingGuard(withCacheAnomalyCapture(withContextOverflowClassification(withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())))))))))` | `src/provider-factory.ts:365-395` | 2026-12-20 | O15 |
+| PE-006 | pinned-code | The HTTP attempt tap injects `opts.fetch = tapFetch`, records one `attempt` row per fetch call and one `response` row per logical stream; `opts.onPayload`/hooks are chained; terminal `error_type` currently recognizes only request-size and context-ceiling markers | `src/http-attempts.ts:95-145,486-660` | 2026-12-20 | O7, O11 |
+| PE-007 | pinned-code | `createBoundedJsonlSink` provides the bounded compacting JSONL writer (append, 10% watermark, warn once, never throw) used by the sidecars | `src/jsonl-sink.ts:1-106`; `src/http-attempts.ts:154-173` | 2026-12-20 | O10 |
+| PE-008 | pinned-code | `qdiv0-config.ts` parses top-level `router` and `platform` sections from `pi-qdiv0-config.json`; `/qdiv0-settings` writes through `writeSetting`, read-modify-write with parse-failure protection | `src/qdiv0-config.ts:47-63,152-220`; `src/settings-command.ts:50-220` | 2026-12-20 | O12 |
+| PE-009 | pinned-code | `getAgentDir()` is the default sidecar root; `defaultHttpAttemptPath`/`createHttpAttemptFileSink` resolve `join(getAgentDir(), file)`; tests isolate it via `PI_CODING_AGENT_DIR` preload | `src/http-attempts.ts:147-170`; `test/agent-dir-isolation.ts` | 2026-12-20 | O10, O11 |
+| PE-010 | pinned-code | `/qdiv0-debug` renders a fixed default file set (`README.md`, `anonymized_usage.jsonl`, `turns.jsonl`, `errors.jsonl`, `http_attempts.jsonl`, `anomalies.jsonl`, `metadata.json`); existing tests pin that set when no other evidence exists and pin `error_summary.byClass`'s exact class map | `src/debug-report.ts:1451-1482,1290-1330`; `test/issue-49-debug-report.test.ts:520-545`; `test/issue-44-qdiv0-debug-interval.test.ts:265-310` | 2026-12-20 | O11 |
+| PE-011 | pinned-code | Documented issue #49 attempt-row shape is pinned by key list in `test/issue-49-http-attempts.test.ts:480-510`; fixture helpers construct `HttpAttemptRecord` in `test/issue-49-debug-report.test.ts:66-93` and `test/issue-67-debug-report-indexing.test.ts:49-75` | those files | 2026-12-20 | O7, O17 |
+| PE-012 | measurement | The issue's sidecar analysis (2026-12-17 → 2026-12-19, 22,967 requests): 100 saw 429 (0.43%), 53 died without pi-ai retry, 47 recovered at attempt 2; p50 in-flight = 0, max 2-3; 429s arrive at p50 = 48 / p90 = 63 POSTs in the previous 60 s, traffic peak 70/min; `deepseek-v4-flash` 151/153 429s; 53 no-retry 429s are the open `x-should-retry` gap | issue #6 §Motivación (owner measurement) | 2026-12-20 | O3, O4, O5, A-2 |
+| PE-013 | pinned-doc | The issue names ~60 rpm per key as the transient throttle face and marks `shadow` as the recommended default mode; the mode/RPM defaults are explicitly left "a decidir" | issue #6 §Doble cara del 429, §Configuración | 2026-12-20 | A-1, A-2, O1 |
+| PE-014 | pinned-doc | README.md and README.es.md are structural mirrors (heading levels checked by `test/issue-72-readme-heading-parity.test.ts`); feature rows, commands table, env table, architecture map and footer are the documentation surface; a credit to `Javi3Code/jai-inference` is mandatory | `README.md:18-40,119-132,140-175,220-240`; `README.es.md` mirror; `test/issue-72-readme-heading-parity.test.ts` | 2026-12-20 | O13 |
+| PE-015 | pinned-doc | Lightweight changesets: one `.changesets/*.md` fragment per PR, never bump `package.json`; `bun run changeset --type feature --issue 6 --text "..."` validates and writes it | `AGENTS.md` §Version policy; `.changesets/README.md`; `scripts/add-changeset.ts` | 2026-12-20 | O14 |
+
+## Notes
+
+- PE-003/PE-004 are the basis of the `admission_timeout` wording: the marker
+  used in the error message must not contain the word `timeout`, while the
+  sidecar `error_type` keeps the required classification token
+  `admission_timeout`.
+- PE-010/PE-011 drive the additive-only test adjustments: no existing
+  expectation is relaxed, only the new field/key is added and the default
+  artifact file set stays unchanged when the admission sidecar is absent.
