@@ -90,6 +90,19 @@ export interface RouterConfig {
 /** Paranoid-mode value. `"off"` disables the `x-paranoid` headers. */
 export type ParanoidMode = "off" | "mask" | "redacted";
 
+/** Admission-layer mode (issue #6). */
+export type AdmissionMode = "off" | "shadow" | "enforce";
+
+const ADMISSION_MODE_VALUES: readonly AdmissionMode[] = ["off", "shadow", "enforce"];
+
+/** The `admission` section of the config file (all fields optional). */
+export interface AdmissionFileConfig {
+	mode?: AdmissionMode;
+	rpm?: number;
+	maxWaitMs?: number;
+	maxQueued?: number;
+}
+
 interface PlatformRawConfig {
 	webSearch?: unknown;
 	vectorDb?: unknown;
@@ -113,6 +126,8 @@ export interface Qdiv0Config {
 	router?: RouterConfig;
 	/** Gateway-side features shared with the `QDIV0_*` env gates. */
 	platform?: PlatformFileConfig;
+	/** In-process admission layer configuration (issue #6). */
+	admission?: AdmissionFileConfig;
 }
 
 export interface ResolvedRouterConfig {
@@ -181,6 +196,38 @@ export function parsePlatformConfig(raw: unknown): PlatformFileConfig | undefine
 }
 
 /**
+ * Prune the parsed `admission` section field by field: invalid shapes are
+ * dropped and the env/default resolution applies.
+ */
+export function parseAdmissionConfig(raw: unknown): AdmissionFileConfig | undefined {
+	if (!isRecord(raw)) return undefined;
+	const admission: AdmissionFileConfig = {};
+	if (typeof raw.mode === "string" && (ADMISSION_MODE_VALUES as readonly string[]).includes(raw.mode)) {
+		admission.mode = raw.mode as AdmissionMode;
+	}
+	if (typeof raw.rpm === "number" && Number.isFinite(raw.rpm) && Number.isInteger(raw.rpm) && raw.rpm > 0) {
+		admission.rpm = raw.rpm;
+	}
+	if (
+		typeof raw.maxWaitMs === "number" &&
+		Number.isFinite(raw.maxWaitMs) &&
+		Number.isInteger(raw.maxWaitMs) &&
+		raw.maxWaitMs >= 0
+	) {
+		admission.maxWaitMs = raw.maxWaitMs;
+	}
+	if (
+		typeof raw.maxQueued === "number" &&
+		Number.isFinite(raw.maxQueued) &&
+		Number.isInteger(raw.maxQueued) &&
+		raw.maxQueued >= 0
+	) {
+		admission.maxQueued = raw.maxQueued;
+	}
+	return Object.keys(admission).length > 0 ? admission : undefined;
+}
+
+/**
  * Parse one file's contents into a `Qdiv0Config`, ignoring unknown fields and
  * wrong-typed values (each falls back to its default). Returns undefined when
  * the JSON is unparsable.
@@ -234,6 +281,8 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
 	}
 	const platform = parsePlatformConfig(parsed.platform);
 	if (platform) config.platform = platform;
+	const admission = parseAdmissionConfig(parsed.admission);
+	if (admission) config.admission = admission;
 	return config;
 }
 

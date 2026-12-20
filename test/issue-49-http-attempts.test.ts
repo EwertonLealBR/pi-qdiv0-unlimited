@@ -361,6 +361,11 @@ describe("issue #49 — attempt tap (O1, O2, O3)", () => {
 });
 
 describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-path patch)", () => {
+	// The bound under test is `QDIV0_ERROR_BODY_READ_TIMEOUT_MS` (tests are its
+	// documented use; values <= 0 disable it, so the assertion guarantees a
+	// REAL 2 s deadline still applies in production). Scaled down so the
+	// reproducer pays 50 ms, not 2 000 ms, of wall clock.
+	const testReadTimeoutMs = 50;
 	test("an error response whose body never closes records its attempt and returns the response instead of hanging forever", async () => {
 		const { entries, sink } = recordedSink();
 		const neverBody = new Response(
@@ -371,24 +376,29 @@ describe("issue #49 — error-body read must be time-bounded (2026-12-15 hang-pa
 			}),
 			{ status: 503, headers: { "content-type": "text/html" } },
 		);
-		const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), {
-			sink,
-			now: () => NOW,
-		});
-		const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
-			fetch: asFetch(() => neverBody),
-		});
-		await Promise.race([
-			stream.result().catch(() => undefined),
-			Bun.sleep(4000).then(() => {
-				throw new Error("HANG-OF-TEST: the tap never returned the error response");
-			}),
-		]);
-		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
-		expect(attempt).toBeDefined();
-		expect(attempt!.status).toBe(503);
-		expect(attempt!.error_type).toBeNull();
-		expect(attempt!.transport_error).toBeNull();
+		process.env.QDIV0_ERROR_BODY_READ_TIMEOUT_MS = String(testReadTimeoutMs);
+		try {
+			const api = withHttpAttemptCapture(scriptedApi({ maxAttempts: 1 }), {
+				sink,
+				now: () => NOW,
+			});
+			const stream = api.stream({ id: "qwen3.6" } as never, { messages: [] } as never, {
+				fetch: asFetch(() => neverBody),
+			});
+			await Promise.race([
+				stream.result().catch(() => undefined),
+				Bun.sleep(4000).then(() => {
+					throw new Error("HANG-OF-TEST: the tap never returned the error response");
+				}),
+			]);
+			const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt");
+			expect(attempt).toBeDefined();
+			expect(attempt!.status).toBe(503);
+			expect(attempt!.error_type).toBeNull();
+			expect(attempt!.transport_error).toBeNull();
+		} finally {
+			delete process.env.QDIV0_ERROR_BODY_READ_TIMEOUT_MS;
+		}
 	});
 
 	test("an over-cap error body whose tee sibling cannot be cancelled must not block the tap either", async () => {
@@ -489,6 +499,7 @@ describe("issue #49 — payload, request parameters and redaction shape (O6, O7)
 
 		const attempt = entries.find((entry): entry is HttpAttemptRecord => entry.kind === "attempt")!;
 		expect(Object.keys(attempt).sort()).toEqual([
+			"admission_wait_ms",
 			"attempt_n",
 			"ended_at",
 			"error_code",
@@ -691,6 +702,7 @@ describe("issue #49 — bounded best-effort sidecar (O8)", () => {
 				error_type: null,
 				error_code: null,
 				transport_error: null,
+				admission_wait_ms: 0,
 			});
 		}
 		const lines = readFileSync(path, "utf8").trim().split("\n");
@@ -757,6 +769,7 @@ describe("issue #49 — bounded best-effort sidecar (O8)", () => {
 					error_type: null,
 					error_code: null,
 					transport_error: null,
+					admission_wait_ms: 0,
 				}),
 				"",
 			].join("\n"),

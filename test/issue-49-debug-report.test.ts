@@ -88,6 +88,7 @@ function attempt(overrides: Partial<HttpAttemptRecord>): HttpAttemptRecord {
 		error_type: null,
 		error_code: null,
 		transport_error: null,
+		admission_wait_ms: 0,
 		...overrides,
 	};
 }

@@ -41,6 +41,7 @@ import { isObject } from "./value-utils.ts";
 import { createCacheAnomalyFileSink, withCacheAnomalyCapture, type CacheAnomalySink } from "./cache-anomaly.ts";
 import { createResponseRayFileSink, type ResponseRaySink } from "./response-rays.ts";
 import { createHttpAttemptFileSink, withHttpAttemptCapture, type HttpAttemptSink } from "./http-attempts.ts";
+import { createAdmissionFileSink, withAdmission, type AdmissionSink } from "./admission.ts";
 import { withStreamIdleGuard } from "./stream-idle-guard.ts";
 import { withRequestSizeGuard } from "./request-size-guard.ts";
 import { withContextCeilingGuard } from "./context-ceiling-guard.ts";
@@ -82,6 +83,8 @@ export interface Qdiv0CompatibleProviderOptions {
 	responseRaySink?: ResponseRaySink;
 	/** Sink for the HTTP attempt sidecar (issue #49); defaults to the agent-dir JSONL file. */
 	httpAttemptSink?: HttpAttemptSink;
+	/** Sink for the admission evidence sidecar (issue #6); defaults to the agent-dir JSONL file. */
+	admissionSink?: AdmissionSink;
 	/** Directory for issue #79 oversize spill files; defaults to `<workspace>/.qdiv0/spill`. */
 	spillDir?: string;
 }
@@ -353,6 +356,8 @@ export async function createQdiv0CompatibleProvider(
 			// Composition order, outermost → innermost:
 			// - HTTP attempt tap (issue #49): injects `options.fetch` and observes
 			//   every attempt, including retries and errors that never reach onResponse.
+			//   Admission metadata rides the fetch init so `admission_wait_ms` lands
+			//   on each attempt row.
 			// - Cold-jump retry guard (2026-12-16): the gateway rejects the FIRST
 			//   request of a fresh big session — cold, no cache prefix — with an
 			//   instant 400 "no public diagnostic": a GPU-pool capacity rejection
@@ -381,6 +386,12 @@ export async function createQdiv0CompatibleProvider(
 			//   chain) and INSIDE the attempt tap so a ceiling turn is attributable.
 			// - Cache-anomaly evidence capture (issue #35): id/created/ray observation
 			//   and the response-ray sidecar.
+			// - Admission layer (issue #6): exact per-key 60 s sliding window,
+			//   shadow evidence (default) and opt-in enforce FIFO wait; waits are
+			//   recorded as admission_wait_ms on the attempt row, an enforce timeout
+			//   fails before any fetch, and a real 429 reaches the caller untouched.
+			//   It sits inside the attempt tap (so waits/timeouts are attributable)
+			//   and outside the over-context classifier.
 			// - Context-overflow classifier: rewrites QDivZero's over-capacity 400
 			//   ("GPU selection or capacity is unavailable.") into a pi-recognizable
 			//   overflow when the request was over the model's window, and the
@@ -401,8 +412,11 @@ export async function createQdiv0CompatibleProvider(
 						withRequestSizeGuard(
 							withContextCeilingGuard(
 								withCacheAnomalyCapture(
-									withContextOverflowClassification(
-										withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+									withAdmission(
+										withContextOverflowClassification(
+											withQdiv0PlatformFeatures(wrapApiForStrictSanitization(apiFactory())),
+										),
+										{ sink: options.admissionSink ?? createAdmissionFileSink() },
 									),
 									{
 										sink: options.cacheAnomalySink ?? createCacheAnomalyFileSink(),

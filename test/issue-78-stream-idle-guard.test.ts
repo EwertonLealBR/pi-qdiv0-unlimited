@@ -136,17 +136,19 @@ describe("withStreamIdleGuard — healthy streams pass through", () => {
 	});
 
 	test("chunks at exactly-idle-adjacent intervals keep resetting the timer", async () => {
-		// 6 chunks 60ms apart: total 360ms >> 120ms idle window, but every gap < window.
+		// 6 chunks 20ms apart: total 120ms >> 40ms idle window, but every gap < window.
+		// (Real-time scale is safe here: every gap sits well above timer jitter but 3×
+		// below the window, which is the property under test — not the absolute values.)
 		const paced = sseResponse([
-			{ delayMs: 60, data: "a" },
-			{ delayMs: 60, data: "b" },
-			{ delayMs: 60, data: "c" },
-			{ delayMs: 60, data: "d" },
-			{ delayMs: 60, data: "e" },
-			{ delayMs: 60, data: "f" },
+			{ delayMs: 20, data: "a" },
+			{ delayMs: 20, data: "b" },
+			{ delayMs: 20, data: "c" },
+			{ delayMs: 20, data: "d" },
+			{ delayMs: 20, data: "e" },
+			{ delayMs: 20, data: "f" },
 		]);
 		const result = withStreamIdleGuard(piAiLikeApi(), {
-			timeoutMs: 120,
+			timeoutMs: 40,
 		}).stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(paced)),
 		}) as unknown as { fetch: typeof fetch };
@@ -157,8 +159,11 @@ describe("withStreamIdleGuard — healthy streams pass through", () => {
 });
 
 describe("withStreamIdleGuard — idle abort", () => {
+	// Idle windows for the abort tests: 30ms fires reliably above timer jitter
+	// while keeping the wall clock a fraction of the original 60ms scale.
+	const ABORT_WINDOW_MS = 30;
 	test("a body that stays silent past the timeout rejects with a retryable, actionable error", async () => {
-		const delegating = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 });
+		const delegating = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: ABORT_WINDOW_MS });
 		const result = delegating.stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(silentResponse())),
 		}) as unknown as { fetch: typeof fetch };
@@ -172,7 +177,7 @@ describe("withStreamIdleGuard — idle abort", () => {
 	test("the abort fires even when the response headers already arrived", async () => {
 		// Regression for the measured hang: gateway answers 200 + headers, then
 		// the SSE body never emits a byte. The guard must still kill it.
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream({} as never, {} as never, {
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: ABORT_WINDOW_MS }).stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(silentResponse())),
 		}) as unknown as { fetch: typeof fetch };
 		const drained = await drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {}));
@@ -185,8 +190,8 @@ describe("withStreamIdleGuard — idle abort", () => {
 			fetch: asFetch(() => Promise.resolve(silentResponse())),
 		}) as unknown as { fetch: typeof fetch };
 		const pending = drain(result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {}));
-		// Still pending after well past where a 60ms guard would have fired.
-		await Bun.sleep(150);
+		// Still pending after well past where a 30ms guard would have fired.
+		await Bun.sleep(75);
 		// No rejection yet; clean up by cancelling the reader through the promise chain.
 		const res = await Promise.race([pending.then(() => "done"), Bun.sleep(0).then(() => "pending")]);
 		expect(res).toBe("pending");
@@ -302,8 +307,9 @@ function bufferedChunkThenSilent(): Response {
 }
 
 describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
+	const HANG_WINDOW_MS = 30;
 	test("the terminal close completes without waiting on a delegate cancel that never resolves", async () => {
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 60 }).stream({} as never, {} as never, {
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: HANG_WINDOW_MS }).stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(bufferedChunkThenSilent())),
 		}) as unknown as { fetch: typeof fetch };
 		const response = await result.fetch("https://api.qdiv0.com/v1/chat/completions" as never, {});
@@ -313,7 +319,7 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 		// instead of waiting on the silent source forever.
 		const first = await reader.read();
 		expect(first.done).toBe(false);
-		await Bun.sleep(150);
+		await Bun.sleep(75);
 		const second = await Promise.race([
 			reader.read().then(
 				(step) => ({ step, error: undefined as Error | undefined }),
@@ -372,7 +378,7 @@ describe("withStreamIdleGuard — hang paths (2026-12-15 patches)", () => {
 			}),
 			{ status: 200, headers: { "content-type": "text/event-stream" } },
 		);
-		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 80 }).stream({} as never, {} as never, {
+		const result = withStreamIdleGuard(piAiLikeApi(), { timeoutMs: 40 }).stream({} as never, {} as never, {
 			fetch: asFetch(() => Promise.resolve(neverCancel)),
 		}) as unknown as { fetch: typeof fetch };
 		// The whole drain (terminal close included) must complete: the guarded
