@@ -36,20 +36,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: 24
-
       - name: Check PI SDK versions
         id: check
         run: |
           set -euo pipefail
-          node scripts/check-pi-sdk-versions.mjs --report || true
-          JSON="$(node scripts/check-pi-sdk-versions.mjs || true)"
+          bun scripts/check-pi-sdk-versions.mjs --report || true
+          JSON="$(bun scripts/check-pi-sdk-versions.mjs || true)"
           echo "$JSON"
           # Updates worth a PR/issue: any minor/major bump or a peer-range warning.
-          UPDATES="$(printf '%s' "$JSON" | node -e '
+          UPDATES="$(printf '%s' "$JSON" | bun -e '
             let data = "";
             process.stdin.on("data", (chunk) => (data += chunk));
             process.stdin.on("end", () => {
@@ -142,7 +137,7 @@ jobs:
           set -euo pipefail
           # The branch name derives from the latest versions; compute it from the
           # report without touching package.json.
-          BRANCH="$(printf '%s' '${{ needs.check.outputs.report }}' | node -e '
+          BRANCH="$(printf '%s' '${{ needs.check.outputs.report }}' | bun -e '
             let data = "";
             process.stdin.on("data", (chunk) => (data += chunk));
             process.stdin.on("end", () => {
@@ -165,7 +160,7 @@ jobs:
         id: prepare
         run: |
           set -euo pipefail
-          node scripts/prepare-sdk-update-pr.mjs --body-file /tmp/sdk-pr-body.md | tee /tmp/sdk-prepare.json
+          bun scripts/prepare-sdk-update-pr.mjs --body-file /tmp/sdk-pr-body.md | tee /tmp/sdk-prepare.json
 
       - name: Install, test, typecheck
         if: steps.guard.outputs.exists == 'false'
@@ -198,7 +193,7 @@ jobs:
             echo ""
           } > /tmp/sdk-verification.md
           {
-            for row in $(echo "$OLD_JSON" | node -e '
+            for row in $(echo "$OLD_JSON" | bun -e '
               let data = "";
               process.stdin.on("data", (chunk) => (data += chunk));
               process.stdin.on("end", () => {
@@ -210,7 +205,7 @@ jobs:
             '); do
               set -- $row
               name="$1"; oldver="$2"
-              newver="$(printf '%s' "$(cat /tmp/sdk-prepare.json)" | node -e '
+              newver="$(printf '%s' "$(cat /tmp/sdk-prepare.json)" | bun -e '
                 let data = "";
                 process.stdin.on("data", (chunk) => (data += chunk));
                 process.stdin.on("end", () => {
@@ -274,5 +269,5 @@ jobs:
           gh pr create \
             --base main \
             --head "$BRANCH" \
-            --title "$(node -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/sdk-prepare.json","utf8")).title)')" \
+            --title "$(bun -e 'console.log(JSON.parse(require("fs").readFileSync("/tmp/sdk-prepare.json","utf8")).title)')" \
             --body-file /tmp/sdk-pr-body.md
