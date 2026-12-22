@@ -81,10 +81,22 @@ const REQUIRED_MODEL_IDS = [
 /**
  * Models the provider has removed. Excluded at generation time with the
  * recorded reason — a regeneration must never resurrect an entry the gateway
- * no longer serves. Empty for QDivZero: the catalog was built fresh from the
- * live listing on 2026-12-09 and nothing has been retired yet.
+ * no longer serves.
+ *
+ * Owner exclusion (decided 2026-12-17, reaffirmed 2026-12-22): the Qwen4 LoRA
+ * adapters -hermes and -opencode are other agents' specializations (Hermes
+ * Agent, OpenCode) and make no sense in a pi extension — only -pi is
+ * catalogued. The entries were measured on 2026-12-22 and briefly registered
+ * in error (commit 5eb7dd5); they were never deleted from MANUAL_OVERRIDES so
+ * no reprobe is needed if the scope ever changes. Excluding them here makes the
+ * generation fail loudly if anyone re-registers them.
  */
-const PROVIDER_REMOVED_MODEL_IDS: Record<string, string> = {};
+const PROVIDER_REMOVED_MODEL_IDS: Record<string, string> = {
+	"unlimited:qwen/qwen4-35b-hermes":
+		"owner decision 2026-12-17: LoRA adapters for other agents (Hermes Agent, OpenCode) stay out of a pi package — only -pi is catalogued",
+	"unlimited:qwen/qwen4-35b-opencode":
+		"owner decision 2026-12-17: LoRA adapters for other agents (Hermes Agent, OpenCode) stay out of a pi package — only -pi is catalogued",
+};
 
 /**
  * Compat verified against the live api.qdiv0.com gateway on 2026-12-09

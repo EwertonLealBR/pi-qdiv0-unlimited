@@ -27,8 +27,6 @@ describe("QDivZero unlimited catalog (2026-12-09, +pi row 2026-12-17)", () => {
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
-			"unlimited:qwen/qwen4-35b-hermes",
-			"unlimited:qwen/qwen4-35b-opencode",
 			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
@@ -62,9 +60,11 @@ describe("QDivZero unlimited catalog (2026-12-09, +pi row 2026-12-17)", () => {
 			"subscription:z.ai/glm-5.4",
 		]);
 		// 29 plan ids + the preferred decider public:clef-2 (classifier row):
-		// the 2026-12-22 refresh added the hermes/opencode unlimited adapters
-		// and the inkling-2-small / qwen4-35-max-context chat rows.
-		expect(ids).toHaveLength(30);
+		// the 2026-12-22 refresh added the inkling-2-small / qwen4-35-max-context
+		// chat rows; the hermes/opencode unlimited adapters stay out by owner
+		// decision (2026-12-17, reaffirmed 2026-12-22) — see
+		// PROVIDER_REMOVED_MODEL_IDS in scripts/generate-models.ts.
+		expect(ids).toHaveLength(28);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {
