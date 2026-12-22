@@ -667,6 +667,40 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"credits: in 920 / out 2760 / cached 27.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
 			PLAN_CREDIT_COST_NOTE,
 	},
+
+	"subscription:thinkingmachines/inkling-2-small": {
+		name: "Inkling 2 Small",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
+		note:
+			"Plan credit-priced Inkling 2 Small — launched 2026-12-22 (membership page lists 'Inkling 2 Small'; GET /v1/billing/subscriptions/credits names it and prices it in 276 / out 920 / cached 92 per Mtok). " +
+			"contextWindow 1048576 and input text+image from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 MEASURED 2026-12-22: max_tokens 262144 with reasoning_effort none answered HTTP 200. " +
+			"Effort ladder MEASURED 2026-12-22: ALL SEVEN levels (none, minimal, low, medium, high, xhigh, max) answered HTTP 200. Reasoning note: message.reasoning was present at EVERY level including 'none' (86–170 chars on the ladder probes), while completion_tokens_details.reasoning_tokens is no longer reported by the gateway — the effort parameter is accepted but did not suppress reasoning, so off→none is declared and reasoning stays true. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-22: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64, empty content). " +
+			"Vision MEASURED 2026-12-22: the red-PNG probe answered HTTP 200 with content 'Black' at max_tokens 1024 (finish_reason stop, reasoning 870 chars); at max_tokens 256 the reasoning consumed the budget and content was empty — the image is accepted and the model names a color (colour accuracy not verified). " +
+			"Tool calling MEASURED 2026-12-22: an OpenAI function tool produced a correct get_weather call with finish_reason tool_calls. " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:qwen/qwen4-35-max-context": {
+		name: "Qwen4 35B Max Context",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh"],
+		thinkingLevelMap: { off: "none", minimal: null, xhigh: "xhigh" },
+		note:
+			"Plan credit-priced Qwen4 35B Max Context — launched 2026-12-22 (membership page lists 'Qwen4 35B Max Context'; GET /v1/billing/subscriptions/credits names it and prices it in 38.64 / out 231.84 / cached 1.84 per Mtok, region EU). NOT PROBE-VERIFIED YET: every probe against this id answered HTTP 503 (the Valendra service-unavailable HTML page) or timed out on 2026-12-22 — the id is NOT ANSWERING, so the ladder, maxTokens and tool protocol here are the Qwen4 35B family contract (mirrors unlimited:qwen/qwen4-35b, measured 2026-12-09, and the 2026-12-22 LoRA adapters), not measurements for this id. " +
+			"contextWindow 1048576 and input text+image from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 kept at the Qwen4 35B family value; ladder DECLARED per family (none, low, medium, high, xhigh accepted; minimal/max rejected with HTTP 400 on the measured siblings) — re-probe when availability arrives. " +
+			PLAN_CREDIT_COST_NOTE,
+	},
 };
 
 /** Chat models with a detail note — derived so tests assert the same keys the generator sees. */

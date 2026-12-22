@@ -48,12 +48,19 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 		// probed plan subscription model, 262144 too on the new ids — the
 		// catalog records the conservative family value per id.
 		const subscription = QDIV0_GENERATED_MODELS.filter((entry) => entry.id.startsWith("subscription:"));
-		// 17 chat subscription ids + the two classifier deciders (System One
+		// 19 chat subscription ids + the two classifier deciders (System One
 		// rows with no chat max_tokens semantics; their notes record the shape).
-		expect(subscription.length).toBe(19);
+		expect(subscription.length).toBe(21);
+		// The 2026-12-22 rows carry 262144: inkling-2-small measured it
+		// (max_tokens 262144 answered HTTP 200) and qwen4-35-max-context
+		// declares the Qwen4 35B family value (every probe 503).
+		const ceiling262 = new Set([
+			"subscription:thinkingmachines/inkling-2-small",
+			"subscription:qwen/qwen4-35-max-context",
+		]);
 		for (const entry of subscription) {
 			if (entry.type === "classifier") continue;
-			expect(entry.maxTokens, entry.id).toBe(131_072);
+			expect(entry.maxTokens, entry.id).toBe(ceiling262.has(entry.id) ? 262_144 : 131_072);
 		}
 	});
 
@@ -112,6 +119,11 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 				// The subscription clef-2 twin: ceiling mirrors the measured
 				// public:clef-2 classifier (context window 65536, live row).
 				expect(note, `${id} note`).toContain("65536");
+			} else if (
+				id === "subscription:thinkingmachines/inkling-2-small" ||
+				id === "subscription:qwen/qwen4-35-max-context"
+			) {
+				expect(note, `${id} note`).toContain("262144");
 			} else {
 				expect(note, `${id} note`).toContain(id.startsWith("unlimited:") ? "262144" : "131072");
 			}

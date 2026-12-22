@@ -51,6 +51,9 @@
 
 const BASE = "https://api.qdiv0.com";
 
+/** Per-request timeout (ms); the gateway can queue inference for tens of seconds. */
+const PROBE_TIMEOUT_MS = Number(process.env.QDIV0_PROBE_TIMEOUT_MS ?? 120_000);
+
 const MODELS = [
 	"unlimited:qwen/qwen-3.8-27b",
 	"unlimited:qwen/qwen3.6-35b",
@@ -86,6 +89,7 @@ async function chat(
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(body),
+		signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
 	});
 	const data = (await res.json().catch(() => null)) as Record<string, any> | null;
 	return { status: res.status, data };
@@ -102,6 +106,7 @@ async function systemone(
 			"Content-Type": "application/json",
 		},
 		body: JSON.stringify(body),
+		signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
 	});
 	const text = await res.text();
 	let data: Record<string, any> | null = null;
@@ -116,6 +121,7 @@ async function systemone(
 async function models(key: string, _targets: string[]): Promise<void> {
 	const res = await fetch(`${BASE}/v1/models`, {
 		headers: { Authorization: `Bearer ${key}` },
+		signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
 	});
 	const data = (await res.json()) as { data?: Array<Record<string, any>> };
 	console.log("HTTP", res.status, "rows:", data.data?.length);
@@ -139,8 +145,13 @@ async function ladder(key: string, targets: string[]): Promise<void> {
 				out.push(`${level}=HTTP${status}${data?.error?.message ? `:${String(data.error.message).slice(0, 40)}` : ""}`);
 				continue;
 			}
+			const message = data.choices?.[0]?.message;
 			const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
-			out.push(`${level}=ok(rt${reasoning})`);
+			const reasoningChars = typeof message?.reasoning === "string" ? message.reasoning.length : 0;
+			const contentChars = typeof message?.content === "string" ? message.content.length : 0;
+			out.push(
+				`${level}=ok(ct${data.usage?.completion_tokens ?? 0},rt${reasoning},rch${reasoningChars},cch${contentChars})`,
+			);
 		}
 		console.log(model, "->", out.join(" "));
 	}
@@ -197,7 +208,7 @@ async function vision(key: string, targets: string[]): Promise<void> {
 					],
 				},
 			],
-			max_tokens: 64,
+			max_tokens: 256,
 			reasoning_effort: "none",
 		});
 		console.log(
@@ -230,7 +241,7 @@ async function tools(key: string, targets: string[]): Promise<void> {
 				},
 			],
 			tool_choice: "auto",
-			max_tokens: 128,
+			max_tokens: 512,
 			reasoning_effort: "none",
 		});
 		const choice = data?.choices?.[0];
@@ -299,6 +310,7 @@ async function classifierImages(key: string, targets: string[]): Promise<void> {
 async function credits(key: string, _targets: string[]): Promise<void> {
 	const res = await fetch(`${BASE}/v1/billing/subscriptions/credits`, {
 		headers: { Authorization: `Bearer ${key}` },
+		signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
 	});
 	console.log("HTTP", res.status, JSON.stringify(await res.json()).slice(0, 800));
 }

@@ -60,10 +60,10 @@ there is no upstream mirror.
 
 ## The measured catalog (QDivZero plan: unlimited + credit-priced rows)
 
-The catalog covers the whole QDivZero plan as of 2026-12-22 (28 entries): the
+The catalog covers the whole QDivZero plan as of 2026-12-22 (30 entries): the
 eight `unlimited:*` chat models (five base + the three Qwen4 LoRA adapters:
 pi, hermes and opencode)
-PLUS the plan's 17 credit-priced `subscription:*` chat
+PLUS the plan's 19 credit-priced `subscription:*` chat
 models PLUS the three System One deciders (clef-flash, clef-2 under both tier
 keys; the plan boundary is `GET /v1/billing/subscriptions/credits`'s model
 list; the only `public:*` row kept is clef-2, the measured preferred decider):
@@ -93,6 +93,8 @@ list; the only `public:*` row kept is clef-2, the measured preferred decider):
 | `subscription:openai/gpt-6.2-astra` | 1,048,576 | 131,072 | yes | none…max (no `minimal`, measured 2026-12-17) |
 | `subscription:openai/gpt-6.3-astra` | 1,048,576 | 131,072 | yes | none…max (no `minimal`, measured 2026-12-17) |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | yes | none…max (availability is intermittent, 503↔200) |
+| `subscription:thinkingmachines/inkling-2-small` | 1,048,576 | 262,144 | yes | none…max (all seven levels 200, measured 2026-12-22; reasoning stays on even at `none`) |
+| `subscription:qwen/qwen4-35-max-context` | 1,048,576 | 262,144 | yes | none, low, medium, high, xhigh (DECLARED per Qwen4 family contract — every probe answered 503/timeout on 2026-12-22; re-probe when available) |
 | `subscription:z.ai/glm-5.4` | 1,048,576 | 131,072 | yes | none…max (DECLARED per the GLM family contract — every probe answered 503, then 402, on 2026-12-17; re-probe when availability arrives) |
 | `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | yes | none…max (text+image measured 2026-12-22; temporarily unlimited until 2026-01-31) |
 | `subscription:cloudflare/clef-flash` | 16,384 | 16,384 | no | — (classifier, api `typesafe-system-one`: POST `/v1/systemone`, measured 200 with bool→`noul`, probabilities and usage tokens; never in `/model`) |
