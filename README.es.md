@@ -11,7 +11,7 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 
 | Feature | Qué hace |
 | --- | --- |
-| **Catálogo medido** | Todo el plan de QDivZero: los ocho modelos `unlimited:*` medidos (incluidos los tres adaptadores LoRA Qwen4: pi, Hermes y OpenCode) más los 19 modelos chat `subscription:*` con coste en créditos del plan y los decisores classifier, cada valor trazado a un probe en vivo (2026-12-09/12-17/12-22) o a una nota manual fechada — `scripts/manual-overrides.ts` es la fuente única y `bun run generate-models` falla ante cualquier campo ausente. |
+| **Catálogo medido** | Todo el plan de QDivZero: los seis modelos chat `unlimited:*` medidos (incluido el adaptador LoRA Qwen4 pi; los adaptadores hermes/opencode quedan fuera — especializaciones de otros agentes no tienen sentido en un paquete para pi, decisión del owner 2026-12-17) más los 19 modelos chat `subscription:*` con coste en créditos del plan y los decisores classifier, cada valor trazado a un probe en vivo (2026-12-09/12-17/12-22) o a una nota manual fechada — `scripts/manual-overrides.ts` es la fuente única y `bun run generate-models` falla ante cualquier campo ausente. |
 | **Enrutador de decisiones** | `qdiv0/auto`: una clasificación System One por sesión reparte el trabajo complejo a GLM 5.3 Flash y el estándar a GPT‑6 Luna; política configurable por fichero con `pi-qdiv0-config.json` (ver abajo). El decisor preferente es `public:clef-2` (Clef 2, lanzado el 2026-12-12); el `subscription:cloudflare/clef-flash` del plan (~0,07 créditos/decisión) responde cuando clef-2 no está disponible. En pi 1.11+ el provider recomienda `qdiv0/auto` como modelo por defecto de la cuenta (`Provider.getDefaultModelId`); `defaultModel` en `pi-qdiv0-config.json` lo sobrescribe (`auto` por defecto, `off`, o un id exacto del catálogo). |
 | **Tools multimodales nativas** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — medido 2026-12-12: 22,275 / 74,746 créditos a 746k px) y `qdiv0_generate_video` (H3 Lite — medido: un clip de 4 s a 480p cuesta 63,889 créditos) más `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV preparados como parte `file` del chat; 10 ficheros / 50 MiB por petición, límite de 4 MiB de Markdown extraído). Las tools de gasto son deferred (descubribles, nunca en el system prompt) y una llamada directa antes de activarlas explica cómo alcanzarlas (`tool_search` o `await tools.<name>(args)`, `directCallError` de pi 1.11); la preparación de documentos es direct. |
 | **Refresco de capacidades en vivo** | Las filas de `GET /v1/models` llevan `context_length` y un array `capabilities`; el `context_length` del endpoint siempre gana sobre el snapshot en tiempo de lectura, y las filas sin `completion` (embedding, rerank, audio, decision) se clasifican no-chat y nunca se registran. |
@@ -42,8 +42,6 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-17) |
-| `unlimited:qwen/qwen4-35b-hermes` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-22) |
-| `unlimited:qwen/qwen4-35b-opencode` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-22) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | texto + imagen | sí | none … max (el único ilimitado que acepta que acepta `minimal` y `max`) |
 
 `minimal` está excluido en los modelos Qwen (HTTP 400, medido) y `max` no se ofrece allí; GLM 5.3 Flash acepta la escalera completa. En las filas del plan con coste en créditos la escalera completa respondió HTTP 200 salvo `minimal` en la familia OpenAI (HTTP 503 persistente, 3/3). `off` mapea a `none` en todos los modelos con reasoning (medido: 0 reasoning tokens).
@@ -97,8 +95,6 @@ el gateway y la página de suscripción:
 | `unlimited:qwen/qwen3.6-35b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen4-35b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen4-35b-pi` | unlimited (0 créditos) |
-| `unlimited:qwen/qwen4-35b-hermes` | unlimited (0 créditos) |
-| `unlimited:qwen/qwen4-35b-opencode` | unlimited (0 créditos) |
 | `unlimited:z.ai/glm-5.3-flash` | unlimited (0 créditos) |
 | `subscription:z.ai/glm-5.3` | subscription (por créditos) |
 | `subscription:deepseek/deepseek-v4.1-flash` | subscription (por créditos) |

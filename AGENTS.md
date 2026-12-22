@@ -60,13 +60,19 @@ there is no upstream mirror.
 
 ## The measured catalog (QDivZero plan: unlimited + credit-priced rows)
 
-The catalog covers the whole QDivZero plan as of 2026-12-22 (30 entries): the
-eight `unlimited:*` chat models (five base + the three Qwen4 LoRA adapters:
-pi, hermes and opencode)
+The catalog covers the whole QDivZero plan as of 2026-12-22 (28 entries): the
+six `unlimited:*` chat models (five base + the pi LoRA adapter)
 PLUS the plan's 19 credit-priced `subscription:*` chat
 models PLUS the three System One deciders (clef-flash, clef-2 under both tier
 keys; the plan boundary is `GET /v1/billing/subscriptions/credits`'s model
-list; the only `public:*` row kept is clef-2, the measured preferred decider):
+list; the only `public:*` row kept is clef-2, the measured preferred decider).
+The Qwen4 LoRA adapters `-hermes` and `-opencode` are excluded by owner
+decision (2026-12-17, reaffirmed 2026-12-22): they are other agents'
+specializations (Hermes Agent, OpenCode) and make no sense in a pi package —
+only `-pi` is catalogued. The exclusion is enforced by
+`PROVIDER_REMOVED_MODEL_IDS` in `scripts/generate-models.ts` (the preserved
+measurements live on in `MANUAL_OVERRIDES`; a regeneration fails loudly if
+anyone re-registers them):
 
 | id | context | maxTokens | reasoning | effort ladder |
 | :--- | :--- | :--- | :--- | :--- |
@@ -75,8 +81,6 @@ list; the only `public:*` row kept is clef-2, the measured preferred decider):
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-17) |
-| `unlimited:qwen/qwen4-35b-hermes` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-22) |
-| `unlimited:qwen/qwen4-35b-opencode` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-22) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | yes | none…max (full ladder, the only unlimited row accepting `minimal`/`max`) |
 | `subscription:z.ai/glm-5.3-flash` | 1,000,000 | 131,072 | yes | none…max |
 | `subscription:z.ai/glm-5.3` | 327,680 | 131,072 | yes | none…max (text-only) |

@@ -20,18 +20,19 @@ describe("manual overrides in the generated catalog", () => {
 		// The plan is the credits endpoint's model list (measured 2026-12-09):
 		// 5 `unlimited:*` ids at 0 credits at the time (the 2026-12-17 launch
 		// added qwen4-35b-pi, also 0 credits) + 15 `subscription:*` rows at
-		// per-Mtok credit rates. The catalog registers the 12 chat subscription
+		// per-Mtok credit rates. The catalog registers the chat subscription
 		// rows too (the embedding/whisper/clef rows are not chat models), so
 		// everything the plan serves appears in the selector. The `public:*`
-		// tier is NOT part of the plan and stays out.
+		// tier is NOT part of the plan and stays out, except public:clef-2.
+		// The LoRA adapters -hermes/-opencode are excluded by owner decision
+		// (2026-12-17): other agents' specializations have no place in a pi
+		// package — only -pi is catalogued (see PROVIDER_REMOVED_MODEL_IDS).
 		const ids = [...byId.keys()].sort();
 		expect(ids.filter((id) => id.startsWith("unlimited:"))).toEqual([
 			"unlimited:fusion",
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
-			"unlimited:qwen/qwen4-35b-hermes",
-			"unlimited:qwen/qwen4-35b-opencode",
 			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);
@@ -189,6 +190,18 @@ describe("manual overrides in the generated catalog", () => {
 
 	test("every declared override lands on the generated entry and carries its provenance note", () => {
 		for (const [modelId, override] of Object.entries(MANUAL_OVERRIDES)) {
+			// PROVIDER_REMOVED_MODEL_IDS exclusions (owner decisions) keep the
+			// override as a preserved measurement but out of the catalog.
+			const exclusionNote = GENERATED_CATALOG_META.notes.find(
+				(n) => n.startsWith("provider-removed:") && n.includes(`"${modelId}"`),
+			);
+			if (exclusionNote) {
+				expect(
+					byId.get(modelId),
+					`excluded override "${modelId}" must stay out of the generated catalog`,
+				).toBeUndefined();
+				continue;
+			}
 			const entry = byId.get(modelId);
 			expect(entry, `generated catalog is missing overridden model "${modelId}"`).toBeDefined();
 			const { note, ...fields } = override;
