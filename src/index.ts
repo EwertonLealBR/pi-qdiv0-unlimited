@@ -16,6 +16,11 @@
  *     openai-completions streaming implementation is resolved dynamically —
  *     see provider-factory.ts for why.
  *
+ *  2. Decision router (`qdiv0/auto`): registered as a virtual model (no-op on
+ *     PI WEB hosts, where virtual models are unavailable) and recommended as
+ *     the provider's account default (`getDefaultModelId`, pi >= 1.11) unless
+ *     `defaultModel` in pi-qdiv0-config.json says otherwise.
+ *
  * Platform features ride the request path (src/platform-features.ts):
  * `QDIV0_WEB_SEARCH=1` and `QDIV0_VECTOR_DB=<slug>` append QDivZero's
  * server-side tools, and `QDIV0_PARANOID=mask|redacted` sends the platform's
@@ -23,6 +28,7 @@
  */
 
 import type { ExtensionAPI, ProviderConfig } from "@earendil-works/pi-coding-agent";
+import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import type { Provider } from "@earendil-works/pi-ai";
 import { configureProviderAttribution, resolveProviderAttributionEnabled } from "./attribution.ts";
 import { AdmissionConfigError } from "./admission.ts";
@@ -30,7 +36,14 @@ import { registerQdiv0UsageCommand } from "./usage.ts";
 import { registerQdiv0DebugCommand } from "./debug-command.ts";
 import { registerQdiv0SettingsCommand } from "./settings-command.ts";
 import { baselineModels } from "./fetch-models.ts";
-import { createQdiv0CompatibleProvider, type OpenAICompatibleProviderConfig } from "./provider-factory.ts";
+import {
+	createQdiv0CompatibleProvider,
+	type Qdiv0CompatibleProviderOptions,
+	type OpenAICompatibleProviderConfig,
+} from "./provider-factory.ts";
+import { loadQdiv0Config, resolveRecommendedDefaultModel } from "./qdiv0-config.ts";
+import { registerQdiv0AutoRouter } from "./auto-router.ts";
+import { isPiWebHost } from "./pi-web-host.ts";
 import { registerQdiv0IdleWatchdog } from "./idle-watchdog.ts";
 import { qdiv0MultimodalTools } from "./qdiv0-tool-defs.ts";
 import { PROVIDERS } from "./providers.ts";
@@ -42,10 +55,14 @@ import { QDIV0_API_KEY_ENV } from "./api-key.ts";
  * env-var auth. The fallback loses stored-credential auth (env only) — a
  * documented limitation of the legacy path, never a silent auth invention.
  */
-async function registerProviderCompat(pi: ExtensionAPI, config: OpenAICompatibleProviderConfig): Promise<void> {
+async function registerProviderCompat(
+	pi: ExtensionAPI,
+	config: OpenAICompatibleProviderConfig,
+	options: Qdiv0CompatibleProviderOptions = {},
+): Promise<void> {
 	let native: Provider<"openai-completions"> | undefined;
 	try {
-		native = await createQdiv0CompatibleProvider(config);
+		native = await createQdiv0CompatibleProvider(config, options);
 		pi.registerProvider(native);
 		return;
 	} catch (error) {
@@ -92,9 +109,22 @@ export default async function qdiv0ProviderExtension(pi: ExtensionAPI): Promise<
 	// read (model reads, /qdiv0-usage fetch) so a mid-session change applies
 	// without a restart.
 	configureProviderAttribution(() => resolveProviderAttributionEnabled(pi.getSettings()));
+	// The package config is read once: the router resolves its settings from it
+	// and the provider recommends the configured account-default model.
+	const loadedConfig = loadQdiv0Config(process.cwd(), getAgentDir());
+	if (loadedConfig.warning) console.warn(loadedConfig.warning);
+	const recommendedDefaultModel = resolveRecommendedDefaultModel(loadedConfig.config, {
+		routerAvailable: !isPiWebHost() && typeof pi.registerVirtualModel === "function",
+	});
 	for (const config of PROVIDERS) {
-		await registerProviderCompat(pi, config);
+		await registerProviderCompat(pi, config, recommendedDefaultModel !== undefined ? { recommendedDefaultModel } : {});
 	}
+	// The decision router (`qdiv0/auto`): classifies the opening prompt once
+	// per session branch (policy `default`) and routes complex/standard work.
+	// Behaviour is file-configurable — pi-qdiv0-config.json, see
+	// src/qdiv0-config.ts for the vocabulary and the search order. A PI WEB
+	// host no-ops inside (registerVirtualModel is shadowed there).
+	registerQdiv0AutoRouter(pi, { loadConfig: () => loadedConfig });
 	// Native multimodal tools registered with `pi.registerTool()`: image
 	// generation/edit (H3 Image), video (H3 Lite) and document staging for the
 	// chat `file` part. Deferred by default — they spend credits per call —

@@ -8,6 +8,7 @@
  *
  * ```json
  * {
+ *   "defaultModel": "auto" | "<model id>" | "off",
  *   "router": {
  *     "policy": "default" | "always" | "never",
  *     "decider": { "provider": "qdiv0" | "auto", "model": "<model id>" },
@@ -17,6 +18,12 @@
  * }
  * ```
  *
+ * - `defaultModel` — the model pi recommends for a new session with no saved
+ *   choice (pi 1.11 `Provider.getDefaultModelId`). `"auto"` (the default)
+ *   recommends the `qdiv0/auto` decision router when it is registered (it is
+ *   never registered on a PI WEB host, where virtual models are unavailable);
+ *   `"off"` recommends nothing (pi falls back to its own selection); any other
+ *   value is an exact catalog id recommended as-is.
  * - `router.policy`
  *   - `"default"` (the default of the default): classify ONCE per session —
  *     only when the router has no state yet — and cache the phase on the
@@ -123,6 +130,12 @@ export interface PlatformFileConfig {
 }
 
 export interface Qdiv0Config {
+	/**
+	 * Recommended default chat model for pi's account-default resolution:
+	 * `"auto"` (default: the `qdiv0/auto` router when registered), `"off"`
+	 * (no recommendation), or an exact catalog model id.
+	 */
+	defaultModel?: string;
 	router?: RouterConfig;
 	/** Gateway-side features shared with the `QDIV0_*` env gates. */
 	platform?: PlatformFileConfig;
@@ -241,6 +254,9 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
 	}
 	if (!isRecord(parsed)) return undefined;
 	const config: Qdiv0Config = {};
+	if (typeof parsed.defaultModel === "string" && parsed.defaultModel.trim().length > 0) {
+		config.defaultModel = parsed.defaultModel.trim();
+	}
 	const router = parsed.router;
 	if (isRecord(router)) {
 		const resolved: RouterConfig = {};
@@ -284,6 +300,27 @@ export function parseQdiv0Config(text: string): Qdiv0Config | undefined {
 	const admission = parseAdmissionConfig(parsed.admission);
 	if (admission) config.admission = admission;
 	return config;
+}
+
+/** Keyword values of the `defaultModel` config field. */
+export const DEFAULT_MODEL_AUTO = "auto";
+export const DEFAULT_MODEL_OFF = "off";
+
+/**
+ * Resolve the provider's `getDefaultModelId` recommendation from the config.
+ * Omitted/`"auto"` recommends the `qdiv0/auto` router model id when the router
+ * is available in this host (bare pi); `"off"` recommends nothing; any other
+ * value is an explicit catalog id and returned as-is. `routerAvailable` is
+ * false where pi rejects virtual models (a PI WEB host).
+ */
+export function resolveRecommendedDefaultModel(
+	config: Qdiv0Config | undefined,
+	options: { routerAvailable: boolean },
+): string | undefined {
+	const raw = config?.defaultModel;
+	if (raw === undefined || raw === DEFAULT_MODEL_AUTO) return options.routerAvailable ? DEFAULT_MODEL_AUTO : undefined;
+	if (raw === DEFAULT_MODEL_OFF) return undefined;
+	return raw;
 }
 
 /** Merge a parsed config over the defaults; only present, valid fields apply. */

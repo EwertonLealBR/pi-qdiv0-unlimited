@@ -60,8 +60,9 @@ there is no upstream mirror.
 
 ## The measured catalog (QDivZero plan: unlimited + credit-priced rows)
 
-The catalog covers the whole QDivZero plan as of 2026-12-17 (26 entries): the
-six `unlimited:*` chat models (five base + the qwen4-35b-pi LoRA variant)
+The catalog covers the whole QDivZero plan as of 2026-12-22 (28 entries): the
+eight `unlimited:*` chat models (five base + the three Qwen4 LoRA adapters:
+pi, hermes and opencode)
 PLUS the plan's 17 credit-priced `subscription:*` chat
 models PLUS the three System One deciders (clef-flash, clef-2 under both tier
 keys; the plan boundary is `GET /v1/billing/subscriptions/credits`'s model
@@ -74,10 +75,12 @@ list; the only `public:*` row kept is clef-2, the measured preferred decider):
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-17) |
+| `unlimited:qwen/qwen4-35b-hermes` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-22) |
+| `unlimited:qwen/qwen4-35b-opencode` | 262,144 | 262,144 | yes | none, low, medium, high, xhigh (measured 2026-12-22) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | yes | none…max (full ladder, the only unlimited row accepting `minimal`/`max`) |
 | `subscription:z.ai/glm-5.3-flash` | 1,000,000 | 131,072 | yes | none…max |
 | `subscription:z.ai/glm-5.3` | 327,680 | 131,072 | yes | none…max (text-only) |
-| `subscription:deepseek/deepseek-v4.1-flash` | 262,144 (pinned; live row omits `context_length`) | 131,072 | yes | none…max (text-only) |
+| `subscription:deepseek/deepseek-v4.1-flash` | 1,048,576 | 131,072 | yes | none…max (text+image from the live row, 2026-12-22) |
 | `subscription:deepseek/deepseek-v4.1-flash-1017` | 1,000,000 | 131,072 | yes | none…max |
 | `subscription:deepseek/deepseek-v4-flash-0731` | 1,000,000 | 131,072 | yes | none…max (text-only) |
 | `subscription:moonshotai/kimi-k3` | 1,000,000 | 131,072 | yes | none…max |
@@ -91,13 +94,15 @@ list; the only `public:*` row kept is clef-2, the measured preferred decider):
 | `subscription:openai/gpt-6.3-astra` | 1,048,576 | 131,072 | yes | none…max (no `minimal`, measured 2026-12-17) |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | yes | none…max (availability is intermittent, 503↔200) |
 | `subscription:z.ai/glm-5.4` | 1,048,576 | 131,072 | yes | none…max (DECLARED per the GLM family contract — every probe answered 503, then 402, on 2026-12-17; re-probe when availability arrives) |
-| `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | yes | none…max (text-only per the live row; the red-PNG probe answered 200 — recorded as a conflict, measured 2026-12-17) |
+| `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | yes | none…max (text+image measured 2026-12-22; temporarily unlimited until 2026-01-31) |
 | `subscription:cloudflare/clef-flash` | 16,384 | 16,384 | no | — (classifier, api `typesafe-system-one`: POST `/v1/systemone`, measured 200 with bool→`noul`, probabilities and usage tokens; never in `/model`) |
 | `subscription:cloudflare/clef-2` | 65,536 | 65,536 | no | — (classifier; the same measured Clef 2 model as public:clef-2, moved into the subscription tier on 2026-12-17 at in 220.8 / out 0 per Mtok; mirrors the measured public row) |
 
 The plan's non-chat rows (embedding, whisper, image, audio) stay out of the
 catalog; the clef rows ARE catalogued as classifiers (the decision router's
-deciders).
+deciders). Classifier image limits live in `inputLimits.images.maxPerRequest`
+(measured 2026-12-22: clef-2 32, clef-flash 4; pi-ai 1.11 only enforces an
+image cap declared there).
 Every credit-priced row's per-Mtok credit rate lives in the credits
 endpoint (`/qdiv0-usage` renders it); catalog `cost` stays 0 because pi's
 estimate is USD.

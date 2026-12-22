@@ -161,6 +161,16 @@ describe("provider attribution telemetry gate", () => {
 			configureProviderAttribution(() => true);
 		}
 	});
+
+	test("no model header overrides pi's own User-Agent (pi 1.11 adds a client token there)", async () => {
+		configureProviderAttribution(() => true);
+		const provider = await createQdiv0CompatibleProvider(QDIV0_PROVIDER);
+		for (const model of provider.getAllModels?.() ?? []) {
+			for (const name of Object.keys(model.headers ?? {})) {
+				expect(name.toLowerCase(), `${model.id} must not set User-Agent`).not.toBe("user-agent");
+			}
+		}
+	});
 });
 
 describe("attribution opt-out (pi 1.7 removed the telemetry setting)", () => {

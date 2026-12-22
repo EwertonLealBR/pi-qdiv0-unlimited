@@ -92,9 +92,11 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 			const measuredOn =
 				id === "public:clef-2" || id === "subscription:cloudflare/clef-2"
 					? "2026-12-12"
-					: note.includes("2026-12-17")
-						? "2026-12-17"
-						: "2026-12-09";
+					: note.includes("2026-12-22")
+						? "2026-12-22"
+						: note.includes("2026-12-17")
+							? "2026-12-17"
+							: "2026-12-09";
 			expect(note, `${id} note`).toContain(measuredOn);
 			if (id === "public:clef-2") {
 				// MEASURED 2026-12-12: the ceiling is the live row's context_length

@@ -52,13 +52,19 @@ function failedAssistant(message: string): Parameters<typeof isRetryableAssistan
 	} as unknown as Parameters<typeof isRetryableAssistantError>[0];
 }
 
-describe("pi-ai 1.10.0 contract — the pinned runtime is the verified baseline", () => {
-	test("PI_AI_VERSION is 1.10.0", () => {
-		expect(PI_AI_VERSION).toBe("1.10.0");
+describe("pi-ai 1.10.0 contract — the pinned runtime was the verified 1.10.0 baseline", () => {
+	// Floor checks since the 1.11.0 baseline bump: the exact-1.11.0 pins
+	// live in test/pi-ai-1-11-0-contract.test.ts.
+	test("PI_AI_VERSION is at least 1.10.0", () => {
+		const parts = PI_AI_VERSION.split(".").map(Number);
+		const [major = 0, minor = 0] = parts;
+		expect(major > 1 || (major === 1 && minor >= 10), `PI_AI_VERSION ${PI_AI_VERSION} < 1.10.0`).toBe(true);
 	});
 
-	test("pi-coding-agent VERSION is 1.10.0", () => {
-		expect(PI_CODING_AGENT_VERSION.startsWith("1.10.0")).toBe(true);
+	test("pi-coding-agent VERSION is at least 1.10.0", () => {
+		const parts = PI_CODING_AGENT_VERSION.split(".").map(Number);
+		const [major = 0, minor = 0] = parts;
+		expect(major > 1 || (major === 1 && minor >= 10), `pi-coding-agent ${PI_CODING_AGENT_VERSION} < 1.10.0`).toBe(true);
 	});
 });
 

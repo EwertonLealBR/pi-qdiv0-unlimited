@@ -21,7 +21,7 @@
  */
 
 import { isAbsolute } from "node:path";
-import type { AgentToolResult, ToolDefinition } from "@earendil-works/pi-coding-agent";
+import type { AgentToolResult, ToolDefinition, ToolLoadout } from "@earendil-works/pi-coding-agent";
 import { Type, type Static } from "typebox";
 import {
 	capText,
@@ -39,6 +39,27 @@ interface ToolErrorDetails {
 }
 
 type Qdiv0ToolResult = AgentToolResult<ToolErrorDetails | undefined>;
+
+/**
+ * The deferred QDivZero tools — not declared while inactive, reachable through
+ * `tool_search` (activate) or a codemode script. A direct call to one before
+ * it is active would otherwise fail with a bare `Tool <name> not found`; this
+ * text (pi 1.11 `ToolDefinition.directCallError`) tells the model where it is.
+ */
+const DEFERRED_QDIV0_TOOLS = new Set(["qdiv0_generate_image", "qdiv0_edit_image", "qdiv0_generate_video"]);
+
+function qdiv0DirectCallError(toolName: string, loadout: ToolLoadout): string | undefined {
+	if (!DEFERRED_QDIV0_TOOLS.has(toolName)) return undefined;
+	// A tool activated earlier in the same turn (by tool_search in a
+	// sequential batch) is declared but still missing from the request the
+	// model is answering; it answers on the next turn without help here.
+	if (loadout.declared.some((tool) => tool.name === toolName)) return undefined;
+	return (
+		`Tool ${toolName} is a deferred QDivZero tool (it spends AI Credits per call): ` +
+		`call tool_search to activate it first, or call it from a codemode script as ` +
+		`await tools.${toolName}(args)`
+	);
+}
 
 /** Execute wrapper: cap every text the conversation will see. */
 function wrapResult(result: { content: { type: "text"; text: string }[]; isError?: boolean }): Qdiv0ToolResult {
@@ -165,6 +186,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			parameters: GENERATE_IMAGE_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
+			directCallError: qdiv0DirectCallError,
 			execute: async (_toolCallId, params: Static<typeof GENERATE_IMAGE_PARAMS>, signal, _onUpdate, _ctx) => {
 				try {
 					const body: Record<string, unknown> = {
@@ -207,6 +229,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			parameters: EDIT_IMAGE_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
+			directCallError: qdiv0DirectCallError,
 			execute: async (_toolCallId, params: Static<typeof EDIT_IMAGE_PARAMS>, signal, _onUpdate, _ctx) => {
 				try {
 					if (!isAbsolute(params.file)) throw new Error("file must be an absolute path");
@@ -253,6 +276,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			parameters: GENERATE_VIDEO_PARAMS,
 			exposure: "deferred",
 			annotations: { destructiveHint: false },
+			directCallError: qdiv0DirectCallError,
 			execute: async (_toolCallId, params: Static<typeof GENERATE_VIDEO_PARAMS>, signal, _onUpdate, _ctx) => {
 				try {
 					const body: Record<string, unknown> = {
@@ -299,6 +323,7 @@ export function qdiv0MultimodalTools(): ToolDefinition[] {
 			parameters: ATTACH_DOCUMENT_PARAMS,
 			exposure: "direct",
 			annotations: { destructiveHint: false },
+			directCallError: qdiv0DirectCallError,
 			execute: async (_toolCallId, params: Static<typeof ATTACH_DOCUMENT_PARAMS>, _signal, _onUpdate, _ctx) => {
 				try {
 					const totalBytes = staged.reduce((sum, item) => sum + item.bytes, 0);
