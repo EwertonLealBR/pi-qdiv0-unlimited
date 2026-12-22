@@ -52,6 +52,16 @@ export interface ManualModelOverride {
 	type?: "chat" | "classifier";
 	/** pi-representable input modalities. */
 	input?: ("text" | "image")[];
+	/**
+	 * Provider input limits passed to pi-ai (typed `ModelInputLimits`).
+	 * `images.maxPerRequest` is the guard pi-ai 1.11+ enforces before sending
+	 * a classifier/chat request; declare only measured values.
+	 */
+	inputLimits?: {
+		images?: {
+			maxPerRequest?: number;
+		};
+	};
 	/** Per-token cost (USD/Mtok). QDivZero bills AI Credits from a pool, never per-token USD, and the unlimited tier costs 0 credits — so 0 on every catalog model (measured, see the credits probe in each note). */
 	cost?: {
 		input: number;
@@ -220,6 +230,44 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"cost 0: unlimited tier, no AI Credits.",
 	},
 
+	"unlimited:qwen/qwen4-35b-hermes": {
+		name: "Qwen4 35B-A3B Hermes",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 262_144,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh"],
+		thinkingLevelMap: { off: "none", minimal: null, xhigh: "xhigh" },
+		note:
+			"Unlimited-tier Qwen4 35B-A3B Hermes — the LoRA specialization of unlimited:qwen/qwen4-35b for Hermes Agent, listed on the membership page (2026-12-22; the credits endpoint names it 'Qwen4 35B-A3B Hermes', 0 credits). " +
+			"contextWindow 262144 from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 MEASURED 2026-12-22: max_tokens 262144 with reasoning_effort none answered HTTP 200. " +
+			"Effort ladder MEASURED 2026-12-22: none/low/medium/high/xhigh → HTTP 200, minimal and max → HTTP 400 — same measured ladder as the base qwen4-35b, minimal excluded (null map entry), max not offered. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-22: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64, empty content). " +
+			"input text+image MEASURED 2026-12-22: red-PNG probe answered 'Pink' (a color, image input works). " +
+			"tool calling MEASURED 2026-12-22: an OpenAI function tool produced a correct get_weather call with finish_reason tool_calls. " +
+			"cost 0: unlimited tier, no AI Credits.",
+	},
+
+	"unlimited:qwen/qwen4-35b-opencode": {
+		name: "Qwen4 35B-A3B OpenCode",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 262_144,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh"],
+		thinkingLevelMap: { off: "none", minimal: null, xhigh: "xhigh" },
+		note:
+			"Unlimited-tier Qwen4 35B-A3B OpenCode — the LoRA specialization of unlimited:qwen/qwen4-35b for OpenCode, listed on the membership page (2026-12-22; the credits endpoint names it 'Qwen4 35B-A3B OpenCode', 0 credits). " +
+			"contextWindow 262144 from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 MEASURED 2026-12-22: max_tokens 262144 with reasoning_effort none answered HTTP 200. " +
+			"Effort ladder MEASURED 2026-12-22: none/low/medium/high/xhigh → HTTP 200, minimal and max → HTTP 400 — same measured ladder as the base qwen4-35b, minimal excluded (null map entry), max not offered. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-22: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64, empty content). " +
+			"input text+image MEASURED 2026-12-22: red-PNG probe answered 'Pink' (a color, image input works). " +
+			"tool calling MEASURED 2026-12-22: an OpenAI function tool produced a correct get_weather call with finish_reason tool_calls. " +
+			"cost 0: unlimited tier, no AI Credits.",
+	},
+
 	"unlimited:fusion": {
 		name: "Fusion",
 		reasoning: false,
@@ -280,18 +328,17 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 	"subscription:deepseek/deepseek-v4.1-flash": {
 		name: "DeepSeek V4.1 Flash",
 		reasoning: true,
-		input: ["text"],
-		contextWindow: 262_144,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
 		maxTokens: 131_072,
 		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
 		thinkingLevelMap: { off: "none" },
 		note:
 			"Plan credit-priced DeepSeek V4.1 Flash. " +
-			`contextWindow 262144 - the live GET /v1/models row omits context_length for this id (measured 2026-12-09), so the value is a conservative pin, not an endpoint figure; the runtime applies the endpoint's number the day the row reports one. ` +
+			"contextWindow 1048576 and input text+image from the live GET /v1/models row (context_length; capabilities completion+tools+vision), re-measured 2026-12-22: the row now reports both (on 2026-12-09 it omitted context_length and carried no vision capability, when contextWindow 262144 was a conservative pin). " +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; reasoning_effort 'none' produced a direct answer with no reasoning_content and 'high' produced reasoning_content (behavioural probe, completion_tokens 9 vs 53 on a longer prompt). " +
-			"input text-only: the live row carries no 'vision' capability (2026-12-09) and no image probe was run on a text-only row. " +
-			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			"credits: GET /v1/billing/subscriptions/credits (2026-12-22) now reports input 0 / output 0 per Mtok (2026-12-09 was in 27.6 / out 110.4 / cached 5.52). " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 
@@ -459,11 +506,13 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		name: "CLEF Flash (decision)",
 		reasoning: false,
 		input: ["text", "image"],
+		inputLimits: { images: { maxPerRequest: 4 } },
 		contextWindow: 16_384,
 		maxTokens: 16_384,
 		type: "classifier",
 		note:
 			"The plan's System One decision model — the classifier qdiv0/auto routes through. " +
+			"Image limit MEASURED 2026-12-22 (bench/qdiv0-parameter-discovery/probe.ts classifier-images, maintainer's key): 4 red-PNG data URLs in the images array answered HTTP 200, 5 answered HTTP 400 'invalid decision request' — so inputLimits.images.maxPerRequest is 4 on this id (matches the Cloudflare Clef vendor limit pi-ai documents). " +
 			`contextWindow 16384 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), ${PLAN_MEASURED_2026_12_09}. ` +
 			"maxTokens 16384 mirrors the context window: no max-token ceiling was probed for a decision model (chat max_tokens semantics do not apply — the protocol is POST /v1/systemone, not chat/completions). " +
 			"Endpoint MEASURED 2026-12-09: POST https://api.qdiv0.com/v1/systemone with the native System One protocol answered 200 — model id in the payload, bool questions as type noul, answers carrying probabilities, usage with input/output tokens (150 input, 0 output on the probe); an empty body answers 400 'invalid decision request', i.e. the endpoint exists and validates. " +
@@ -482,11 +531,13 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		name: "Clef 2 (decision)",
 		reasoning: false,
 		input: ["text", "image"],
+		inputLimits: { images: { maxPerRequest: 32 } },
 		contextWindow: 65_536,
 		maxTokens: 65_536,
 		type: "classifier",
 		note:
 			"MEASURED 2026-12-12 against the live gateway with the maintainer's key (probe scripts in /tmp/qdiv0-probe-1212): POST /v1/systemone with the native System One protocol answered 200 on choice and bool questions — choice answers carry confidence + probabilities, bool answers ride wire type 'noul' with the probability in the 'noul' field, usage carries input/output tokens (146–163 input, 0 output on the probes); an empty body answers 400 'invalid decision request' without billing. " +
+			"Image limit MEASURED 2026-12-22 (bench/qdiv0-parameter-discovery/probe.ts classifier-images, maintainer's key): 32 red-PNG data URLs in the images array answered HTTP 200 (input_tokens 2283), 33 answered HTTP 400 'invalid decision request' — so inputLimits.images.maxPerRequest is 32 on this id. " +
 			"contextWindow 65536 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), measured 2026-12-12. maxTokens 65536 mirrors the context window: no max-token ceiling applies to a decision model (the protocol is POST /v1/systemone, not chat/completions). " +
 			"Tier public (pay-as-you-go): the live GET /v1/billing/subscriptions/credits (2026-12-12) ALSO carries subscription:cloudflare/clef-2 at input 220.8 / output 0 per Mtok; the public id's own credit spend MEASURED at ~246.6 credits per Mtok of input (0.036 credits for a 146-token decision) — above the pricing page's 220.8, so the measurement wins; catalog cost stays 0 because pi's estimate is USD, not credits — the credit rate renders through /qdiv0-usage. " +
 			"Vision declared from the live row's 'vision' capability; no image probe was run against this id (images stay opt-in through the router, which sends none). " +
@@ -569,7 +620,7 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 	"subscription:deepseek/deepseek-v4.1-flash-1214": {
 		name: "DeepSeek V4.1 Flash 1214",
 		reasoning: true,
-		input: ["text"],
+		input: ["text", "image"],
 		contextWindow: 1_048_576,
 		maxTokens: 131_072,
 		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
@@ -579,8 +630,8 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"contextWindow 1048576 from the live GET /v1/models row (context_length), measured 2026-12-17. " +
 			"maxTokens 131072 KEPT at the DeepSeek family value: max_tokens 262144 also answered HTTP 200 on this id (2026-12-17). " +
 			"Effort ladder MEASURED 2026-12-17: ALL SEVEN levels answer HTTP 200 — 'none'/'minimal' answered directly with no reasoning_content (completion_tokens 2), low…max returned message.reasoning_content (ct 10–16): full ladder, unlike the 2026-12-09 siblings measured before the 'minimal' vocabulary existed on the DeepSeek rows. " +
-			"input text-only per the live row (no vision capability); CONFLICT recorded: the red-PNG probe answered HTTP 200 'Red' (2026-12-17) — the modality field follows the ENDPOINT ROW (text-only) per the row-first policy, the probe is kept here as evidence for a future re-verification. " +
-			"credits: in 55.2 / out 220.8 / cached 2.76 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			"input text+image MEASURED 2026-12-22: the live GET /v1/models row now carries capabilities completion+tools+vision (it listed no vision on 2026-12-17) and the red-PNG probe answered HTTP 200 'Red' again — the 2026-12-17 text-only row/probe conflict is resolved, so the modality is declared. " +
+			"Temporarily unlimited (owner, 2026-12-22): 0 AI credits and never consumes the monthly bag until 2026-01-31; GET /v1/billing/subscriptions/credits (2026-12-22) now reports input 0 / output 0 per Mtok (on 2026-12-17 it reported in 55.2 / out 220.8 / cached 2.76 per Mtok). " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 
@@ -588,11 +639,13 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		name: "Clef 2 (decision, subscription)",
 		reasoning: false,
 		input: ["text", "image"],
+		inputLimits: { images: { maxPerRequest: 32 } },
 		contextWindow: 65_536,
 		maxTokens: 65_536,
 		type: "classifier",
 		note:
 			"The SAME Clef 2 model as public:clef-2 now served under the plan's credit pricing — the GET /v1/billing/subscriptions/credits model list carries subscription:cloudflare/clef-2 since the 2026-12-17 refresh (in 220.8 / out 0 per Mtok), so the tier moved from pay-as-you-go-only to plan credit-priced; the public row stays registered (it was measured 2026-12-12 and remains the preferred decider id, DECIDER_MODEL_ID in src/decision-router.ts). " +
+			"Image limit MEASURED 2026-12-22 (bench/qdiv0-parameter-discovery/probe.ts classifier-images, maintainer's key): 32 red-PNG data URLs answered HTTP 200 (input_tokens 2283), 33 answered HTTP 400 'invalid decision request' — so inputLimits.images.maxPerRequest is 32 on this id too. " +
 			"Every capability value here mirrors the measured public:clef-2 entry: POST /v1/systemone with the native System One protocol (choice → confidence + probabilities; bool → wire 'noul'), contextWindow 65536 from the live GET /v1/models row, decision+vision capabilities, no completion — a decision model never receives chat/completions parameters. " +
 			"DECIDER note: the plan's clef-2 now bills through the monthly pool at 220.8 credits/Mtok of input, which may make the execution-priced clef-flash (~0.067 credits per 150 ms decision) the cheaper decider under load; candidate order is unchanged and pin-able via router.decider.model. " +
 			PLAN_CREDIT_COST_NOTE,

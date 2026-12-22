@@ -104,6 +104,22 @@ const EXPECTED: Readonly<Record<string, ExpectedFacts>> = {
 		billingClass: "quota-only",
 		structuredOutput: "unmeasured",
 	},
+	"unlimited:qwen/qwen4-35b-hermes": {
+		toolCalling: "openai-tools",
+		maxTokensSemantics: "bounds-total",
+		thinkingBudget: "unmeasured",
+		cacheMode: "unmeasured",
+		billingClass: "quota-only",
+		structuredOutput: "unmeasured",
+	},
+	"unlimited:qwen/qwen4-35b-opencode": {
+		toolCalling: "openai-tools",
+		maxTokensSemantics: "bounds-total",
+		thinkingBudget: "unmeasured",
+		cacheMode: "unmeasured",
+		billingClass: "quota-only",
+		structuredOutput: "unmeasured",
+	},
 	"unlimited:fusion": {
 		toolCalling: "openai-tools",
 		maxTokensSemantics: "unmeasured",
@@ -186,15 +202,15 @@ describe("public export (S19, S20)", () => {
 
 	test("one entry per catalog chat model, keyed by id, no non-chat id", () => {
 		expect(Object.keys(QDIV0_MODEL_FACTS).sort()).toEqual(CATALOG_IDS);
-		// The plan catalog: 6 unlimited ids (5 base + the LoRA qwen4-35b-pi
-		// row measured 2026-12-17), the 18 subscription ids
+		// The plan catalog: 8 unlimited ids (5 base + the three Qwen4 LoRA
+		// adapters: pi measured 2026-12-17, hermes/opencode 2026-12-22), the 19 subscription ids
 		// (17 chat rows after the 2026-12-17 refresh + the
 		// subscription:cloudflare/clef-2 classifier row), the System One
 		// deciders the decision router resolves (classifier rows, never in
 		// /model), and public:clef-2 (the preferred decider, 2026-12-12 launch
 		// — also a classifier row) for 28 entries. The plan's
 		// embedding/whisper/image/audio rows are not chat models and stay out.
-		expect(CATALOG_IDS).toHaveLength(26);
+		expect(CATALOG_IDS).toHaveLength(28);
 		for (const id of CATALOG_IDS) {
 			expect(NON_CHAT_MODEL_IDS[id], `${id} must stay out of the chat facts`).toBeUndefined();
 			expect(factsById[id]!.id).toBe(id);

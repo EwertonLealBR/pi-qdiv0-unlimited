@@ -196,6 +196,7 @@ function buildEntry(modelId: string, override: ManualModelOverride): GeneratedMo
 			? { reasoningEffortValues: [...override.reasoningEffortValues] }
 			: {}),
 		...(override.thinkingLevelMap ? { thinkingLevelMap: { ...override.thinkingLevelMap } } : {}),
+		...(override.inputLimits ? { inputLimits: structuredClone(override.inputLimits) } : {}),
 		compat: buildCompat(override),
 		notes: [QDIV0_COMPAT_NOTE, QDIV0_COST_NOTE, ...(detail ? [`detail: "${modelId}" — ${detail}`] : []), override.note],
 	};

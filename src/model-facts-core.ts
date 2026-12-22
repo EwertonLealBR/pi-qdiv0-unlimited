@@ -78,6 +78,8 @@ export const QDIV0_FACT_SOURCES = Object.freeze({
 		"live probes against https://api.qdiv0.com/v1 with the maintainer's key, 2026-12-09 (effort ladder per level, max_tokens semantics, vision red-PNG probe, tools parameter acceptance, mid-conversation system role)",
 	"measured-1217":
 		"live probes against https://api.qdiv0.com/v1 with the maintainer's key, 2026-12-17 (unlimited:qwen/qwen4-35b-pi launch battery: effort ladder per level, max_tokens 64 + effort high truncation, max_tokens 262144 ceiling, vision red-PNG probe, OpenAI function-tool call; usage-shape drift noted — completion_tokens_details.reasoning_tokens no longer reported, reasoning arrives as message.reasoning)",
+	"measured-1222":
+		"live probes against https://api.qdiv0.com/v1 with the maintainer's key, 2026-12-22 (unlimited:qwen/qwen4-35b-hermes and unlimited:qwen/qwen4-35b-opencode batteries: effort ladder per level, max_tokens 64 + effort high truncation, max_tokens 262144 ceiling, vision red-PNG probe, OpenAI function-tool call; clef-2 classifier-images sweep 32 accepted/33 rejected; deepseek-v4.1-flash-1214 red-PNG vision probe)",
 	none: 'no source: the cell is the "unmeasured" sentinel or a field the catalog does not declare; the entry\'s notes explain why',
 } as const);
 

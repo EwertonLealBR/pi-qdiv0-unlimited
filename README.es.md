@@ -4,19 +4,19 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 
 > English: [README.md](./README.md) — mirror of this file with the same structure.
 
-- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.10.0).
+- **Rango peer:** `@earendil-works/pi-ai` / `@earendil-works/pi-coding-agent` `^1.4.0` (verificado contra pi 1.11.0).
 - **Auth:** `QDIV0_API_KEY` o `/login qdiv0` (la credencial almacenada de pi gana).
 
 ## ✨ Features
 
 | Feature | Qué hace |
 | --- | --- |
-| **Catálogo medido** | Todo el plan de QDivZero: los cinco modelos `unlimited:*` medidos más los 12 modelos chat `subscription:*` con coste en créditos del plan, cada valor trazado a un probe en vivo (2026-12-09) o a una nota manual fechada — `scripts/manual-overrides.ts` es la fuente única y `bun run generate-models` falla ante cualquier campo ausente. |
-| **Enrutador de decisiones** | `qdiv0/auto`: una clasificación System One por sesión reparte el trabajo complejo a GLM 5.3 Flash y el estándar a GPT‑6 Luna; política configurable por fichero con `pi-qdiv0-config.json` (ver abajo). El decisor preferente es `public:clef-2` (Clef 2, lanzado el 2026-12-12); el `subscription:cloudflare/clef-flash` del plan (~0,07 créditos/decisión) responde cuando clef-2 no está disponible. |
-| **Tools multimodales nativas** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — medido 2026-12-12: 22,275 / 74,746 créditos a 746k px) y `qdiv0_generate_video` (H3 Lite — medido: un clip de 4 s a 480p cuesta 63,889 créditos) más `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV preparados como parte `file` del chat; 10 ficheros / 50 MiB por petición, límite de 4 MiB de Markdown extraído). Las tools de gasto son deferred (descubribles, nunca en el system prompt); la preparación de documentos es direct. |
+| **Catálogo medido** | Todo el plan de QDivZero: los ocho modelos `unlimited:*` medidos (incluidos los tres adaptadores LoRA Qwen4: pi, Hermes y OpenCode) más los 17 modelos chat `subscription:*` con coste en créditos del plan y los decisores classifier, cada valor trazado a un probe en vivo (2026-12-09/12-17/12-22) o a una nota manual fechada — `scripts/manual-overrides.ts` es la fuente única y `bun run generate-models` falla ante cualquier campo ausente. |
+| **Enrutador de decisiones** | `qdiv0/auto`: una clasificación System One por sesión reparte el trabajo complejo a GLM 5.3 Flash y el estándar a GPT‑6 Luna; política configurable por fichero con `pi-qdiv0-config.json` (ver abajo). El decisor preferente es `public:clef-2` (Clef 2, lanzado el 2026-12-12); el `subscription:cloudflare/clef-flash` del plan (~0,07 créditos/decisión) responde cuando clef-2 no está disponible. En pi 1.11+ el provider recomienda `qdiv0/auto` como modelo por defecto de la cuenta (`Provider.getDefaultModelId`); `defaultModel` en `pi-qdiv0-config.json` lo sobrescribe (`auto` por defecto, `off`, o un id exacto del catálogo). |
+| **Tools multimodales nativas** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — medido 2026-12-12: 22,275 / 74,746 créditos a 746k px) y `qdiv0_generate_video` (H3 Lite — medido: un clip de 4 s a 480p cuesta 63,889 créditos) más `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV preparados como parte `file` del chat; 10 ficheros / 50 MiB por petición, límite de 4 MiB de Markdown extraído). Las tools de gasto son deferred (descubribles, nunca en el system prompt) y una llamada directa antes de activarlas explica cómo alcanzarlas (`tool_search` o `await tools.<name>(args)`, `directCallError` de pi 1.11); la preparación de documentos es direct. |
 | **Refresco de capacidades en vivo** | Las filas de `GET /v1/models` llevan `context_length` y un array `capabilities`; el `context_length` del endpoint siempre gana sobre el snapshot en tiempo de lectura, y las filas sin `completion` (embedding, rerank, audio, decision) se clasifican no-chat y nunca se registran. |
 | **Ámbito del catálogo** | Los ids en vivo fuera del catálogo del plan (el tier `public:` pay-as-you-go, lanzamientos nuevos) se informan, nunca se registran — un modelo placeholder fabricaría capacidades que el endpoint nunca declaró. El límite del plan es la lista de modelos del endpoint de créditos. |
-| **Solo ids oficiales** | el catálogo sirve exactamente los ids del plan (`unlimited:fusion`, `unlimited:qwen/*`, `subscription:*`, …); sin alias cortos, sin modelos virtuales — el wire lleva el mismo id que seleccionas. |
+| **Solo ids oficiales** | el catálogo sirve exactamente los ids del plan (`unlimited:fusion`, `unlimited:qwen/*`, `subscription:*`, …); sin alias cortos — el único modelo virtual es el enrutador de decisiones `qdiv0/auto`, que siempre enruta a un id oficial del catálogo — el wire lleva el mismo id que seleccionas. |
 | **Informe de AI Credits** | `/qdiv0-usage` renderiza el pool desde `GET /v1/billing/subscriptions/credits`: allowance, disponible, reservado, período de renovación, las filas unlimited de coste 0 y las tarifas por modelo. |
 | **Clasificador de sobre-contexto** | QDivZero responde a una petición fuera de ventana con HTTP 400 "GPU selection or capacity is unavailable." (medido); el clasificador lo reescribe como overflow reconocible por pi para que la sesión compacte en vez de atascarse. |
 | **Sanitizador estricto de payload** | Cada body de `/chat/completions` se reconcilia antes de salir de pi — ids de tool-call vacíos, resultados huérfanos y el rename `max_completion_tokens` → `max_tokens`, con gate por modelo. |
@@ -42,6 +42,8 @@ Provider de QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#tok
 | `unlimited:qwen/qwen3.6-35b` | 256,000 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh |
 | `unlimited:qwen/qwen4-35b-pi` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-17) |
+| `unlimited:qwen/qwen4-35b-hermes` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-22) |
+| `unlimited:qwen/qwen4-35b-opencode` | 262,144 | 262,144 | texto + imagen | sí | none, low, medium, high, xhigh (medido 2026-12-22) |
 | `unlimited:z.ai/glm-5.3-flash` | 1,000,000 | 262,144 | texto + imagen | sí | none … max (el único ilimitado que acepta que acepta `minimal` y `max`) |
 
 `minimal` está excluido en los modelos Qwen (HTTP 400, medido) y `max` no se ofrece allí; GLM 5.3 Flash acepta la escalera completa. En las filas del plan con coste en créditos la escalera completa respondió HTTP 200 salvo `minimal` en la familia OpenAI (HTTP 503 persistente, 3/3). `off` mapea a `none` en todos los modelos con reasoning (medido: 0 reasoning tokens).
@@ -54,7 +56,7 @@ El plan también comparte una lista premium facturada en AI Credits a tarifas po
 | --- | --- | --- | --- | --- | --- |
 | `subscription:z.ai/glm-5.3-flash` | 1,000,000 | 131,072 | texto + imagen | completa (none…max) | 901.6 / 2,833.6 |
 | `subscription:z.ai/glm-5.3` | 327,680 | 131,072 | texto | completa (none…max) | 901.6 / 2,833.6 |
-| `subscription:deepseek/deepseek-v4.1-flash` | 262,144 (pin; la fila omite `context_length`) | 131,072 | texto | none…max | 27.6 / 110.4 |
+| `subscription:deepseek/deepseek-v4.1-flash` | 1,048,576 | 131,072 | texto + imagen | none…max | 0 / 0 (2026-12-22; antes 27,6 / 110,4) |
 | `subscription:deepseek/deepseek-v4.1-flash-1017` | 1,000,000 | 131,072 | texto + imagen | none…max | 27.6 / 110.4 |
 | `subscription:deepseek/deepseek-v4-flash-0731` | 1,000,000 | 131,072 | texto | none…max | 41.4 / 82.8 |
 | `subscription:moonshotai/kimi-k3` | 1,000,000 | 131,072 | texto + imagen | none…max | 1,794 / 8,970 |
@@ -68,7 +70,7 @@ El plan también comparte una lista premium facturada en AI Credits a tarifas po
 | `subscription:openai/gpt-6.3-astra` | 1,048,576 | 131,072 | texto + imagen | none…max (sin `minimal`, medido 2026-12-17) | 7.360 / 36.800 |
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | texto | none…max | 920 / 2,760 |
 | `subscription:z.ai/glm-5.4` | 1,048,576 | 131,072 | texto + imagen | DECLARADA POR FAMILIA (ningún probe respondió 200 el 2026-12-17: 503 y luego 402; re-probar cuando haya disponibilidad) | 1.288 / 4.048 |
-| `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | texto (el probe de visión respondió 200 — conflicto registrado) | none…max (medido 2026-12-17) | 55,2 / 220,8 |
+| `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | texto + imagen (probe de visión respondió Red, 2026-12-22) | none…max (medido 2026-12-17) | 0 / 0 — ilimitado temporalmente hasta el 2026-01-31 (antes 55,2 / 220,8) |
 
 Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes; `minimal` respondió HTTP 503 persistente allí (3/3) así que no se ofrece. Los chunks de usage de Kimi K3.1 Pro omiten `reasoning_tokens`. Amazon Ergo 1.0 está tras una disponibilidad visiblemente intermitente (HTTP 503 que respondió 200 en un reintento posterior) — ningún nivel se excluyó por un 503 a secas. Las filas no-chat del plan (embedding, whisper) se quedan fuera del catálogo. El tier `public:` es pay-as-you-go, no forma parte del plan, y no se registra.
 
@@ -79,7 +81,7 @@ Notas medidas: la familia OpenAI nunca emitió `reasoning_content` en los probes
 | `public:clef-2` | 16,384 (fijado; prueba pendiente) | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`) | por token de entrada — 220,8 créditos/Mtok (página de precios, 2026-12-12) |
 | `subscription:cloudflare/clef-flash` | 16,384 | texto + imagen | `typesafe-system-one` (POST `/v1/systemone`, medido 2026-12-09) | por tiempo de ejecución (`execution_priced: true`, 0/0 por Mtok; el plan dimensiona ~225,000 decisiones/mes ≈ 0,07 créditos por decisión de 150 ms) |
 
-Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado. Clef 2 también existe bajo el precio por créditos del plan desde el refresco del 2026-12-17 (`subscription:cloudflare/clef-2`, en el catálogo como classifier que refleja la fila pública medida, a in 220,8 / out 0 por Mtok) — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 medido el 2026-12-12: paridad de protocolo System One con clef-flash (choice → confianza + probabilidades; bool → `noul` en el wire), ventana 65536 de la fila en vivo.
+Son los decisores del enrutador: `public:clef-2` (Clef 2, lanzado el 2026-12-12) es el preferente, y el `clef-flash` del plan responde cuando clef-2 no está registrado/configurado. Clef 2 también existe bajo el precio por créditos del plan desde el refresco del 2026-12-17 (`subscription:cloudflare/clef-2`, en el catálogo como classifier que refleja la fila pública medida, a in 220,8 / out 0 por Mtok) — `DECIDER_MODEL_CANDIDATES` en `src/decision-router.ts`. Fija cualquiera de los dos con `router.decider.model`. Se sirven bajo el tipo classifier mediante la implementación `classify` de pi-ai del provider — no conversan, nunca son seleccionables en `/model`, y los scripts de codemode los alcanzan con `models.getAvailableOfType("classifier")`. Clef 2 medido el 2026-12-12: paridad de protocolo System One con clef-flash (choice → confianza + probabilidades; bool → `noul` en el wire), ventana 65536 de la fila en vivo. Límites de imagen medidos (2026-12-22, probe `classifier-images`): Clef 2 acepta 32 imágenes por petición (33 → HTTP 400), clef-flash acepta 4 (5 → HTTP 400); ambas filas declaran `inputLimits.images.maxPerRequest`, el guard que pi-ai 1.11 aplica antes de subir.
 
 ### Ids de modelo
 
@@ -93,6 +95,8 @@ el gateway y la página de suscripción:
 | `unlimited:qwen/qwen3.6-35b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen4-35b` | unlimited (0 créditos) |
 | `unlimited:qwen/qwen4-35b-pi` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen4-35b-hermes` | unlimited (0 créditos) |
+| `unlimited:qwen/qwen4-35b-opencode` | unlimited (0 créditos) |
 | `unlimited:z.ai/glm-5.3-flash` | unlimited (0 créditos) |
 | `subscription:z.ai/glm-5.3` | subscription (por créditos) |
 | `subscription:deepseek/deepseek-v4.1-flash` | subscription (por créditos) |
@@ -166,6 +170,7 @@ Los gates leen dos fuentes por petición: la sección `platform` del fichero de 
 
 ```json
 {
+	"defaultModel": "auto",
 	"router": {
 		"policy": "default",
 		"decider": { "provider": "auto", "model": "subscription:cloudflare/clef-flash" },
@@ -176,6 +181,9 @@ Los gates leen dos fuentes por petición: la sección `platform` del fichero de 
 
 | campo | valores | significado |
 | --- | --- | --- |
+| `defaultModel` | `auto` (por defecto) | recomendación de modelo por defecto de cuenta en pi 1.11+ (`Provider.getDefaultModelId`): `qdiv0/auto` cuando el router está registrado; nada en un host PI WEB, donde los modelos virtuales no están disponibles. |
+| | `off` | no recomendar nada; pi cae a su propia selección de modelo. |
+| | cualquier id exacto del catálogo | recomendar ese modelo (p. ej. `unlimited:qwen/qwen4-35b`). |
 | `router.policy` | `default` (por defecto) | clasifica una vez por rama de sesión; la fase es estado del router, sobrevive a la compactación y los turnos siguientes no cuestan nada. |
 | | `always` | clasifica en cada petición enrutada (modo gasto deliberado). |
 | | `never` | nunca clasifica; cada petición va al modelo `complex`. |
@@ -198,6 +206,7 @@ Cada número del catálogo se midió, no se copió de prosa. La batería de 2026
 4. **Techo** — `max_tokens: 262144` responde 200 en todos los modelos; prompts de ~280k tokens responden HTTP 400 "GPU selection or capacity is unavailable." (3/3), ~240k responde 200.
 5. **Visión** — un PNG rojo 1×1 como data URL de `image_url`: todos los modelos responden "Rojo".
 6. **Contrato del gateway** — rol `system` (incluso a mitad de conversación), aceptación de `tools`, chunks de usage en streaming, presencia de `finish_reason` y la forma del endpoint de créditos (`GET /v1/billing/subscriptions/credits`).
+7. **Tools y límites de imágenes de classifier** — el paso `tools` (llamada de función `get_weather`) y el paso `classifier-images` (`POST /v1/systemone` con 1..N data URLs PNG rojo; el mayor número aceptado es `inputLimits.images.maxPerRequest`, medido 2026-12-22: Clef 2 = 32, clef-flash = 4). Pasa ids de modelo tras el nombre del paso para acotar cualquier paso de chat.
 
 Disciplina de procedencia: cada valor vive en `scripts/manual-overrides.ts` con una nota que cita su fuente y fecha; `bun run generate-models` regenera el catálogo y falla si falta un campo. Re-verifica cuando el endpoint cambie — una medición gana a los docs.
 

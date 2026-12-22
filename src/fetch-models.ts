@@ -31,7 +31,7 @@
  * it that rebuild would undo the endpoint's numbers on the next read.
  */
 
-import type { ClassifierModel, Model } from "@earendil-works/pi-ai";
+import type { ClassifierModel, Model, ModelInputLimits } from "@earendil-works/pi-ai";
 import type { ThinkingLevelMap, OpenAICompletionsCompat } from "@earendil-works/pi-ai";
 import { withProviderAttribution } from "./attribution.ts";
 import { GENERATED_CATALOG_META, QDIV0_GENERATED_MODELS } from "../scripts/models.generated.ts";
@@ -83,6 +83,8 @@ export interface GeneratedModelEntry {
 	thinkingLevelMap?: ThinkingLevelMap;
 	/** Compat applied to every QDivZero model (measured, see scripts/generate-models.ts). */
 	compat?: OpenAICompletionsCompat;
+	/** Provider input limits (e.g. classifier images maxPerRequest, measured per model). */
+	inputLimits?: ModelInputLimits;
 	/** Provenance notes; every emitted value traces to one of them. */
 	notes?: string[];
 }
@@ -93,7 +95,7 @@ export const QDIV0_COMPAT_API = "openai-completions" as const;
 /** pi-ai classifier API the generated decider entries serve (System One protocol). */
 export const QDIV0_CLASSIFIER_API = "typesafe-system-one" as const;
 
-/** Clef's image form in the shared transport: data URLs, at most four. */
+/** Clef's image form in the shared transport: data URLs, per model inputLimits.images.maxPerRequest. */
 export const QDIV0_DECIDER_IMAGE_INPUT = "images" as const;
 
 /** Timeout for the live /models fetch; matches the pi-synthetic-provider precedent (~3s). */
@@ -152,6 +154,14 @@ export function isCatalogCurrent(model: object): boolean {
 	return catalogBuilt.get(model) === liveCapsGeneration;
 }
 
+/** Defensive deep copy so a shared catalog entry's limits never mutate. */
+function cloneInputLimits(limits: ModelInputLimits): ModelInputLimits {
+	return {
+		...limits,
+		...(limits.images ? { images: { ...limits.images } } : {}),
+	};
+}
+
 export function toModel(entry: GeneratedModelEntry, source: CatalogSource): Model<"openai-completions"> {
 	const model: Model<"openai-completions"> = {
 		id: entry.id,
@@ -166,6 +176,7 @@ export function toModel(entry: GeneratedModelEntry, source: CatalogSource): Mode
 		maxTokens: entry.maxTokens,
 		...(entry.compat ? { compat: { ...entry.compat } } : {}),
 		...(entry.thinkingLevelMap ? { thinkingLevelMap: { ...entry.thinkingLevelMap } } : {}),
+		...(entry.inputLimits ? { inputLimits: cloneInputLimits(entry.inputLimits) } : {}),
 	};
 	return markCatalogBuilt(withProviderAttribution(model));
 }
@@ -206,6 +217,7 @@ export function baselineClassifierModels(source: CatalogSource): ClassifierModel
 			input: [...entry.input],
 			cost: { ...entry.cost },
 			contextWindow: entry.contextWindow,
+			...(entry.inputLimits ? { inputLimits: cloneInputLimits(entry.inputLimits) } : {}),
 			compat: {
 				imageInput: QDIV0_DECIDER_IMAGE_INPUT,
 				sendImageOptInHeader: false,

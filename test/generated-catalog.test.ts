@@ -30,6 +30,8 @@ describe("manual overrides in the generated catalog", () => {
 			"unlimited:qwen/qwen-3.8-27b",
 			"unlimited:qwen/qwen3.6-35b",
 			"unlimited:qwen/qwen4-35b",
+			"unlimited:qwen/qwen4-35b-hermes",
+			"unlimited:qwen/qwen4-35b-opencode",
 			"unlimited:qwen/qwen4-35b-pi",
 			"unlimited:z.ai/glm-5.3-flash",
 		]);

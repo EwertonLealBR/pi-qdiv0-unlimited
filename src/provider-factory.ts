@@ -87,6 +87,13 @@ export interface Qdiv0CompatibleProviderOptions {
 	admissionSink?: AdmissionSink;
 	/** Directory for issue #79 oversize spill files; defaults to `<workspace>/.qdiv0/spill`. */
 	spillDir?: string;
+	/**
+	 * Model id pi 1.11's account-default resolution recommends
+	 * (`Provider.getDefaultModelId`): `"auto"` for the qdiv0/auto router, an
+	 * exact catalog id, or undefined to recommend nothing. Resolved from
+	 * pi-qdiv0-config.json by the extension entrypoint.
+	 */
+	recommendedDefaultModel?: string;
 }
 
 /**
@@ -300,6 +307,7 @@ export async function createQdiv0CompatibleProvider(
 	options: Qdiv0CompatibleProviderOptions = {},
 ): Promise<Provider<"openai-completions">> {
 	const apiFactory = await resolveOpenAICompletionsApi();
+	const recommendedDefaultModel = options.recommendedDefaultModel;
 	const source: CatalogSource = {
 		providerId: config.id,
 		baseUrl: config.baseUrl,
@@ -332,6 +340,7 @@ export async function createQdiv0CompatibleProvider(
 			id: config.id,
 			name: config.name,
 			baseUrl: config.baseUrl,
+			...(recommendedDefaultModel !== undefined ? { getDefaultModelId: () => recommendedDefaultModel } : {}),
 			auth: {
 				apiKey: piAi.envApiKeyAuth(`${config.name} API key`, config.envVars),
 			},
