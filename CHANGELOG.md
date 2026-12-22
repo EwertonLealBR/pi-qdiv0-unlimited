@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.11.1] - 2026-12-22
+
+### Fixed
+
+- Owner scope correction: remove unlimited:qwen/qwen4-35b-hermes and unlimited:qwen/qwen4-35b-opencode from the catalog — LoRA specializations of other agents (Hermes Agent, OpenCode) make no sense in a pi package (owner decision 2026-12-17, reaffirmed 2026-12-22). The measurements stay preserved in MANUAL_OVERRIDES and PROVIDER_REMOVED_MODEL_IDS in scripts/generate-models.ts now excludes them by id, failing a regeneration that ever re-registers them. Catalog: 30 → 28 entries (membership contract tests re-pinned). (#16)
+
 ## [1.11.0] - 2026-12-22
 
 ### Added
