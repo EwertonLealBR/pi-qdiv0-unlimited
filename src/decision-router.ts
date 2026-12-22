@@ -67,7 +67,7 @@ export const DECIDER_PROVIDER_PRECEDENCE = ["qdiv0"] as const;
 /** The classifier API pi-ai's shared System One transport serves. */
 export const DECIDER_API = "typesafe-system-one" as const;
 
-/** Clef's image format in the shared transport (data URLs, at most four). */
+/** Clef's image format in the shared transport (data URLs; per-model limit in inputLimits.images.maxPerRequest). */
 export const DECIDER_IMAGE_INPUT = "images" as const;
 
 /** Router phases, stored on the session branch. */

@@ -44,12 +44,19 @@
  *            rejection). Defaults to the two measured clef-2 ids; pass model
  *            ids to probe another authorized classifier.
  *
+ * A transport failure (timeout, refused connection) records `status 0` and
+ * lets the battery continue — a degraded gateway must not kill the run. The
+ * affected step prints the failure; rerun it alone once the gateway responds.
+ *
  * Record per call: HTTP status, prompt/completion/reasoning token counts.
  * A measurement beats the docs; re-run the affected step when the gateway
  * changes and update MANUAL_OVERRIDES with the new dated note.
  */
 
 const BASE = "https://api.qdiv0.com";
+
+/** Per-request timeout (ms); the gateway can queue inference for tens of seconds. */
+const PROBE_TIMEOUT_MS = Number(process.env.QDIV0_PROBE_TIMEOUT_MS ?? 120_000);
 
 const MODELS = [
 	"unlimited:qwen/qwen-3.8-27b",
@@ -78,31 +85,46 @@ function requireKey(): string {
 async function chat(
 	key: string,
 	body: Record<string, unknown>,
-): Promise<{ status: number; data: Record<string, any> | null }> {
-	const res = await fetch(`${BASE}/v1/chat/completions`, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${key}`,
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify(body),
-	});
-	const data = (await res.json().catch(() => null)) as Record<string, any> | null;
-	return { status: res.status, data };
+): Promise<{ status: number; data: Record<string, any> | null; failure?: string }> {
+	try {
+		const res = await fetch(`${BASE}/v1/chat/completions`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${key}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+		});
+		const data = (await res.json().catch(() => null)) as Record<string, any> | null;
+		return { status: res.status, data };
+	} catch (error) {
+		// status 0 = transport failure (timeout, refused connection): the step
+		// records it and the battery continues instead of dying mid-run.
+		return { status: 0, data: null, failure: error instanceof Error ? error.message : String(error) };
+	}
 }
 
 async function systemone(
 	key: string,
 	body: Record<string, unknown>,
 ): Promise<{ status: number; data: Record<string, any> | null; text: string }> {
-	const res = await fetch(`${BASE}/v1/systemone`, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${key}`,
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify(body),
-	});
+	let res: Response;
+	try {
+		res = await fetch(`${BASE}/v1/systemone`, {
+			method: "POST",
+			headers: {
+				Authorization: `Bearer ${key}`,
+				"Content-Type": "application/json",
+			},
+			body: JSON.stringify(body),
+			signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+		});
+	} catch (error) {
+		// status 0 = transport failure; the failure text rides `text` so the
+		// classifier-images sweep can report it instead of crashing.
+		return { status: 0, data: null, text: error instanceof Error ? error.message : String(error) };
+	}
 	const text = await res.text();
 	let data: Record<string, any> | null = null;
 	try {
@@ -114,14 +136,19 @@ async function systemone(
 }
 
 async function models(key: string, _targets: string[]): Promise<void> {
-	const res = await fetch(`${BASE}/v1/models`, {
-		headers: { Authorization: `Bearer ${key}` },
-	});
-	const data = (await res.json()) as { data?: Array<Record<string, any>> };
-	console.log("HTTP", res.status, "rows:", data.data?.length);
-	for (const row of data.data ?? []) {
-		if (!String(row.id).startsWith("unlimited:")) continue;
-		console.log(row.id, "context_length:", row.context_length, "capabilities:", JSON.stringify(row.capabilities));
+	try {
+		const res = await fetch(`${BASE}/v1/models`, {
+			headers: { Authorization: `Bearer ${key}` },
+			signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+		});
+		const data = (await res.json().catch(() => null)) as { data?: Array<Record<string, any>> } | null;
+		console.log("HTTP", res.status, "rows:", data?.data?.length);
+		for (const row of data?.data ?? []) {
+			if (!String(row.id).startsWith("unlimited:")) continue;
+			console.log(row.id, "context_length:", row.context_length, "capabilities:", JSON.stringify(row.capabilities));
+		}
+	} catch (error) {
+		console.log("HTTP 0 |", error instanceof Error ? error.message : String(error));
 	}
 }
 
@@ -129,18 +156,24 @@ async function ladder(key: string, targets: string[]): Promise<void> {
 	for (const model of targets.length > 0 ? targets : MODELS) {
 		const out: string[] = [];
 		for (const level of LEVELS) {
-			const { status, data } = await chat(key, {
+			const { status, data, failure } = await chat(key, {
 				model,
 				messages: [{ role: "user", content: "Reply with exactly: OK" }],
 				max_tokens: 512,
 				reasoning_effort: level,
 			});
 			if (status !== 200 || !data) {
-				out.push(`${level}=HTTP${status}${data?.error?.message ? `:${String(data.error.message).slice(0, 40)}` : ""}`);
+				const reason = data?.error?.message ?? failure;
+				out.push(`${level}=HTTP${status}${reason ? `:${String(reason).slice(0, 40)}` : ""}`);
 				continue;
 			}
+			const message = data.choices?.[0]?.message;
 			const reasoning = data.usage?.completion_tokens_details?.reasoning_tokens ?? 0;
-			out.push(`${level}=ok(rt${reasoning})`);
+			const reasoningChars = typeof message?.reasoning === "string" ? message.reasoning.length : 0;
+			const contentChars = typeof message?.content === "string" ? message.content.length : 0;
+			out.push(
+				`${level}=ok(ct${data.usage?.completion_tokens ?? 0},rt${reasoning},rch${reasoningChars},cch${contentChars})`,
+			);
 		}
 		console.log(model, "->", out.join(" "));
 	}
@@ -197,7 +230,7 @@ async function vision(key: string, targets: string[]): Promise<void> {
 					],
 				},
 			],
-			max_tokens: 64,
+			max_tokens: 256,
 			reasoning_effort: "none",
 		});
 		console.log(
@@ -230,7 +263,7 @@ async function tools(key: string, targets: string[]): Promise<void> {
 				},
 			],
 			tool_choice: "auto",
-			max_tokens: 128,
+			max_tokens: 512,
 			reasoning_effort: "none",
 		});
 		const choice = data?.choices?.[0];
@@ -267,40 +300,55 @@ async function classifierImages(key: string, targets: string[]): Promise<void> {
 	for (const model of models) {
 		let ok = 0;
 		let fail = 0;
+		let transportFailed = false;
 		let failText = "";
 		for (let count = 1; count <= 1024; count *= 2) {
 			const result = await ask(model, count);
-			if (result.status === 200) {
-				ok = count;
-				continue;
+			if (result.status !== 200) {
+				transportFailed = result.status === 0;
+				fail = count;
+				failText = result.text.slice(0, 120);
+				break;
 			}
-			fail = count;
-			failText = result.text.slice(0, 120);
-			break;
+			ok = count;
 		}
-		while (fail > 0 && ok + 1 < fail) {
+		// A transport failure mid-search cannot bound the limit (the gateway
+		// never answered): stop instead of bisecting toward a bogus cap.
+		while (!transportFailed && fail > 0 && ok + 1 < fail) {
 			const mid = Math.floor((ok + fail) / 2);
 			const result = await ask(model, mid);
-			if (result.status === 200) ok = mid;
-			else {
+			if (result.status !== 200) {
+				transportFailed = result.status === 0;
 				fail = mid;
 				failText = result.text.slice(0, 120);
+			} else {
+				ok = mid;
 			}
 		}
 		console.log(
 			model,
 			"-> max accepted images:",
 			ok,
-			fail > 0 ? `| first rejection: ${fail} (${failText})` : "| no rejection up to 1024",
+			transportFailed
+				? `| transport failure at count ${fail} (${failText}) — limit unresolved, rerun when the gateway responds`
+				: fail > 0
+					? `| first rejection: ${fail} (${failText})`
+					: "| no rejection up to 1024",
 		);
 	}
 }
 
 async function credits(key: string, _targets: string[]): Promise<void> {
-	const res = await fetch(`${BASE}/v1/billing/subscriptions/credits`, {
-		headers: { Authorization: `Bearer ${key}` },
-	});
-	console.log("HTTP", res.status, JSON.stringify(await res.json()).slice(0, 800));
+	try {
+		const res = await fetch(`${BASE}/v1/billing/subscriptions/credits`, {
+			headers: { Authorization: `Bearer ${key}` },
+			signal: AbortSignal.timeout(PROBE_TIMEOUT_MS),
+		});
+		// text, not json: a degraded gateway answers HTML and the body must print.
+		console.log("HTTP", res.status, (await res.text()).slice(0, 800));
+	} catch (error) {
+		console.log("HTTP 0 |", error instanceof Error ? error.message : String(error));
+	}
 }
 
 const STEPS: Record<string, (key: string, targets: string[]) => Promise<void>> = {

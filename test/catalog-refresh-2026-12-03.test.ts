@@ -55,13 +55,16 @@ describe("QDivZero unlimited catalog (2026-12-09, +pi row 2026-12-17)", () => {
 			"subscription:openai/gpt-6.2-astra",
 			"subscription:openai/gpt-6.2-sol",
 			"subscription:openai/gpt-6.3-astra",
+			"subscription:qwen/qwen4-35-max-context",
+			"subscription:thinkingmachines/inkling-2-small",
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 			"subscription:z.ai/glm-5.4",
 		]);
-		// 27 plan ids + the preferred decider public:clef-2 (classifier row):
-		// the 2026-12-22 refresh added the hermes/opencode unlimited adapters.
-		expect(ids).toHaveLength(28);
+		// 29 plan ids + the preferred decider public:clef-2 (classifier row):
+		// the 2026-12-22 refresh added the hermes/opencode unlimited adapters
+		// and the inkling-2-small / qwen4-35-max-context chat rows.
+		expect(ids).toHaveLength(30);
 	});
 
 	test("no entry carries a stale mirror or an undeclared field", () => {

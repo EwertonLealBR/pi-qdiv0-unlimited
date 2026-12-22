@@ -52,6 +52,8 @@ describe("manual overrides in the generated catalog", () => {
 			"subscription:openai/gpt-6.2-astra",
 			"subscription:openai/gpt-6.2-sol",
 			"subscription:openai/gpt-6.3-astra",
+			"subscription:qwen/qwen4-35-max-context",
+			"subscription:thinkingmachines/inkling-2-small",
 			"subscription:z.ai/glm-5.3",
 			"subscription:z.ai/glm-5.3-flash",
 			"subscription:z.ai/glm-5.4",

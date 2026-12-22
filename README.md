@@ -11,7 +11,7 @@ QDivZero ([api.qdiv0.com](https://platform.qdiv0.com/es/referral#token=O4BdXrT8C
 
 | Feature | What it does |
 | --- | --- |
-| **Measured catalog** | The whole QDivZero plan: the eight measured `unlimited:*` models (including the three Qwen4 LoRA adapters: pi, Hermes and OpenCode) plus the plan's 17 credit-priced `subscription:*` chat models and the classifier deciders, every value traced to a live probe (2026-12-09/12-17/12-22) or a dated manual note — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
+| **Measured catalog** | The whole QDivZero plan: the eight measured `unlimited:*` models (including the three Qwen4 LoRA adapters: pi, Hermes and OpenCode) plus the plan's 19 credit-priced `subscription:*` chat models and the classifier deciders, every value traced to a live probe (2026-12-09/12-17/12-22) or a dated manual note — `scripts/manual-overrides.ts` is the single source and `bun run generate-models` fails on any missing field. |
 | **Decision router** | `qdiv0/auto`: one System One classification per session routes complex work to GLM 5.3 Flash and standard work to GPT‑6 Luna; file-configurable policy via `pi-qdiv0-config.json` (see below). The preferred decider is `public:clef-2` (Clef 2, launched 2026-12-12); the plan's `subscription:cloudflare/clef-flash` (~0.07 credits/decision) answers when clef-2 is not available. On pi 1.11+ the provider recommends `qdiv0/auto` as the account default (`Provider.getDefaultModelId`); `defaultModel` in `pi-qdiv0-config.json` overrides it (`auto` default, `off`, or an exact catalog id). |
 | **Native multimodal tools** | `qdiv0_generate_image` / `qdiv0_edit_image` (H3 Image — measured 2026-12-12: 22.275 / 74.746 credits at 746k px) and `qdiv0_generate_video` (H3 Lite — measured: a 4 s 480p clip costs 63.889 credits) plus `qdiv0_attach_document` (PDF/DOCX/PPTX/XLSX/CSV staged as the gateway's chat `file` part; 10 files / 50 MiB per request, 4 MiB extracted-Markdown cap). The spend tools are deferred (discoverable, never in the system prompt) and a direct call before activation explains how to reach them (`tool_search` or `await tools.<name>(args)`, pi 1.11 `directCallError`); document staging is direct. |
 | **Live capability refresh** | `GET /v1/models` rows carry `context_length` and a `capabilities` array; the endpoint's `context_length` always wins over the snapshot at runtime, and rows without `completion` (embedding, rerank, audio, decision) are classified non-chat and never registered. |
@@ -71,6 +71,8 @@ The plan also shares a premium list billed in AI Credits at per-model rates (`GE
 | `subscription:amazon/ergo-1.0` | 1,000,000 | 131,072 | text | none…max | 920 / 2,760 |
 | `subscription:z.ai/glm-5.4` | 1,048,576 | 131,072 | text + image | FAMILY-DECLARED (no probe answered 200 on 2026-12-17: 503, then 402; re-probe when available) | 1,288 / 4,048 |
 | `subscription:deepseek/deepseek-v4.1-flash-1214` | 1,048,576 | 131,072 | text + image (vision probe answered Red, 2026-12-22) | none…max (measured 2026-12-17) | 0 / 0 — temporarily unlimited until 2026-01-31 (was 55.2 / 220.8) |
+| `subscription:thinkingmachines/inkling-2-small` | 1,048,576 | 262,144 | text + image (red-PNG probe answered a color, 2026-12-22) | full none…max (all 200; reasoning stays on even at `none`, measured 2026-12-22) | 276 / 920 |
+| `subscription:qwen/qwen4-35-max-context` | 1,048,576 | 262,144 | text + image | Qwen4 35B family contract (every probe 503/timeout on 2026-12-22; re-probe when available) | 38.64 / 231.84 |
 
 Measured notes: the OpenAI family never emitted `reasoning_content` in the probes; `minimal` answered persistent HTTP 503 there (3/3) so it is not offered. Kimi K3.1 Pro's usage chunks omit `reasoning_tokens`. Amazon Ergo 1.0 sits behind visibly intermittent availability (HTTP 503 answered 200 on a later retry) — no level was excluded on a 503 alone. The plan's non-chat rows (embedding, whisper) stay out of the catalog. The `public:` tier is pay-as-you-go, not part of the plan, and stays unregistered.
 
@@ -114,6 +116,8 @@ and the subscription page use:
 | `subscription:openai/gpt-6.2-sol` | subscription (credit-priced) |
 | `subscription:openai/gpt-6.2-astra` | subscription (credit-priced) |
 | `subscription:openai/gpt-6.3-astra` | subscription (credit-priced) |
+| `subscription:thinkingmachines/inkling-2-small` | subscription (credit-priced) |
+| `subscription:qwen/qwen4-35-max-context` | subscription (credit-priced) |
 | `subscription:cloudflare/clef-2` | subscription (classifier) |
 
 Never shorten these: a truncated id (`qwen4-35b`, `kimi-k3.1-pro`) is not a

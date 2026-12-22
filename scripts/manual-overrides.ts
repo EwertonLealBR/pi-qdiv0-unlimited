@@ -516,7 +516,7 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 16384 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), ${PLAN_MEASURED_2026_12_09}. ` +
 			"maxTokens 16384 mirrors the context window: no max-token ceiling was probed for a decision model (chat max_tokens semantics do not apply — the protocol is POST /v1/systemone, not chat/completions). " +
 			"Endpoint MEASURED 2026-12-09: POST https://api.qdiv0.com/v1/systemone with the native System One protocol answered 200 — model id in the payload, bool questions as type noul, answers carrying probabilities, usage with input/output tokens (150 input, 0 output on the probe); an empty body answers 400 'invalid decision request', i.e. the endpoint exists and validates. " +
-			"Image input: pi-ai's shared System One transport maps Clef to imageInput 'images' (data URLs, at most four; PNG/JPEG/WebP), declared here as the input modalities. No image probe was run against qdiv0's clef (the row declares vision; images stay opt-in through the router, which sends none). " +
+			"Image input: the transport maps Clef to imageInput 'images' (data URLs; PNG/JPEG/WebP), declared here as the input modalities. The 2026-12-22 sweep above IS this row's image probe: 4 accepted / 5 rejected bounds images.maxPerRequest at 4. " +
 			"credits: GET /v1/billing/subscriptions/credits (2026-12-09) prices it input 0 / output 0 per Mtok with execution_priced true — CLEF bills per execution time, not per token; the docs size the plan at ~225,000 decisions per month for the 15,000-credit pool (~0.067 credits per 150 ms decision). " +
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model. " +
 			PLAN_CREDIT_COST_NOTE,
@@ -537,10 +537,10 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		type: "classifier",
 		note:
 			"MEASURED 2026-12-12 against the live gateway with the maintainer's key (probe scripts in /tmp/qdiv0-probe-1212): POST /v1/systemone with the native System One protocol answered 200 on choice and bool questions — choice answers carry confidence + probabilities, bool answers ride wire type 'noul' with the probability in the 'noul' field, usage carries input/output tokens (146–163 input, 0 output on the probes); an empty body answers 400 'invalid decision request' without billing. " +
-			"Image limit MEASURED 2026-12-22 (bench/qdiv0-parameter-discovery/probe.ts classifier-images, maintainer's key): 32 red-PNG data URLs in the images array answered HTTP 200 (input_tokens 2283), 33 answered HTTP 400 'invalid decision request' — so inputLimits.images.maxPerRequest is 32 on this id. " +
+			"Image limit MEASURED 2026-12-22 (bench/qdiv0-parameter-discovery/probe.ts classifier-images, maintainer's key): 32 red-PNG data URLs in the images array answered HTTP 200 (input_tokens 2283), 33 answered HTTP 400 'invalid decision request' — so inputLimits.images.maxPerRequest is 32 on this id; pi-ai 1.11's transport caps at the declared limit. " +
 			"contextWindow 65536 from the live GET /v1/models row (context_length; capabilities decision+vision, no completion), measured 2026-12-12. maxTokens 65536 mirrors the context window: no max-token ceiling applies to a decision model (the protocol is POST /v1/systemone, not chat/completions). " +
 			"Tier public (pay-as-you-go): the live GET /v1/billing/subscriptions/credits (2026-12-12) ALSO carries subscription:cloudflare/clef-2 at input 220.8 / output 0 per Mtok; the public id's own credit spend MEASURED at ~246.6 credits per Mtok of input (0.036 credits for a 146-token decision) — above the pricing page's 220.8, so the measurement wins; catalog cost stays 0 because pi's estimate is USD, not credits — the credit rate renders through /qdiv0-usage. " +
-			"Vision declared from the live row's 'vision' capability; no image probe was run against this id (images stay opt-in through the router, which sends none). " +
+			"Vision declared from the live row's 'vision' capability; image input is probe-verified through the 2026-12-22 sweep above (images stay opt-in through the router, which sends none). " +
 			"Preferred qdiv0/auto decider with the plan's clef-flash as the execution-priced fallback (DECIDER_MODEL_CANDIDATES, src/decision-router.ts). " +
 			"A decision model does not chat: pi lists it under the classifier type and it is never selectable in /model.",
 	},
@@ -665,6 +665,40 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200 (through the flaky window; see below). " +
 			"Effort ladder PARTIALLY MEASURED: 'none' answered HTTP 200 with a direct answer; 'high' answered HTTP 503 on three separate probes minutes apart and HTTP 200 on a fourth try minutes later - the id sits behind visibly intermittent availability (the documented public-tier 503), so no level is EXCLUDED on a 503 alone; the ladder is declared none/low/medium/high/xhigh/max with 'off - none' as the only gateway-contract mapping. " +
 			"credits: in 920 / out 2760 / cached 27.6 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:thinkingmachines/inkling-2-small": {
+		name: "Inkling 2 Small",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "minimal", "low", "medium", "high", "xhigh", "max"],
+		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
+		note:
+			"Plan credit-priced Inkling 2 Small — launched 2026-12-22 (membership page lists 'Inkling 2 Small'; GET /v1/billing/subscriptions/credits names it and prices it in 276 / out 920 / cached 92 per Mtok). " +
+			"contextWindow 1048576 and input text+image from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 MEASURED 2026-12-22: max_tokens 262144 with reasoning_effort none answered HTTP 200. " +
+			"Effort ladder MEASURED 2026-12-22: ALL SEVEN levels (none, minimal, low, medium, high, xhigh, max) answered HTTP 200. Reasoning note: message.reasoning was present at EVERY level including 'none' (86–170 chars on the ladder probes), while completion_tokens_details.reasoning_tokens is no longer reported by the gateway — the effort parameter is accepted but did not suppress reasoning, so off→none is declared and reasoning stays true. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-22: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64, empty content). " +
+			"Vision MEASURED 2026-12-22: the red-PNG probe answered HTTP 200 with content 'Black' at max_tokens 1024 (finish_reason stop, reasoning 870 chars); at max_tokens 256 the reasoning consumed the budget and content was empty — the image is accepted and the model names a color (colour accuracy not verified). " +
+			"Tool calling MEASURED 2026-12-22: an OpenAI function tool produced a correct get_weather call with finish_reason tool_calls. " +
+			PLAN_CREDIT_COST_NOTE,
+	},
+
+	"subscription:qwen/qwen4-35-max-context": {
+		name: "Qwen4 35B Max Context",
+		reasoning: true,
+		input: ["text", "image"],
+		contextWindow: 1_048_576,
+		maxTokens: 262_144,
+		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh"],
+		thinkingLevelMap: { off: "none", minimal: null, xhigh: "xhigh" },
+		note:
+			"Plan credit-priced Qwen4 35B Max Context — launched 2026-12-22 (membership page lists 'Qwen4 35B Max Context'; GET /v1/billing/subscriptions/credits names it and prices it in 38.64 / out 231.84 / cached 1.84 per Mtok, region EU). NOT PROBE-VERIFIED YET: every probe against this id answered HTTP 503 (the Valendra service-unavailable HTML page) or timed out on 2026-12-22 — the id is NOT ANSWERING, so the ladder, maxTokens and tool protocol here are the Qwen4 35B family contract (mirrors unlimited:qwen/qwen4-35b, measured 2026-12-09, and the 2026-12-22 LoRA adapters), not measurements for this id. " +
+			"contextWindow 1048576 and input text+image from the live GET /v1/models row (context_length; capabilities completion+tools+vision), measured 2026-12-22. " +
+			"maxTokens 262144 kept at the Qwen4 35B family value; ladder DECLARED per family (none, low, medium, high, xhigh accepted; minimal/max rejected with HTTP 400 on the measured siblings) — re-probe when availability arrives. " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 };
