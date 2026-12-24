@@ -202,6 +202,8 @@ export {
 	requestSizeLimitErrorMessage,
 	resolveMaxRequestBytes,
 	spillOversizeUserMessage,
+	WITHOUT_MEDIA_LIMIT_MARKER,
+	pruneToolResultMedia,
 	withRequestSizeGuard,
 } from "./request-size-guard.ts";
 export {

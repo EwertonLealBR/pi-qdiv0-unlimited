@@ -57,8 +57,7 @@ export const QDIV0_MAX_REQUEST_BYTES_ENV = "QDIV0_MAX_REQUEST_BYTES";
 /** The error type recorded in evidence sidecars and error rows. */
 export const REQUEST_SIZE_LIMIT_ERROR_TYPE = "request_size_limit";
 
-/** The marker every size-limit error message carries (the sidecar recognizer). */
-const REQUEST_SIZE_LIMIT_MARKER = "exceeds QDivZero gateway limit";
+/** Resolution order: explicit option → env (when finite and ≥ 0) → default. */
 
 /**
  * The terminal, non-retryable error message. The phrasing is verified against
@@ -110,7 +109,16 @@ export class RequestSizeLimitError extends Error {
 	}
 }
 
-/** Resolution order: explicit option → env (when finite and ≥ 0) → default. */
+/** The marker every size-limit error message carries (the sidecar recognizer). */
+const REQUEST_SIZE_LIMIT_MARKER = "exceeds QDivZero gateway limit";
+
+/**
+ * The text marker left in place of every pruned tool-result image (see
+ * `pruneToolResultMedia`). Byte-light (no digit run that could read as a 5xx
+ * status) and self-explanatory to the model reading the trimmed history.
+ */
+export const WITHOUT_MEDIA_LIMIT_MARKER =
+	"[image removed from this tool result: the media was already delivered in the turn that read it and the request size limit requires pruning old media from history]";
 export function resolveMaxRequestBytes(options: { maxBytes?: number } = {}): number {
 	if (options.maxBytes !== undefined) return options.maxBytes;
 	const raw = process.env[QDIV0_MAX_REQUEST_BYTES_ENV];
@@ -226,6 +234,42 @@ function findDominantUserText(payload: unknown, limitBytes: number): { text: str
 }
 
 /**
+ * The payload with every `image_url` content part of every `tool` role message
+ * replaced by the pruning marker text, rebuilt into a fresh object (the input
+ * is never mutated — pi reuses its context between turns). Returns the
+ * original reference untouched when nothing was pruned.
+ *
+ * Only `tool` messages lose media. The measured wedge (PI WEB sessions
+ * 01a2a8d1/01a2a8b0, 2026-12-24) is generated media the model already read as
+ * a tool result; a user-attached image is direct user content and survives.
+ * Double mapping — the pi shape (`content[]` with `type:"image"`) AND the
+ * OpenAI wire shape (`type:"image_url"`) — because the guard sits after
+ * pi-ai's translation on the real chain but sees both in tests.
+ */
+export function pruneToolResultMedia(payload: unknown): unknown {
+	if (!isObject(payload) || !Array.isArray(payload.messages)) return payload;
+	let changed = false;
+	const messages = payload.messages.map((message: unknown) => {
+		if (!isObject(message) || (message as { role?: unknown }).role !== "tool") return message;
+		const content = (message as { content?: unknown }).content;
+		let parts: Array<Record<string, unknown>> | null = null;
+		if (Array.isArray(content)) {
+			parts = content.map((part: unknown) => {
+				if (!isObject(part)) return part as Record<string, unknown>;
+				const type = (part as { type?: unknown }).type;
+				if (type === "image" || type === "image_url") {
+					changed = true;
+					return { type: "text", text: WITHOUT_MEDIA_LIMIT_MARKER };
+				}
+				return part as Record<string, unknown>;
+			});
+		}
+		return changed && parts ? { ...(message as Record<string, unknown>), content: parts } : message;
+	});
+	return changed ? { ...(payload as Record<string, unknown>), messages } : payload;
+}
+
+/**
  * Install the size guard on an api. The guard wraps `onPayload` — the hook
  * pi-ai calls with the final request params right before `retryProviderRequest`
  * — so an oversize request never reaches the OpenAI client, never opens a
@@ -253,16 +297,36 @@ export function withRequestSizeGuard(
 			(typeof opts.sessionId === "string" && opts.sessionId.length > 0 ? opts.sessionId : undefined);
 		const userOnPayload = opts.onPayload;
 		opts.onPayload = async (payload: unknown, model: unknown) => {
-			const measured = measurePayloadBytes(payload);
+			let working = payload;
+			const measured = measurePayloadBytes(working);
 			if (measured !== null && measured > limitBytes) {
-				const dominant = findDominantUserText(payload, limitBytes);
+				// First remedy BEFORE any spill or terminal throw: prune tool-result
+				// media (images the model already received and answered) and
+				// re-measure. The smallest `tool` message rides along: the overflow
+				// is the media pile, not the text the model reads.
+				const pruned = pruneToolResultMedia(working);
+				if (pruned !== working) {
+					const prunedBytes = measurePayloadBytes(pruned);
+					if (prunedBytes !== null && prunedBytes <= limitBytes) {
+						working = pruned;
+						if (typeof userOnPayload === "function") {
+							return (userOnPayload as (p: unknown, m: unknown) => unknown)(working, model);
+						}
+						return working;
+					}
+					working = pruned;
+				}
+			}
+			const measuredFinal = measurePayloadBytes(working);
+			if (measuredFinal !== null && measuredFinal > limitBytes) {
+				const dominant = findDominantUserText(working, limitBytes);
 				const spill = dominant ? spillOversizeUserMessage(dominant.text, sessionId, spillDir) : null;
-				throw new RequestSizeLimitError(measured, limitBytes, spill);
+				throw new RequestSizeLimitError(measuredFinal, limitBytes, spill);
 			}
 			if (typeof userOnPayload === "function") {
-				return (userOnPayload as (p: unknown, m: unknown) => unknown)(payload, model);
+				return (userOnPayload as (p: unknown, m: unknown) => unknown)(working, model);
 			}
-			return payload;
+			return working;
 		};
 		return opts as TOptions;
 	};
