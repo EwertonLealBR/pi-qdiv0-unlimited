@@ -203,7 +203,11 @@ export {
 	resolveMaxRequestBytes,
 	spillOversizeUserMessage,
 	WITHOUT_MEDIA_LIMIT_MARKER,
+	WITHOUT_USER_MEDIA_LIMIT_MARKER,
+	QDIV0_PRUNE_USER_MEDIA_ENV,
+	pruneOldestUserMedia,
 	pruneToolResultMedia,
+	resolvePruneUserMedia,
 	withRequestSizeGuard,
 } from "./request-size-guard.ts";
 export {

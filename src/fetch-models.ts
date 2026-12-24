@@ -158,7 +158,14 @@ export function isCatalogCurrent(model: object): boolean {
 function cloneInputLimits(limits: ModelInputLimits): ModelInputLimits {
 	return {
 		...limits,
-		...(limits.images ? { images: { ...limits.images } } : {}),
+		...(limits.images
+			? {
+					images: {
+						...limits.images,
+						...(limits.images.resize ? { resize: { ...limits.images.resize } } : {}),
+					},
+				}
+			: {}),
 	};
 }
 
