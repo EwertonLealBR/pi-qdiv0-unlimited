@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+
+- Request-size guard wedge recovery: when the serialized request exceeds the size limit, the guard now prunes **already-answered tool-result media** (images accumulated on `tool` messages — the measured QA-frame loop that reached 8.0 MB and failed every subsequent turn) before failing. Each pruned image is replaced by a short text marker; the request ships when the prune fits, and still fails fast (terminal, byte-counted) when it cannot. User-attached images are never pruned, under-limit requests pass through byte-identical, and both image shapes are handled (the pi transcript block and the OpenAI wire part). Reported upstream for core adoption at gtrabanco/pi-provider-core#1.
+
 ## [1.11.1] - 2026-12-22
 
 ### Fixed
