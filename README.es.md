@@ -236,6 +236,8 @@ pi install npm:pi-qdiv0-unlimited
 export QDIV0_API_KEY=sk-...   # o ejecuta /login qdiv0 dentro de pi
 ```
 
+Actualiza con `pi update --extensions`.
+
 ## 🔗 Related
 
 - [README.md](./README.md) — English mirror of this README.
