@@ -254,6 +254,24 @@ describe("stampChangelogAndPackage", () => {
 		expect(changelog).toMatch(/## \[0\.1\.1\] - \d{4}-\d{2}-\d{2}/);
 	});
 
+	test("the package.json rewrite preserves the file's own indentation", async () => {
+		const { stampChangelogAndPackage } = await import("../scripts/release-changesets.ts");
+		writeFileSync(
+			join(work, "package.json"),
+			JSON.stringify({ name: "pi-qdiv0-unlimited", version: "1.10.4" }, null, "\t") + "\n",
+		);
+		seedChangelog();
+		addFragment("fix", 1, "Fix.");
+		stampChangelogAndPackage(work, "1.10.5", {}, "2099-01-02");
+		const raw = readFileSync(join(work, "package.json"), "utf8");
+		// This repository's package.json is tab-indented; CI runs without git
+		// hooks, so the CI stamp is exactly what npm receives. A fixed 2-space
+		// rewrite changed the published tarball's formatting wholesale (npm
+		// 1.11.3 shipped a fully re-indented package.json).
+		expect(raw).toContain('\t"version": "1.10.5"');
+		expect(JSON.parse(raw)).toEqual({ name: "pi-qdiv0-unlimited", version: "1.10.5" });
+	});
+
 	test("stamps with an explicit date when one is provided", async () => {
 		const { stampChangelogAndPackage } = await import("../scripts/release-changesets.ts");
 		seedPackageJson("0.1.0");

@@ -139,11 +139,21 @@ jobs:
           if ! git diff --quiet HEAD -- package.json CHANGELOG.md || git ls-files --deleted -- .changesets | grep -q .; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add package.json CHANGELOG.md
-            find .changesets -maxdepth 1 -name '*.md' ! -name 'README.md' -exec git rm -q {} + 2>/dev/null || true
+            # `git add -A` stages the fragment deletions the CLI already made
+            # on disk — a find of surviving files never fires (find lists the
+            # disk, not the index) and left the fragments inside the stamp
+            # commit (the orphaned v1.11.3 stamp kept both).
+            git add -A -- package.json CHANGELOG.md .changesets
             git commit -m "release: v${STAMPED_VERSION}"
+            # Terminal: the ruleset requires a pull request and GITHUB_TOKEN
+            # has no bypass, so a rejected stamp push means the version is NOT
+            # on main. Publishing from this working tree would ship a version
+            # main does not contain (the 1.11.3 desync, run 51649111485) and
+            # the next release would refuse to re-stamp the equal version. Fail
+            # the run; the maintainer reconciles the stamp through a PR.
             if ! git push origin HEAD:"${GITHUB_REF_NAME}"; then
-              echo "::warning::el push del sello fue rechazado por el ruleset de main; se continúa y se publica desde el working tree (v${STAMPED_VERSION} queda sin comitear en este run)"
+              echo "::error::el push del sello fue rechazado por el ruleset de main — la versión v${STAMPED_VERSION} NO está en main; NO se publica desde el working tree. Reconcilia el sello con un PR a main y re-lanza."
+              exit 1
             fi
           fi
 
