@@ -356,7 +356,7 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' answered with reasoning_content. " +
 			"input text+image MEASURED: red-PNG probe answered 'Red'. " +
-			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			"credits: in 27.6 / out 110.4 / cached 5.52 per Mtok on 2026-12-09 — NOW FREE: GET /v1/billing/subscriptions/credits re-read 2026-12-24 reports input 0 / output 0 per Mtok with region EU (the row moved to zero credits like its deepseek-v4.1-flash sibling, which hit 0/0 by 2026-12-22), and the live GET /v1/models row now reports context_length 1048576 with completion+tools+vision. " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 
@@ -373,7 +373,7 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 			`contextWindow 1000000 from the live GET /v1/models row (context_length), ${PLAN_MEASURED_2026_12_09}; the row carries no 'vision' capability. ` +
 			"maxTokens 131072 MEASURED: max_tokens 131072 answered HTTP 200. " +
 			"Effort ladder MEASURED: all seven levels answer HTTP 200; 'none' answered directly, 'high' with reasoning_content. " +
-			"credits: in 41.4 / out 82.8 / cached 8.28 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09). " +
+			"credits: in 41.4 / out 82.8 / cached 8.28 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-09; re-read 2026-12-24 unchanged, region US). " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 
@@ -605,15 +605,18 @@ export const MANUAL_OVERRIDES: Record<string, ManualModelOverride> = {
 		reasoning: true,
 		input: ["text", "image"],
 		contextWindow: 1_048_576,
-		maxTokens: 131_072,
+		maxTokens: 262_144,
 		reasoningEffortValues: ["none", "low", "medium", "high", "xhigh", "max"],
 		thinkingLevelMap: { off: "none", xhigh: "xhigh", max: "max" },
 		note:
-			"Plan credit-priced GLM 5.4 — launched 2026-12-17 (membership page, 'GLM 5.4'). NOT PROBE-VERIFIED YET: every probe against this id answered HTTP 503 (2026-12-17, 7 ladder attempts + plain chat + maxtok 262144 + vision), and a later single call returned HTTP 402 'insufficient AI Credits' while ~1057 credits remained — the id is NOT ANSWERING, so the ladder, maxTokens and imagery here are the GLM family's gateway contract (mirrors glm-5.3/glm-5.3-flash, measured 2026-12-09), not measurements for this id. " +
-			"contextWindow 1048576 from the live GET /v1/models row (context_length; text/vision), measured 2026-12-17. " +
-			"maxTokens 131072 kept at the GLM subscription-family value (glm-5.3 measured 131072). " +
-			"Ladder DECLARED per the GLM family contract: all seven values answer 200 on glm-5.3 and glm-5.3-flash, so GLM carries the full declarable ladder once the id answers; re-probe when availability arrives (a 503 alone never excludes a level — the ergo-1.0 precedent, 2026-12-09). " +
-			"credits: in 1288 / out 4048 / cached 239.2 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17). " +
+			"Plan credit-priced GLM 5.4 — launched 2026-12-17 (membership page, 'GLM 5.4'). MEASURED 2026-12-24: the id ANSWERS today (2026-12-17 answered 503 on every probe, then a 402 while ~1057 credits remained) — bench/qdiv0-parameter-discovery/probe.ts, maintainer's key. " +
+			"Effort ladder MEASURED 2026-12-24: all SEVEN levels answer HTTP 200 (none → ct 27 with 104 reasoning chars, minimal/low/medium/high → ct 3 direct, xhigh → ct 27 with 106 chars, max → ct 14 with 45 chars; reasoning rides message.reasoning and completion_tokens_details.reasoning_tokens stays absent, the 2026-12-17 gateway shape) — the DECLARED family contract measured for real on this id. " +
+			"max_tokens bounds reasoning PLUS answer (MEASURED 2026-12-24: max_tokens 64 with reasoning_effort high → finish_reason length, completion_tokens 64). " +
+			'Tool calling MEASURED 2026-12-24: an OpenAI function tool produced a correct get_weather({"city": "Paris"}) with finish_reason tool_calls. ' +
+			"input text+image declared from the live GET /v1/models row (context_length 1048576; capabilities completion+tools+vision) — the 2026-12-24 vision probe answered HTTP 200 with content 'no image attached' (the 1×1 PNG was not seen), so the modality is declared from the ENDPOINT ROW on this id, not from a completed image probe. " +
+			"contextWindow 1048576 from the live GET /v1/models row (context_length; text/vision), measured 2026-12-17, re-read 2026-12-24 unchanged. " +
+			"maxTokens 262144 MEASURED 2026-12-24: max_tokens 131072 AND 262144 with reasoning_effort none both answered HTTP 200 — the id exceeds the GLM subscription-family value (glm-5.3 measured 131072); 262144 is the largest verified value and matches the unlimited Qwen rows' ceiling. " +
+			"credits: in 1288 / out 4048 / cached 239.2 per Mtok (GET /v1/billing/subscriptions/credits, 2026-12-17; re-read 2026-12-24 unchanged). " +
 			PLAN_CREDIT_COST_NOTE,
 	},
 
