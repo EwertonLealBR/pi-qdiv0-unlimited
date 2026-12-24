@@ -172,7 +172,8 @@ export function stampChangelogAndPackage(
 ): { consumed: string[] } {
 	const fragments = collectFragments(join(root, CHANGESETS_DIR));
 	const pkgPath = join(root, "package.json");
-	const pkg = JSON.parse(readFileSync(pkgPath, "utf8")) as { version?: string };
+	const pkgRaw = readFileSync(pkgPath, "utf8");
+	const pkg = JSON.parse(pkgRaw) as { version?: string };
 	const current = pkg.version ?? "";
 	if (current === version) {
 		throw new Error(
@@ -215,7 +216,14 @@ export function stampChangelogAndPackage(
 	}
 
 	pkg.version = version;
-	writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`);
+	// Keep the file's own indentation: CI runs without git hooks, so this
+	// rewrite is byte-exactly what npm publishes. A fixed 2-space stringify
+	// reformatted this repository's tab-indented package.json wholesale (the
+	// published 1.11.3 tarball). Indent detection reads the first indented key
+	// and falls back to tab, the repo's house style.
+	const indentMatch = /^([ \t]+)"/m.exec(pkgRaw);
+	const indent = indentMatch ? indentMatch[1] : "\t";
+	writeFileSync(pkgPath, `${JSON.stringify(pkg, null, indent)}\n`);
 
 	for (const fragment of fragments) rmSync(join(root, CHANGESETS_DIR, fragment.file));
 	mkdirSync(join(root, CHANGESETS_DIR), { recursive: true });
