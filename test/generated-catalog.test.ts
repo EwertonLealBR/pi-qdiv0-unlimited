@@ -246,4 +246,32 @@ describe("manual overrides in the generated catalog", () => {
 		expect(notes).toContain("QDIV0_CATALOG_COST");
 		expect(GENERATED_CATALOG_META.fetchedAt >= "2026-12-09").toBe(true);
 	});
+
+	// The request-size wedge fix 2 (session 01a2a920, 2026-12-24): every
+	// image-input chat model must declare the per-image resize ceiling so the
+	// pi host re-scales media entering history instead of piling multi-MB
+	// frames into the serialized request. Migration guard: if the core ever
+	// regenerates or replaces this catalog without the resize declaration,
+	// this pin fails loudly instead of wedge-ing sessions again.
+	test("every image-input chat model declares the per-image resize ceiling (fix 2, session 01a2a920)", () => {
+		// Chat models only: classifier rows (clef) cap media with the measured
+		// maxPerRequest and never accumulate images in chat history.
+		const imageModels = QDIV0_GENERATED_MODELS.filter(
+			(entry) => entry.input.includes("image") && entry.type !== "classifier",
+		);
+		expect(imageModels.length).toBeGreaterThan(0);
+		for (const entry of imageModels) {
+			const resize = (entry.inputLimits as { images?: { resize?: { maxBytes?: number } } } | undefined)?.images?.resize;
+			expect(resize, `${entry.id}.inputLimits.images.resize`).toBeDefined();
+			expect(typeof resize?.maxBytes, `${entry.id}.resize.maxBytes`).toBe("number");
+			expect(resize?.maxBytes ?? 0, `${entry.id}.resize.maxBytes positive`).toBeGreaterThan(0);
+			expect(resize?.maxBytes ?? Infinity, `${entry.id}.resize.maxBytes under the 4.5 MB request limit`).toBeLessThan(
+				4_500_000,
+			);
+			expect(
+				entry.notes?.some((note) => note.includes("inputLimits.images.resize")),
+				`${entry.id} resize provenance note`,
+			).toBe(true);
+		}
+	});
 });

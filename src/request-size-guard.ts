@@ -234,39 +234,179 @@ function findDominantUserText(payload: unknown, limitBytes: number): { text: str
 }
 
 /**
+ * KNOWN DEFECT (session 01a2a920, 2026-12-24 18:09) — this pruner is a NO-OP on
+ * the real wire shape. pi-ai's openai-completions serializer does NOT put
+ * tool-result images on `tool` messages: their `content` is a plain STRING
+ * ("Read image file /tmp/x.png [image/png]"), and the image bytes ride a
+ * SYNTHESIZED `user` message right after the tool result:
+ *
+ *   { role: "user", content: [
+ *       { type: "text", text: "Attached image(s) from tool result:" },
+ *       { type: "image_url", image_url: { url: "data:…;base64,…" } }] }
+ *
+ * (pi-ai dist/api/openai-completions.js, toolResult branch). This function only
+ * maps content arrays on `role:"tool"` messages — which on the real chain carry
+ * string content — so the prune pass finds nothing, the payload stays oversize
+ * and the guard re-throws. The shipped tests passed because they hand-built the
+ * OpenAI-preview shape (images inside the tool message content array), a shape
+ * the real serializer never produces. Measured replay of the session: 2 frames,
+ * 6,460,915-byte payload → throws today; with synthesized-message pruning the
+ * same payload fits. Candidate fixes, and where each belongs:
+ *
+ *   1. Extend this pruner to ALSO prune `image_url`/`image` parts of the
+ *      synthesized user message (marker match on the leading text constant —
+ *      version-pinned in tests — plus adjacency `messages[i-1].role==="tool"`).
+ *      Generic pi-ai-shape machinery → belongs in pi-provider-core; until the
+ *      core gains consumers (its #13 in progress) the urgent fix lands HERE.
+ *
+ *   2. Declare `inputLimits.images.resize.maxBytes` (~0.6–1 MB) on the chat
+ *      models with `input: image` in the generated catalog. pi's host already
+ *      re-scales every tool-result image through `normalizeToolResultImages`
+ *      with the model's resize options, so this alone stops the pile-up at the
+ *      source. Catalog values are measured per gateway → provider repo only.
+ *
+ *   3. Progressive fallback: if still oversize after pass 1, prune the OLDEST
+ *      image parts of remaining `user` messages (marker text, keep the newest)
+ *      until the payload fits. Same machinery class as #1 → core; user-attached
+ *      media is real content, so gate that pass behind an explicit option/env.
+ *
+ *   5. Deterministic ingest hygiene: solution 2 already IS the code form of the
+ *      skill idea — the host normalize path runs on every tool result. A custom
+ *      extension `tool_result` handler would only duplicate it; prefer host +
+ *      catalog limits. (Skill form: video-QA hygiene, downscale frames with
+ *      ffmpeg before reading them — behavioral complement, not the fix.)
+ */
+/**
  * The payload with every `image_url` content part of every `tool` role message
  * replaced by the pruning marker text, rebuilt into a fresh object (the input
  * is never mutated — pi reuses its context between turns). Returns the
  * original reference untouched when nothing was pruned.
  *
- * Only `tool` messages lose media. The measured wedge (PI WEB sessions
- * 01a2a8d1/01a2a8b0, 2026-12-24) is generated media the model already read as
- * a tool result; a user-attached image is direct user content and survives.
- * Double mapping — the pi shape (`content[]` with `type:"image"`) AND the
- * OpenAI wire shape (`type:"image_url"`) — because the guard sits after
- * pi-ai's translation on the real chain but sees both in tests.
+ * Media loses in TWO shapes (the measured wedge, PI WEB sessions
+ * 01a2a8d1/01a2a8b0/01a2a920, 2026-12-24):
+ *
+ *   - `tool` messages with array content (the pi transcript shape and the
+ *     OpenAI-preview shape): each `image`/`image_url` part becomes the marker.
+ *   - THE REAL WIRE SHAPE: pi-ai's openai-completions serializer gives `tool`
+ *     messages a plain string content and mounts the image bytes on a
+ *     SYNTHESIZED `user` message appended after the tool result — leading text
+ *     "Attached image(s) from tool result:", then `image_url` parts. That
+ *     message is recognized strictly: the lead text must match, an image part
+ *     must be present, and the immediately preceding wire message must be
+ *     `role:"tool"`. Anything else (a real user attachment) is direct user
+ *     content and survives.
+ *
+ * A user-attached image is never pruned. Double mapping covers both image
+ * part shapes (`type:"image"` transcript blocks and `type:"image_url"` wire
+ * parts) because the guard sits after pi-ai's translation on the real chain.
  */
+const TOOL_RESULT_MEDIA_LEAD = "Attached image(s) from tool result:";
+
+function isImagePart(part: unknown): boolean {
+	return (
+		isObject(part) &&
+		((part as { type?: unknown }).type === "image" || (part as { type?: unknown }).type === "image_url")
+	);
+}
+
 export function pruneToolResultMedia(payload: unknown): unknown {
 	if (!isObject(payload) || !Array.isArray(payload.messages)) return payload;
 	let changed = false;
-	const messages = payload.messages.map((message: unknown) => {
-		if (!isObject(message) || (message as { role?: unknown }).role !== "tool") return message;
+	const messages = payload.messages.map((message: unknown, index: number) => {
+		if (!isObject(message)) return message;
+		const role = (message as { role?: unknown }).role;
 		const content = (message as { content?: unknown }).content;
-		let parts: Array<Record<string, unknown>> | null = null;
-		if (Array.isArray(content)) {
-			parts = content.map((part: unknown) => {
-				if (!isObject(part)) return part as Record<string, unknown>;
-				const type = (part as { type?: unknown }).type;
-				if (type === "image" || type === "image_url") {
+		if (role === "tool" && Array.isArray(content)) {
+			const parts = content.map((part: unknown) => {
+				if (isImagePart(part)) {
 					changed = true;
 					return { type: "text", text: WITHOUT_MEDIA_LIMIT_MARKER };
 				}
 				return part as Record<string, unknown>;
 			});
+			return changed ? { ...(message as Record<string, unknown>), content: parts } : message;
 		}
-		return changed && parts ? { ...(message as Record<string, unknown>), content: parts } : message;
+		// The synthesized tool-media user message (the real wire shape): strict
+		// lead-text + image-part + tool-adjacency recognition.
+		if (role === "user" && Array.isArray(content) && index > 0) {
+			const previous = (payload.messages as unknown[])[index - 1];
+			if (!isObject(previous) || (previous as { role?: unknown }).role !== "tool") return message;
+			const lead = content[0];
+			if (!isObject(lead) || (lead as { type?: unknown }).type !== "text") return message;
+			if ((lead as { text?: unknown }).text !== TOOL_RESULT_MEDIA_LEAD) return message;
+			if (!content.some(isImagePart)) return message;
+			changed = true;
+			const parts = content.map((part: unknown) =>
+				isImagePart(part) ? { type: "text", text: WITHOUT_MEDIA_LIMIT_MARKER } : (part as Record<string, unknown>),
+			);
+			return { ...(message as Record<string, unknown>), content: parts };
+		}
+		return message;
 	});
 	return changed ? { ...(payload as Record<string, unknown>), messages } : payload;
+}
+
+/** Env override for the opt-in progressive remedy: prune OLDEST remaining user-media parts when a payload still will not fit after tool-result pruning. Default OFF — user-attached media is real content. */
+export const QDIV0_PRUNE_USER_MEDIA_ENV = "QDIV0_PRUNE_USER_MEDIA";
+
+/**
+ * Resolution order for the progressive remedy: explicit option → env
+ * (`"1"/"true"`, case-insensitive) → disabled. Default OFF by design: pass 2
+ * can touch media a USER attached, so it must never run unrequested.
+ */
+export function resolvePruneUserMedia(options: { pruneUserMedia?: boolean } = {}): boolean {
+	if (options.pruneUserMedia !== undefined) return options.pruneUserMedia;
+	const raw = process.env[QDIV0_PRUNE_USER_MEDIA_ENV];
+	if (raw !== undefined) {
+		const normalized = raw.trim().toLowerCase();
+		if (normalized === "1" || normalized === "true") return true;
+	}
+	return false;
+}
+
+/** The marker replacing a user-attached image pruned by the opt-in fallback. */
+export const WITHOUT_USER_MEDIA_LIMIT_MARKER =
+	"[image removed from this earlier user message: the request size limit required pruning the oldest media; the newest user media is kept]";
+
+/**
+ * The opt-in progressive remedy (fix 3): replace the OLDEST `image`/`image_url`
+ * parts of remaining `user` messages with a marker until the payload fits,
+ * walking oldest-first and keeping the newest user media. Pure: never mutates
+ * the input; returns the original reference when nothing was pruned or when it
+ * already fits. The caller re-measures — this returns the candidate payload.
+ */
+export function pruneOldestUserMedia(payload: unknown, limitBytes: number): unknown {
+	if (!isObject(payload) || !Array.isArray(payload.messages)) return payload;
+	const measured = measurePayloadBytes(payload);
+	if (measured === null || measured <= limitBytes) return payload;
+	let working = payload;
+	let workingBytes = measured;
+	// Oldest-first walk over user messages carrying image parts.
+	const allMessages = (working as { messages: unknown[] }).messages as unknown[];
+	const userMessageIndexes: number[] = [];
+	for (let i = 0; i < allMessages.length; i++) {
+		const message = allMessages[i];
+		if (!isObject(message) || (message as { role?: unknown }).role !== "user") continue;
+		if (!Array.isArray((message as { content?: unknown }).content)) continue;
+		if (((message as { content: unknown[] }).content as unknown[]).some(isImagePart)) userMessageIndexes.push(i);
+	}
+	for (const index of userMessageIndexes) {
+		if (workingBytes <= limitBytes) break;
+		const message = (allMessages[index] as { content: unknown[] }) ?? null;
+		if (message === null) continue;
+		const parts = (message.content as unknown[]).map((part: unknown) => {
+			if (!isImagePart(part)) return part as Record<string, unknown>;
+			return { type: "text", text: WITHOUT_USER_MEDIA_LIMIT_MARKER };
+		});
+		const candidateMessages = [...((working as { messages: unknown[] }).messages as unknown[])];
+		candidateMessages[index] = { ...(message as Record<string, unknown>), content: parts };
+		const candidate = { ...(working as Record<string, unknown>), messages: candidateMessages };
+		const candidateBytes = measurePayloadBytes(candidate);
+		if (candidateBytes === null) break;
+		working = candidate;
+		workingBytes = candidateBytes;
+	}
+	return working;
 }
 
 /**
@@ -286,10 +426,11 @@ export function pruneToolResultMedia(payload: unknown): unknown {
  */
 export function withRequestSizeGuard(
 	api: ProviderStreams,
-	options: { maxBytes?: number; sessionId?: string; spillDir?: string } = {},
+	options: { maxBytes?: number; sessionId?: string; spillDir?: string; pruneUserMedia?: boolean } = {},
 ): ProviderStreams {
 	const limitBytes = resolveMaxRequestBytes(options);
 	const spillDir = options.spillDir ?? defaultSpillDir();
+	const pruneUserMedia = resolvePruneUserMedia(options);
 	const guardPayload = <TOptions extends object | undefined>(streamOptions: TOptions): TOptions => {
 		const opts = { ...((streamOptions ?? {}) as Record<string, unknown>) };
 		const sessionId =
@@ -305,16 +446,30 @@ export function withRequestSizeGuard(
 				// re-measure. The smallest `tool` message rides along: the overflow
 				// is the media pile, not the text the model reads.
 				const pruned = pruneToolResultMedia(working);
-				if (pruned !== working) {
-					const prunedBytes = measurePayloadBytes(pruned);
-					if (prunedBytes !== null && prunedBytes <= limitBytes) {
-						working = pruned;
-						if (typeof userOnPayload === "function") {
-							return (userOnPayload as (p: unknown, m: unknown) => unknown)(working, model);
-						}
-						return working;
+				if (pruned !== working) working = pruned;
+				let workingBytes = measurePayloadBytes(working);
+				if (workingBytes !== null && workingBytes <= limitBytes) {
+					if (typeof userOnPayload === "function") {
+						return (userOnPayload as (p: unknown, m: unknown) => unknown)(working, model);
 					}
-					working = pruned;
+					return working;
+				}
+				// Opt-in progressive remedy: whether pass 1 changed anything or not, when
+				// the payload is still over the limit prune the OLDEST remaining
+				// user-media parts (keep the newest). Off unless QDIV0_PRUNE_USER_MEDIA=1
+				// or the explicit option — user-attached media is real content.
+				if (pruneUserMedia) {
+					const prunedUser = pruneOldestUserMedia(working, limitBytes);
+					if (prunedUser !== working) {
+						working = prunedUser;
+						workingBytes = measurePayloadBytes(working);
+						if (workingBytes !== null && workingBytes <= limitBytes) {
+							if (typeof userOnPayload === "function") {
+								return (userOnPayload as (p: unknown, m: unknown) => unknown)(working, model);
+							}
+							return working;
+						}
+					}
 				}
 			}
 			const measuredFinal = measurePayloadBytes(working);

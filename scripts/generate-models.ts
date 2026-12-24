@@ -40,7 +40,7 @@ import type { GeneratedModelEntry } from "../src/fetch-models.ts";
 import { NON_CHAT_MODEL_IDS } from "../src/fetch-models.ts";
 import { buildModelFacts, overrideFieldKeys } from "../src/model-facts-core.ts";
 import type { ManualModelOverride } from "./manual-overrides.ts";
-import { MODEL_DETAIL_NOTES, MANUAL_OVERRIDES } from "./manual-overrides.ts";
+import { IMAGE_RESIZE_MAX_BYTES, IMAGE_RESIZE_NOTE, MODEL_DETAIL_NOTES, MANUAL_OVERRIDES } from "./manual-overrides.ts";
 import { MODEL_FACTS } from "./model-facts.ts";
 
 const CATALOG_SOURCE = "scripts/manual-overrides.ts";
@@ -202,15 +202,51 @@ function buildEntry(modelId: string, override: ManualModelOverride): GeneratedMo
 		...(isClassifier ? { type: "classifier" as const } : {}),
 		input: [...(override.input ?? ["text"])],
 		cost: override.cost ?? { ...QDIV0_CATALOG_COST },
+		// Every image-input chat model carries the measured-request-size resize
+		// ceiling (fix 2, wedge session 01a2a920): pi's host re-scales each image
+		// entering history to `inputLimits.images.resize.maxBytes`; without it the
+		// host default (4.5 MiB base64) let five 2–3.3 MB frames reach 9.38 MB.
+		// An override may pin its own resize; the derived default appends the
+		// provenance note so the generated entry stays self-contained.
+		...(override.input?.includes("image") && override.type !== "classifier"
+			? {
+					inputLimits: {
+						images: {
+							resize: {
+								...(override.inputLimits?.images?.resize ?? { maxBytes: IMAGE_RESIZE_MAX_BYTES }),
+							},
+							...(override.inputLimits?.images?.maxPerRequest !== undefined
+								? { maxPerRequest: override.inputLimits.images.maxPerRequest }
+								: {}),
+						},
+					},
+				}
+			: {}),
+		// Classifier rows keep their override's inputLimits VERBATIM: the System
+		// One transport caps images with the measured maxPerRequest (4 / 32) and
+		// classifier media never accumulates in chat history, so no derived
+		// resize ceiling applies.
+		...(override.type === "classifier" && override.inputLimits
+			? { inputLimits: structuredClone(override.inputLimits) }
+			: {}),
 		contextWindow: override.contextWindow!,
 		maxTokens: override.maxTokens!,
 		...(override.reasoningEffortValues !== undefined
 			? { reasoningEffortValues: [...override.reasoningEffortValues] }
 			: {}),
 		...(override.thinkingLevelMap ? { thinkingLevelMap: { ...override.thinkingLevelMap } } : {}),
-		...(override.inputLimits ? { inputLimits: structuredClone(override.inputLimits) } : {}),
 		compat: buildCompat(override),
-		notes: [QDIV0_COMPAT_NOTE, QDIV0_COST_NOTE, ...(detail ? [`detail: "${modelId}" — ${detail}`] : []), override.note],
+		notes: [
+			QDIV0_COMPAT_NOTE,
+			QDIV0_COST_NOTE,
+			...(override.input?.includes("image") &&
+			override.type !== "classifier" &&
+			override.inputLimits?.images?.resize === undefined
+				? [IMAGE_RESIZE_NOTE]
+				: []),
+			...(detail ? [`detail: "${modelId}" — ${detail}`] : []),
+			override.note,
+		],
 	};
 }
 

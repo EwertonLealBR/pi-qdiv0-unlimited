@@ -60,6 +60,12 @@ export interface ManualModelOverride {
 	inputLimits?: {
 		images?: {
 			maxPerRequest?: number;
+			/**
+			 * pi's per-image resize options (pi-ai `ModelImageResizeOptions`):
+			 * `{ maxBytes }` is the base64 ceiling the host re-scales every
+			 * entering image to — see IMAGE_RESIZE_MAX_BYTES below.
+			 */
+			resize?: { maxBytes?: number };
 		};
 	};
 	/** Per-token cost (USD/Mtok). QDivZero bills AI Credits from a pool, never per-token USD, and the unlimited tier costs 0 credits — so 0 on every catalog model (measured, see the credits probe in each note). */
@@ -132,6 +138,32 @@ export interface ManualModelOverride {
  */
 const MEASURED_2026_12_09 =
 	"measured live against https://api.qdiv0.com/v1 with the maintainer's key on 2026-12-09 (probe scripts in /tmp/qdiv0-probe, reproduced by hand per the AGENTS.md probing procedure)";
+
+/**
+ * IMAGE_RESIZE_LIMITS — the per-image resize ceiling declared on every
+ * image-input chat model (fix 2 of the request-size wedge, 2026-12-24).
+ *
+ * Why: pi's host re-scales EVERY image entering history (read tool and
+ * tool-result normalize path, dist/utils/tool-result-images.js) down to the
+ * model's `inputLimits.images.resize` options; without a declared cap it uses
+ * the host default (2000x2000 px, 4.5 MiB base64), which left video-frame
+ * reads of 2–3.3 MB untouched — five of them put the serialized request at
+ * 9.38 MB against the 4.5 MB gateway limit and wedged PI WEB session 01a2a920
+ * terminally.
+ *
+ * The value is POLICY, not a gateway measurement: QDivZero accepts multi-MB
+ * images (the 2026-12-09 red-PNG probe and the wedge's own frames both went
+ * through), so the ceiling protects the REQUEST SIZE, not acceptance. It is
+ * chosen against the measured 4.5 MB request limit: a 1,000,000-byte (base64)
+ * per-image cap keeps four frames (~4.0 MB serialized) under the limit while
+ * leaving detail well above what a QA-round-trip needs (the gateway sees the
+ * same lossless PNG pi would have sent after a mild re-encode). The gateway
+ * does not document a per-image limit for chat rows; when it does, re-probe
+ * and adopt the measured number.
+ */
+export const IMAGE_RESIZE_MAX_BYTES = 1_000_000;
+export const IMAGE_RESIZE_NOTE =
+	"inputLimits.images.resize: NOT a gateway measurement — a policy ceiling protecting the request-size limit (measured 4.5 MB serialised; the 2026-12-24 wedge session 01a2a920 put five screenshot/video-frame PNGs at 9.38 MB and the gateway deterministically 503s past ~5 MB). pi's host re-scales every entering image to this base64 ceiling (host default without a declaration: 4.5 MiB, which left 2–3.3 MB frames untouched). 1000000 bytes/image keeps four frames under the request limit; re-probe when the gateway documents a per-image chat limit.";
 
 /** Detail notes for the generated catalog (MODEL_DETAIL_NOTES), one per catalog model. */
 export const MODEL_DETAIL_NOTES: Record<string, string> = {};
