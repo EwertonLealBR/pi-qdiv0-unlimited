@@ -309,8 +309,32 @@ function isImagePart(part: unknown): boolean {
 	);
 }
 
-export function pruneToolResultMedia(payload: unknown): unknown {
+// A user attachment can have exactly the same wire shape as synthesized
+// tool media. Protect matching data URLs only for that ambiguous caption.
+function userAttachments(context: unknown): Set<string> {
+	const urls = new Set<string>();
+	if (!isObject(context) || !Array.isArray(context.messages)) return urls;
+	for (const msg of context.messages) {
+		if (!isObject(msg) || msg.role !== "user" || !Array.isArray(msg.content)) continue;
+		const first = msg.content.find((p: unknown) => isObject(p) && !(p.type === "text" && p.text === ""));
+		if (!isObject(first) || first.type !== "text" || first.text !== TOOL_RESULT_MEDIA_LEAD) continue;
+		for (const part of msg.content) {
+			if (
+				isObject(part) &&
+				part.type === "image" &&
+				typeof part.data === "string" &&
+				typeof part.mimeType === "string"
+			) {
+				urls.add(`data:${part.mimeType};base64,${part.data}`);
+			}
+		}
+	}
+	return urls;
+}
+
+export function pruneToolResultMedia(payload: unknown, context?: unknown): unknown {
 	if (!isObject(payload) || !Array.isArray(payload.messages)) return payload;
+	const protectedUrls = userAttachments(context);
 	let changed = false;
 	const messages = payload.messages.map((message: unknown, index: number) => {
 		if (!isObject(message)) return message;
@@ -335,6 +359,17 @@ export function pruneToolResultMedia(payload: unknown): unknown {
 			if (!isObject(lead) || (lead as { type?: unknown }).type !== "text") return message;
 			if ((lead as { text?: unknown }).text !== TOOL_RESULT_MEDIA_LEAD) return message;
 			if (!content.some(isImagePart)) return message;
+			if (
+				protectedUrls.size &&
+				content.some(
+					(p: unknown) =>
+						isObject(p) &&
+						isObject(p.image_url) &&
+						typeof p.image_url.url === "string" &&
+						protectedUrls.has(p.image_url.url),
+				)
+			)
+				return message;
 			changed = true;
 			const parts = content.map((part: unknown) =>
 				isImagePart(part) ? { type: "text", text: WITHOUT_MEDIA_LIMIT_MARKER } : (part as Record<string, unknown>),
@@ -431,7 +466,7 @@ export function withRequestSizeGuard(
 	const limitBytes = resolveMaxRequestBytes(options);
 	const spillDir = options.spillDir ?? defaultSpillDir();
 	const pruneUserMedia = resolvePruneUserMedia(options);
-	const guardPayload = <TOptions extends object | undefined>(streamOptions: TOptions): TOptions => {
+	const guardPayload = <TOptions extends object | undefined>(streamOptions: TOptions, context: unknown): TOptions => {
 		const opts = { ...((streamOptions ?? {}) as Record<string, unknown>) };
 		const sessionId =
 			options.sessionId ??
@@ -445,7 +480,7 @@ export function withRequestSizeGuard(
 				// media (images the model already received and answered) and
 				// re-measure. The smallest `tool` message rides along: the overflow
 				// is the media pile, not the text the model reads.
-				const pruned = pruneToolResultMedia(working);
+				const pruned = pruneToolResultMedia(working, context);
 				if (pruned !== working) working = pruned;
 				let workingBytes = measurePayloadBytes(working);
 				if (workingBytes !== null && workingBytes <= limitBytes) {
@@ -488,7 +523,8 @@ export function withRequestSizeGuard(
 
 	return {
 		...api,
-		stream: (model, context, streamOptions) => api.stream(model, context, guardPayload(streamOptions)),
-		streamSimple: (model, context, streamOptions) => api.streamSimple(model, context, guardPayload(streamOptions)),
+		stream: (model, context, streamOptions) => api.stream(model, context, guardPayload(streamOptions, context)),
+		streamSimple: (model, context, streamOptions) =>
+			api.streamSimple(model, context, guardPayload(streamOptions, context)),
 	};
 }
