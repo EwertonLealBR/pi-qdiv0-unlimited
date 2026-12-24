@@ -5,11 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [1.11.2] - 2026-12-24
 
 ### Fixed
 
-- Request-size guard wedge recovery: when the serialized request exceeds the size limit, the guard now prunes **already-answered tool-result media** (images accumulated on `tool` messages — the measured QA-frame loop that reached 8.0 MB and failed every subsequent turn) before failing. Each pruned image is replaced by a short text marker; the request ships when the prune fits, and still fails fast (terminal, byte-counted) when it cannot. User-attached images are never pruned, under-limit requests pass through byte-identical, and both image shapes are handled (the pi transcript block and the OpenAI wire part). Reported upstream for core adoption at gtrabanco/pi-provider-core#1.
+- Request-size guard wedge recovery: when the serialized request exceeds the size limit, the guard now prunes **already-answered tool-result media** (images accumulated on `tool` messages — the measured QA-frame loop that reached 8.0 MB and failed every subsequent turn) before failing. Each pruned image is replaced by a short text marker; the request ships when the prune fits, and still fails fast (terminal, byte-counted) when it cannot. User-attached images are never pruned, under-limit requests pass through byte-identical, and both image shapes are handled (the pi transcript block and the OpenAI wire part). Reported upstream for core adoption at gtrabanco/pi-provider-core#1. (#19)
+- Catalog refresh 2026-12-24: GLM 5.4 measured live (full 7-level effort ladder, max_tokens ceiling 262144 accepted, tool calling verified) replacing the 2026-12-17 DECLARED note; deepseek-v4.1-flash-1017 re-read as free (0/0 credits per Mtok, region EU); dated provenance re-reads for the flash-0731 and glm-5.4 credit rates; issue #20 ceiling test now pins glm-5.4 at 262144 (#16)
 
 ## [1.11.1] - 2026-12-22
 
