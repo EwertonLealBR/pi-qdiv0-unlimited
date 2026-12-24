@@ -53,10 +53,13 @@ describe("issue #20 pattern — the unlimited models' measured output ceiling", 
 		expect(subscription.length).toBe(21);
 		// The 2026-12-22 rows carry 262144: inkling-2-small measured it
 		// (max_tokens 262144 answered HTTP 200) and qwen4-35-max-context
-		// declares the Qwen4 35B family value (every probe 503).
+		// declares the Qwen4 35B family value (every probe 503). GLM 5.4
+		// joined on 2026-12-24: max_tokens 131072 AND 262144 both answered
+		// HTTP 200, so its measured ceiling exceeds the 131072 family value.
 		const ceiling262 = new Set([
 			"subscription:thinkingmachines/inkling-2-small",
 			"subscription:qwen/qwen4-35-max-context",
+			"subscription:z.ai/glm-5.4",
 		]);
 		for (const entry of subscription) {
 			if (entry.type === "classifier") continue;
