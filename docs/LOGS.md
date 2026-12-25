@@ -390,3 +390,9 @@
 
 ## 2026-12-25T20:59:19Z — main — narrative (log-session) — uncommitted close delta
 - **→ Next:** close-gate requires an uncommitted append; the substance is in the committed 20:59:19Z receipt above (f215cf6). No other deltas: issue #6 mirror verified NaN-free, admission wired per contract.
+
+## 2026-12-25T21:04:00Z — main — manual (log-session) — close receipt
+- **Commits:** 0 code this session; this append is the only uncommitted delta at close time (close gate appends-aline: committed by close itself)
+- **Files:** docs/LOGS.md (this append only)
+- **Summary:** Close receipt for the Q&A session: PR #10 (pi-1-11-0-align) closes issue #9 only at merge; issue #11 remains open deliberately pending stable gateway probes (no fabricated limits).
+- **→ Next:** Merge PR #10 into main; re-probe the two degraded models; then the PR that closes issue #11.
