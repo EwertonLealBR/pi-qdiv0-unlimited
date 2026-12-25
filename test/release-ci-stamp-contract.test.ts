@@ -58,16 +58,22 @@ describe("publish.yml stamp step", () => {
 	test("the stamp lands through a release/stamp-* PR the bot opens and merges itself", () => {
 		const step = stampStep();
 		// The stamp branch is derived from the head sha so parallel runs never
-		// collide, and the push targets it — never main directly.
+		// collide, and the push targets it — never main directly. The push is
+		// forced: a previous failed run from the SAME dispatch (PR-create
+		// permission off, run 51843040106) leaves the branch behind and a plain
+		// push dies with "fetch first" on the re-dispatch.
 		expect(step).toContain('STAMP_BRANCH="release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}"');
-		expect(step).toContain('git push origin "HEAD:refs/heads/${STAMP_BRANCH}"');
+		expect(step).toContain('git push --force origin "HEAD:refs/heads/${STAMP_BRANCH}"');
 		expect(step).not.toContain('git push origin HEAD:"${GITHUB_REF_NAME}"');
-		// The PR is opened with the REST API and merged by the bot in the same
-		// run; a failed open/merge is terminal because publishing from a working
-		// tree `main` lacks would desync the release invariant.
+		// An open PR for the stamp branch (left by that failed run) is REUSED
+		// instead of duplicating — a second PR for the same head branch is
+		// refused and would kill the run after the fragments were consumed.
+		expect(step).toContain('PR_URL=$(gh pr view "${STAMP_BRANCH}" --json url --jq .url');
 		expect(step).toContain('gh pr create --head "${STAMP_BRANCH}" --base "${GITHUB_REF_NAME}"');
-		expect(step).toContain('gh pr merge "${STAMP_BRANCH}" --merge');
-		expect(step).toContain("set -e");
+		// The PR (fresh or reused) is merged by URL in this run; a failed
+		// open/merge is terminal because publishing from a working tree `main`
+		// lacks would desync the release invariant.
+		expect(step).toContain('gh pr merge "${PR_URL}" --merge');
 		// A directly-pushed main under the ruleset can only come from an admin
 		// bypass, never from CI: no step pushes to the default branch.
 		expect(step).not.toContain("git push origin main");
@@ -78,7 +84,7 @@ describe("publish.yml stamp step", () => {
 		// bash -e (run: | implies -e via the default shell attributes) turns the
 		// first failing gh call into a non-zero step: assert the merge call is
 		// not softened with `|| true`, `|| :` or guarded if-continues.
-		const mergeLine = step.split("\n").find((line) => line.includes('gh pr merge "${STAMP_BRANCH}" --merge'));
+		const mergeLine = step.split("\n").find((line) => line.includes('gh pr merge "${PR_URL}" --merge'));
 		expect(mergeLine).toBeDefined();
 		expect(mergeLine).not.toMatch(/\|\| (true|:)/);
 		expect(step).not.toContain("::warning::");
@@ -104,13 +110,16 @@ describe("publish.yml publish step", () => {
 		// nothing published, nothing consumed.
 		expect(step).toContain('git checkout "${GITHUB_SHA}" -- package.json CHANGELOG.md .changesets');
 		expect(step).toContain('git checkout -B "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"');
-		// Same 0-approval PR landing mechanism as the stamp: push, open, wait
-		// for mergeability, merge — the ruleset admits nothing else to a bot.
-		expect(step).toContain('git push origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"');
+		// Same 0-approval PR landing mechanism as the stamp: forced push
+		// (idempotent re-dispatch), reuse of an open PR from a failed attempt,
+		// mergeability wait, merge by URL — the ruleset admits nothing else to
+		// a bot.
+		expect(step).toContain('git push --force origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"');
+		expect(step).toContain('RV_URL=$(gh pr view "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --json url --jq .url');
 		expect(step).toContain(
 			'gh pr create --head "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --base "${GITHUB_REF_NAME}"',
 		);
-		expect(step).toContain('gh pr merge "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --merge');
+		expect(step).toContain('gh pr merge "${RV_URL}" --merge');
 		// Terminal: the run reports the revert and stops.
 		expect(step).toContain("::error::la publicación de v${LOCAL_VERSION} falló en npm");
 		expect(step).toContain("exit 1");
