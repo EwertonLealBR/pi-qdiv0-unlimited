@@ -381,3 +381,9 @@
 - **Summary:** Q&A-only session on main: owner asked whether the open PR (pi-1-11-0-align, PR #10) closes both issues #9 and #11 — answered NO, deliberately: its body starts with 'Closes #9.' only. Issue #9 (catalog refresh 2026-12-22) is fully delivered in the PR; issue #11 (probe and catalogue inkling-2-small + qwen4-35-max-context) stays open on purpose — the gateway was degraded (503/timeouts) during probes and the repo rule forbids fabricating limits, so the PR documents them as pending. Also noted the auto-close keyword only fires when the PR merges into the default branch.
 - **Decisions:** No code, catalog or journal-structure change: a pure question got a pure answer, with forge evidence (gh pr view / gh issue view) instead of assumptions. Nothing appended beyond this entry.
 - **→ Next:** Owner merges PR #10 into main (issue #9 auto-closes there); re-probe the two degraded models with the already-granted credit budget and only then open the PR that closes issue #11.
+
+## 2026-12-25T21:02:00Z — main — manual (log-session) — close receipt
+- **Commits:** 0 code this session; entry above (20:59:55Z) committed alongside this receipt by the close gate
+- **Files:** docs/LOGS.md (append only)
+- **Summary:** Close receipt for the Q&A session: PR #10 (pi-1-11-0-align) closes issue #9 only at merge; issue #11 remains open deliberately pending stable gateway probes (no fabricated limits).
+- **→ Next:** Merge PR #10 into main; re-probe the two degraded models; then the PR that closes issue #11.
