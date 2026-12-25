@@ -407,3 +407,10 @@
 ## 2026-12-25T21:01:23Z — main — auto (close receipt)
 - **Commits:** 0 new this close turn — the 21:00:58Z narrative entry above (91953d0) is this session's record; nothing further pending
 - **Files:** —
+
+## 2026-12-25T21:01:45Z — main — narrative (close receipt)
+- **Commits:** 0 new this close turn — the 21:00:58Z narrative (91953d0) plus its auto receipt (f43887b) are this session's completed record; nothing pending
+- **Files:** —
+- **Summary:** Session's substance: publish CI GH013 root-caused (GITHUB_TOKEN can't bypass the main ruleset; bypass = repo admins only) and fixed in dbac88e (stamp step optional, skip_changesets=true = stamped locally); v1.10.5 stamped locally and shipped (tag v1.10.5, publish run 50697654428 green, npm latest verified 1.10.5, forge-checked this turn). Owner's loop worry verified clean: exactly two Publish runs total.
+- **Decisions:** Stamp locally with the maintainer identity and let CI publish only — the 2026-12-17 main-protection decision stands. The idempotent stamp-PR route (PR #30, v1.11.4 cycle) since superseded this path as the preferred release flow.
+- **→ Next:** Next release goes through the idempotent stamp-PR route (PR #30); the GitHub-App-as-bypass-actor alternative remains an owner-side UI step.
