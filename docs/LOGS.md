@@ -403,3 +403,7 @@
 - **Summary:** Owner reported publish run 50697263473 failing. Root cause (not code): the main ruleset only lets repo admins bypass, and github-actions[bot]'s GITHUB_TOKEN can never bypass (the Actions Integration actor is rejected on user-owned repos), so the stamp step's `git push origin HEAD:main` always died with GH013. Fixed in dbac88e: stamp step optional (no RELEASE_ARGS + no pending fragments → skip commit/push, continue to publish) and `skip_changesets=true` alone means "stamped locally". Release flow ran locally: `bun run release` (v1.10.5, issue #6 fragment) + push + tag v1.10.5; CI publish run 50697654428 green and npm latest = 1.10.5, all forge-verified this turn. Owner's "loop" worry checked: only two Publish runs ever existed (the failed one and the successful dispatch), no re-dispatch storm.
 - **Decisions:** Stamp locally with the maintainer identity (ruleset bypass) and let CI publish only — the main-protection decision (2026-12-17) stands untouched. Later sessions superseded this skip_changesets path with the idempotent stamp-PR route (PR #30, v1.11.4 cycle), which is now the preferred release route.
 - **→ Next:** For CI-driven stamping use the idempotent stamp-PR route (PR #30); the GitHub-App-as-bypass-actor alternative remains an owner-side UI step if direct stamping is ever wanted again.
+
+## 2026-12-25T21:01:23Z — main — auto (close receipt)
+- **Commits:** 0 new this close turn — the 21:00:58Z narrative entry above (91953d0) is this session's record; nothing further pending
+- **Files:** —
