@@ -474,3 +474,29 @@ describe("request-size guard: opt-in progressive user-media pruning (fix 3)", ()
 		}
 	});
 });
+
+test("a real attachment matching the pi-ai caption must not bypass the size error", async () => {
+	const data = "A".repeat(4096);
+	const payload = { messages: toolImageResultWire(1, data.length) };
+	const context = {
+		messages: [
+			{ role: "assistant", content: [{ type: "toolCall", id: "call_1", name: "read", arguments: {} }] },
+			{
+				role: "toolResult",
+				toolCallId: "call_1",
+				toolName: "read",
+				content: [{ type: "text", text: payload.messages[1]!.content }],
+			},
+			{
+				role: "user",
+				content: [
+					{ type: "text", text: SYNTHESIZED_TOOL_MEDIA_LEAD },
+					{ type: "image", mimeType: "image/png", data },
+				],
+			},
+		],
+	};
+	const api = withRequestSizeGuard(scriptedApi(payload), { maxBytes: 2048, pruneUserMedia: false });
+	const send = async () => await api.stream({ id: "m" } as never, context as never, {});
+	await expect(send()).rejects.toBeInstanceOf(RequestSizeLimitError);
+});
