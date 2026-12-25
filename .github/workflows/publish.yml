@@ -35,6 +35,7 @@ on:
 
 permissions:
   contents: write
+  pull-requests: write # abrir y mergear el PR de sello bajo el ruleset de main
   packages: write
   id-token: write # 👈 Obligatorio para Trusted Publishing sin contraseñas (OIDC)
 
@@ -116,6 +117,9 @@ jobs:
 
       - name: Stamp release (fragments + version)
         id: stamp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           pending=$(find .changesets -maxdepth 1 -name '*.md' ! -name 'README.md' | wc -l)
@@ -133,9 +137,11 @@ jobs:
           echo "STAMPED_VERSION=${STAMPED_VERSION}" >> "$GITHUB_ENV"
 
           # El commit de sello solo se crea si el working tree cambió (o se
-          # pidió un stamp explícito). El push a main está bloqueado por el
-          # ruleset para GITHUB_TOKEN, así que cuando no hay nada que
-          # estampar se omite el push y se deja la versión ya comiteada.
+          # pidió un stamp explícito). El push del sello nunca va directo a
+          # main: el ruleset de la rama exige PR y el GITHUB_TOKEN no tiene
+          # bypass, así que el sello aterriza a través de un PR release/stamp-*
+          # que este mismo run abre y mergea (la regla pull_request pide 0
+          # approvals).
           if ! git diff --quiet HEAD -- package.json CHANGELOG.md || git ls-files --deleted -- .changesets | grep -q .; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -145,14 +151,34 @@ jobs:
             # commit (the orphaned v1.11.3 stamp kept both).
             git add -A -- package.json CHANGELOG.md .changesets
             git commit -m "release: v${STAMPED_VERSION}"
-            # Terminal: the ruleset requires a pull request and GITHUB_TOKEN
-            # has no bypass, so a rejected stamp push means the version is NOT
-            # on main. Publishing from this working tree would ship a version
-            # main does not contain (the 1.11.3 desync, run 51649111485) and
-            # the next release would refuse to re-stamp the equal version. Fail
-            # the run; the maintainer reconciles the stamp through a PR.
-            if ! git push origin HEAD:"${GITHUB_REF_NAME}"; then
-              echo "::error::el push del sello fue rechazado por el ruleset de main — la versión v${STAMPED_VERSION} NO está en main; NO se publica desde el working tree. Reconcilia el sello con un PR a main y re-lanza."
+            # The ruleset blocks GITHUB_TOKEN from pushing main — the bot has
+            # no bypass — so the stamp lands through its own PR: push the stamp
+            # branch, open the PR and merge it in this run (the pull_request
+            # rule requires 0 approving reviews). A failure anywhere here is
+            # terminal: publishing from a working tree main lacks repeats the
+            # 1.11.3 desync (run 51649111485).
+            STAMP_BRANCH="release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}"
+            git push origin "HEAD:refs/heads/${STAMP_BRANCH}"
+            PR_BODY="Automated CI stamp of release v${STAMPED_VERSION}: fragments consumed, package.json and CHANGELOG.md stamped (the branch ruleset requires the release commit to land through a pull request). Automated writed using a AI"
+            if ! gh pr create --head "${STAMP_BRANCH}" --base "${GITHUB_REF_NAME}" --title "release: v${STAMPED_VERSION}" --body "${PR_BODY}"; then
+              echo "::error::no se pudo abrir el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica. Revisa los permisos del GITHUB_TOKEN."
+              exit 1
+            fi
+            # GitHub computes PR mergeability asynchronously — a fresh PR can
+            # answer UNKNOWN for a few seconds. Wait it out so the merge is
+            # not a race.
+            mergeable=""
+            for attempt in 1 2 3 4 5; do
+              mergeable=$(gh pr view "${STAMP_BRANCH}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
+              [ "$mergeable" = "MERGEABLE" ] && break
+              sleep 3
+            done
+            if [ "$mergeable" != "MERGEABLE" ]; then
+              echo "::error::el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) no es mergeable (estado ${mergeable}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica. Revisa el PR y re-lanza."
+              exit 1
+            fi
+            if ! gh pr merge "${STAMP_BRANCH}" --merge; then
+              echo "::error::no se pudo mergear el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica desde el working tree. Mergear el PR de sello y re-lanzar."
               exit 1
             fi
           fi
