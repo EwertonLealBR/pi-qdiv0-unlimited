@@ -470,3 +470,11 @@
 - **Summary:** Cold-jump 400 root-caused across four owner reports and FIXED: all nine gateway "no public diagnostic" 400s were cold first requests of fresh sessions (sink evidence, 9 of ~7,088 large attempts on 2026-12-16); shipped the cold-start retry guard (src/cold-jump-retry.ts, re-invokes the stream up to twice on the measured signature, zero-usage requirement, wired outside the attempt tap), end-to-end verified cold-400 -> 200 -> stop; version stays 1.10.0.
 - **Decisions:** Stream-layer retry instead of fetch-delegation (self-recursion); zero-usage signature so real allocations never re-send; guard outside the issue-#49 tap so evidence records every attempt; no changeset fragment yet (released-surface fix pending PR).
 - **Next:** Branch + PR for bece290/fb78efc changesets, then owner verifies a fresh webs unit-lane session survives its first turn; fragments consumed via the stamp-PR release route.
+
+## 2026-12-25T21:47:44Z — main — manual (re-append; prior identical copy committed at 95c3ea5 raced a parallel session's close, its content is included in HEAD already)
+
+- **Commits:** 0
+- **Files:** —
+- **Summary:** Cold-jump 400 root-caused across four owner reports and FIXED: all nine gateway "no public diagnostic" 400s were cold first requests of fresh sessions (sink evidence, 9 of ~7,088 large attempts on 2026-12-16); shipped the cold-start retry guard (src/cold-jump-retry.ts, re-invokes the stream up to twice on the measured signature, zero-usage requirement, wired outside the attempt tap), end-to-end verified cold-400 -> 200 -> stop; version stays 1.10.0.
+- **Decisions:** Stream-layer retry instead of fetch-delegation (self-recursion); zero-usage signature so real allocations never re-send; guard outside the issue-#49 tap so evidence records every attempt; no changeset fragment yet (released-surface fix pending PR).
+- **Next:** Branch + PR for bece290/fb78efc changesets, then owner verifies a fresh webs unit-lane session survives its first turn; fragments consumed via the stamp-PR release route.
