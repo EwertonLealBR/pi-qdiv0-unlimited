@@ -158,18 +158,28 @@ jobs:
             # terminal: publishing from a working tree main lacks repeats the
             # 1.11.3 desync (run 51649111485).
             STAMP_BRANCH="release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}"
-            git push origin "HEAD:refs/heads/${STAMP_BRANCH}"
+            # Force: a previous failed run from the SAME dispatch (e.g. the
+            # PR-create permission was off, run 51843040106) leaves the branch
+            # on the remote and a plain push dies with "fetch first" on the
+            # re-dispatch. The branch only ever holds this run's stamp commit.
+            git push --force origin "HEAD:refs/heads/${STAMP_BRANCH}"
             PR_BODY="Automated CI stamp of release v${STAMPED_VERSION}: fragments consumed, package.json and CHANGELOG.md stamped (the branch ruleset requires the release commit to land through a pull request). Automated writed using a AI"
-            if ! gh pr create --head "${STAMP_BRANCH}" --base "${GITHUB_REF_NAME}" --title "release: v${STAMPED_VERSION}" --body "${PR_BODY}"; then
-              echo "::error::no se pudo abrir el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica. Revisa los permisos del GITHUB_TOKEN."
-              exit 1
+            # Reuse an open PR for this branch (left by a failed attempt of
+            # the same dispatch) — a second PR for the same head is refused
+            # and would kill the run after the fragments were consumed.
+            PR_URL=$(gh pr view "${STAMP_BRANCH}" --json url --jq .url 2>/dev/null || echo "")
+            if [ -z "$PR_URL" ]; then
+              if ! PR_URL=$(gh pr create --head "${STAMP_BRANCH}" --base "${GITHUB_REF_NAME}" --title "release: v${STAMPED_VERSION}" --body "${PR_BODY}"); then
+                echo "::error::no se pudo abrir el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica. Revisa los permisos del GITHUB_TOKEN (Settings → Actions → Workflow permissions → Allow GitHub Actions to create and approve pull requests)."
+                exit 1
+              fi
             fi
             # GitHub computes PR mergeability asynchronously — a fresh PR can
             # answer UNKNOWN for a few seconds. Wait it out so the merge is
             # not a race.
             mergeable=""
             for attempt in 1 2 3 4 5; do
-              mergeable=$(gh pr view "${STAMP_BRANCH}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
+              mergeable=$(gh pr view "${PR_URL}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
               [ "$mergeable" = "MERGEABLE" ] && break
               sleep 3
             done
@@ -177,7 +187,7 @@ jobs:
               echo "::error::el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) no es mergeable (estado ${mergeable}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica. Revisa el PR y re-lanza."
               exit 1
             fi
-            if ! gh pr merge "${STAMP_BRANCH}" --merge; then
+            if ! gh pr merge "${PR_URL}" --merge; then
               echo "::error::no se pudo mergear el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica desde el working tree. Mergear el PR de sello y re-lanzar."
               exit 1
             fi
@@ -224,14 +234,17 @@ jobs:
               git checkout -B "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" "origin/${GITHUB_REF_NAME}"
               git checkout "${GITHUB_SHA}" -- package.json CHANGELOG.md .changesets
               git commit -m "revert release stamp v${LOCAL_VERSION}: npm publish failed — fragments restored (nothing published, nothing consumed)"
-              git push origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"
-              if ! gh pr create --head "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --base "${GITHUB_REF_NAME}" --title "revert release stamp v${LOCAL_VERSION}" --body "npm publish failed for v${LOCAL_VERSION} (registry: ${NOW_PUBLISHED}). The CI stamp is reverted: package.json and CHANGELOG.md back to the triggered sha, consumed fragments restored to .changesets/. Nothing published, nothing consumed. Automated writed using a AI"; then
-                echo "::error::no se pudo abrir el PR de reversión del sello — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano: restaurar package.json/CHANGELOG.md al sha ${GITHUB_SHA} y devolver los fragments a .changesets/."
-                exit 1
+              git push --force origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"
+              RV_URL=$(gh pr view "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --json url --jq .url 2>/dev/null || echo "")
+              if [ -z "$RV_URL" ]; then
+                if ! RV_URL=$(gh pr create --head "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --base "${GITHUB_REF_NAME}" --title "revert release stamp v${LOCAL_VERSION}" --body "npm publish failed for v${LOCAL_VERSION} (registry: ${NOW_PUBLISHED}). The CI stamp is reverted: package.json and CHANGELOG.md back to the triggered sha, consumed fragments restored to .changesets/. Nothing published, nothing consumed. Automated writed using a AI"); then
+                  echo "::error::no se pudo abrir el PR de reversión del sello — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano: restaurar package.json/CHANGELOG.md al sha ${GITHUB_SHA} y devolver los fragments a .changesets/."
+                  exit 1
+                fi
               fi
               mergeable=""
               for attempt in 1 2 3 4 5; do
-                mergeable=$(gh pr view "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
+                mergeable=$(gh pr view "${RV_URL}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
                 [ "$mergeable" = "MERGEABLE" ] && break
                 sleep 3
               done
@@ -239,7 +252,7 @@ jobs:
                 echo "::error::el PR de reversión (release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}) no es mergeable (estado: ${mergeable}) — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano."
                 exit 1
               fi
-              if ! gh pr merge "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --merge; then
+              if ! gh pr merge "${RV_URL}" --merge; then
                 echo "::error::no se pudo mergear el PR de reversión del sello — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano."
                 exit 1
               fi
