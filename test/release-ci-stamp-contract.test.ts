@@ -36,6 +36,15 @@ function stampStep(): string {
 	return next === -1 ? workflow.slice(start) : workflow.slice(start, next);
 }
 
+/** The body of the `Publish if version changed` step. */
+function publishStep(): string {
+	const workflow = readFileSync(join(ROOT, ".github", "workflows", "publish.yml"), "utf8");
+	const start = workflow.indexOf("Publish if version changed");
+	expect(start).toBeGreaterThan(0);
+	const next = workflow.indexOf("- name:", start);
+	return next === -1 ? workflow.slice(start) : workflow.slice(start, next);
+}
+
 describe("publish.yml stamp step", () => {
 	test("the stamp commit stages the fragments the CLI deleted from disk", () => {
 		const step = stampStep();
@@ -78,5 +87,50 @@ describe("publish.yml stamp step", () => {
 		expect(step).toContain("::error::no se pudo abrir el PR de sello");
 		expect(step).toContain("::error::no se pudo mergear el PR de sello");
 		expect(step).toContain("::error::el PR de sello");
+	});
+
+	test("the stamp step marks that it stamped so publish can decide the revert", () => {
+		const step = stampStep();
+		expect(step).toContain('echo "STAMPED=1" >> "$GITHUB_ENV"');
+	});
+});
+
+describe("publish.yml publish step", () => {
+	test("a failed publish reverts the CI stamp on main through a bot-merged revert PR", () => {
+		const step = publishStep();
+		expect(step).toContain("stamp_revert");
+		// The revert restores the pre-stamp content of every stamped path —
+		// including the consumed fragments, which must return to disk:
+		// nothing published, nothing consumed.
+		expect(step).toContain('git checkout "${GITHUB_SHA}" -- package.json CHANGELOG.md .changesets');
+		expect(step).toContain('git checkout -B "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"');
+		// Same 0-approval PR landing mechanism as the stamp: push, open, wait
+		// for mergeability, merge — the ruleset admits nothing else to a bot.
+		expect(step).toContain('git push origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"');
+		expect(step).toContain(
+			'gh pr create --head "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --base "${GITHUB_REF_NAME}"',
+		);
+		expect(step).toContain('gh pr merge "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --merge');
+		// Terminal: the run reports the revert and stops.
+		expect(step).toContain("::error::la publicación de v${LOCAL_VERSION} falló en npm");
+		expect(step).toContain("exit 1");
+	});
+
+	test("the revert only fires when this run stamped — and only when npm never received the version", () => {
+		const step = publishStep();
+		// A locally-stamped (skip_changesets) run has nothing on main to undo.
+		expect(step).toContain('[ "${STAMPED:-}" = "1" ]');
+		// npm publish can fail after uploading: re-query the registry before
+		// reverting — a version that landed stays (reverting would desync the
+		// other way: npm ahead of main).
+		expect(step).toContain("NOW_PUBLISHED");
+		expect(step).toContain("NO se revierte el sello");
+	});
+
+	test("tag failures after a successful publish never revert — the version is live on npm", () => {
+		const step = publishStep();
+		const tail = step.slice(step.indexOf("# Crear tag de Git"));
+		expect(tail).toContain("No requiere revert");
+		expect(tail).not.toContain("stamp_revert");
 	});
 });

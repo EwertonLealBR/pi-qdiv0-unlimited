@@ -181,9 +181,15 @@ jobs:
               echo "::error::no se pudo mergear el PR de sello (release/stamp-v${STAMPED_VERSION}-${GITHUB_SHA}) — la versión v${STAMPED_VERSION} NO está en main; NO se publica desde el working tree. Mergear el PR de sello y re-lanzar."
               exit 1
             fi
+            # Mark that THIS run stamped main; the publish step reverts the
+            # stamp through a bot-merged PR if npm rejects the version.
+            echo "STAMPED=1" >> "$GITHUB_ENV"
           fi
 
       - name: Publish if version changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           PACKAGE_NAME=$(bun -e "console.log(require('./package.json').name)")
           LOCAL_VERSION=$(bun -e "console.log(require('./package.json').version)")
@@ -198,9 +204,54 @@ jobs:
 
           echo "Publishing $PACKAGE_NAME@$LOCAL_VERSION (registry has $PUBLISHED_VERSION)..."
 
-          # Publicamos usando el CLI de npm a través de bunx para usar OIDC nativo
-          bunx npm@latest publish --access public
+          # Publicamos usando el CLI de npm a través de bunx para usar OIDC nativo.
+          # stamp_revert — contrato transaccional: si npm falla y ESTE run
+          # estampó main, el sello se deshace por el mismo mecanismo PR que
+          # el bot mergea: package.json y CHANGELOG.md vuelven al sha
+          # disparador y los fragments consumidos regresan a .changesets/ —
+          # sin publicación no hay release, nada se consume. Si npm devolvió
+          # un fallo pero la versión SÍ está en el registro (falló después de
+          # subir), el sello NO se revierte: npm quedaría por delante de main.
+          if ! bunx npm@latest publish --access public; then
+            NOW_PUBLISHED=$(bunx npm view "$PACKAGE_NAME" version 2>/dev/null || echo "unpublished")
+            if [ "$NOW_PUBLISHED" = "$LOCAL_VERSION" ]; then
+              echo "npm devolvió un fallo pero v${LOCAL_VERSION} SÍ está en el registro — NO se revierte el sello (revertir desincronizaría: npm por delante de main). Se continúa con el tag."
+            elif [ "${STAMPED:-}" = "1" ]; then
+              echo "::error::la publicación de v${LOCAL_VERSION} falló en npm (registro: ${NOW_PUBLISHED}) — revirtiendo el sello en main."
+              git config user.name "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git fetch origin "${GITHUB_REF_NAME}"
+              git checkout -B "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" "origin/${GITHUB_REF_NAME}"
+              git checkout "${GITHUB_SHA}" -- package.json CHANGELOG.md .changesets
+              git commit -m "revert release stamp v${LOCAL_VERSION}: npm publish failed — fragments restored (nothing published, nothing consumed)"
+              git push origin "HEAD:refs/heads/release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}"
+              if ! gh pr create --head "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --base "${GITHUB_REF_NAME}" --title "revert release stamp v${LOCAL_VERSION}" --body "npm publish failed for v${LOCAL_VERSION} (registry: ${NOW_PUBLISHED}). The CI stamp is reverted: package.json and CHANGELOG.md back to the triggered sha, consumed fragments restored to .changesets/. Nothing published, nothing consumed. Automated writed using a AI"; then
+                echo "::error::no se pudo abrir el PR de reversión del sello — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano: restaurar package.json/CHANGELOG.md al sha ${GITHUB_SHA} y devolver los fragments a .changesets/."
+                exit 1
+              fi
+              mergeable=""
+              for attempt in 1 2 3 4 5; do
+                mergeable=$(gh pr view "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --json mergeable --jq .mergeable 2>/dev/null || echo UNKNOWN)
+                [ "$mergeable" = "MERGEABLE" ] && break
+                sleep 3
+              done
+              if [ "$mergeable" != "MERGEABLE" ]; then
+                echo "::error::el PR de reversión (release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}) no es mergeable (estado: ${mergeable}) — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano."
+                exit 1
+              fi
+              if ! gh pr merge "release/revert-v${LOCAL_VERSION}-${GITHUB_SHA}" --merge; then
+                echo "::error::no se pudo mergear el PR de reversión del sello — v${LOCAL_VERSION} quedó estampada en main sin publicación. Revertir a mano."
+                exit 1
+              fi
+              echo "::error::publicación fallida y sello de v${LOCAL_VERSION} revertido en main (fragments de vuelta en .changesets/). Re-lanza cuando se corrija la causa."
+              exit 1
+            else
+              echo "::error::falló npm publish de v${LOCAL_VERSION} (registro: ${NOW_PUBLISHED}) y este run no estampó main — no hay sello que revertir."
+              exit 1
+            fi
+          fi
 
-          # Crear tag de Git de forma local y subirlo
-          git tag "v$LOCAL_VERSION"
-          git push origin "v$LOCAL_VERSION"
+          # Crear tag de Git de forma local y subirlo. Un fallo aquí
+          # No requiere revert: la versión ya está publicada en npm y en main.
+          git tag "v${LOCAL_VERSION}"
+          git push origin "v${LOCAL_VERSION}"
