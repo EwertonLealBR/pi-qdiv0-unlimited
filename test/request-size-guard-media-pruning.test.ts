@@ -114,14 +114,14 @@ function userImageResult(): Record<string, unknown> {
 const bytesOf = (payload: unknown): number => Buffer.byteLength(JSON.stringify(payload) ?? "", "utf8");
 
 /** A scripted api feeding `feed` through onPayload, exactly as pi-ai does. */
-function scriptedApi(feed: unknown, send: (payload: unknown) => void): ProviderStreams {
+function scriptedApi(feed: unknown, send?: (payload: unknown) => void): ProviderStreams {
 	return {
 		stream: async (_model: never, _context: never, streamOptions: { onPayload?: unknown } | undefined) => {
 			const opts = (streamOptions ?? {}) as Record<string, unknown>;
 			const onPayload = opts.onPayload as ((p: unknown, m: unknown) => unknown) | undefined;
 			const next = await onPayload?.(feed, { id: "m" });
 			// pi-ai keeps the original params when the hook returns undefined.
-			send(next === undefined ? feed : next);
+			send?.(next === undefined ? feed : next);
 			return { role: "assistant", provider: "qdiv0", api: "openai-completions", model: "m" } as AssistantMessage;
 		},
 	} as unknown as ProviderStreams;
